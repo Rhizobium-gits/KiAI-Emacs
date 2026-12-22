@@ -43,7 +43,9 @@
     (let ((default-directory (file-name-as-directory dir))
           (t0 (float-time)))
       (with-temp-buffer
+        ;; As early-init.el does in kiAI Emacs.
         (let* ((code (call-process emacs nil t nil "-Q" "--batch" "-L" "." "-L" "lisp"
+                                   "--eval" "(when (eq system-type 'windows-nt) (prefer-coding-system 'utf-8))"
                                    "-l" (concat "test/" (file-name-nondirectory f))
                                    "-f" "ert-run-tests-batch-and-exit"))
                (summary (save-excursion

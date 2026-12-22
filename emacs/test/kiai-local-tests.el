@@ -399,5 +399,19 @@ is shown as the server said it."
       (funcall write lock "0" 600)
       (should-not (kiai-local--start-needed-p s)))))
 
+(ert-deftest kiai-local-file-tools-keep-line-ends-and-utf-8 ()
+  "edit_file writes a file back with the line ends it had, as UTF-8."
+  (let* ((dir (make-temp-file "kiai-lt-files-" t))
+         (dos (expand-file-name "dos.txt" dir))
+         (bytes (lambda (f) (with-temp-buffer (set-buffer-multibyte nil)
+                                              (insert-file-contents-literally f) (buffer-string)))))
+    (let ((coding-system-for-write 'no-conversion))
+      (write-region (encode-coding-string "一行目\r\nsecond line\r\n" 'utf-8) nil dos nil 'silent))
+    (should (string-search "一行目" (kiai-local--sync-tool dir "read_file" '(:path "dos.txt"))))
+    (kiai-local--sync-tool dir "edit_file" '(:path "dos.txt" :old_text "second" :new_text "2nd"))
+    (should (equal (funcall bytes dos) (encode-coding-string "一行目\r\n2nd line\r\n" 'utf-8)))
+    (kiai-local--sync-tool dir "write_file" '(:path "new.txt" :content "新しい\n"))
+    (should (equal (funcall bytes (expand-file-name "new.txt" dir)) (encode-coding-string "新しい\n" 'utf-8)))))
+
 (provide 'kiai-local-tests)
 ;;; kiai-local-tests.el ends here

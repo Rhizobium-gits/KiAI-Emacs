@@ -2257,6 +2257,7 @@ read the socket file knows the secret."
 (defun kiai-kernel-serve (root)
   "Run the kernel of the project at ROOT until it is told to stop."
   (setq root (directory-file-name (file-truename (expand-file-name root))))
+  (kiai-prefer-utf-8)
   (kiai-kernel--augment-path)
   (setq kiai-kernel-root root
         kiai-kernel--socket (kiai-socket-for root)

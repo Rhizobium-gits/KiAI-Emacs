@@ -109,7 +109,7 @@ yes, and a squash merge that deletes the branch."
          (gh-log (expand-file-name "gh.jsonl" home))
          (port (+ 47300 (random 600)))
          (process-environment (append (list (concat "KIAI_HOME=" home)
-                                            (concat "KIAI_GH=" (expand-file-name "fake-gh.py" scripts))
+                                            (concat "KIAI_GH=" (combine-and-quote-strings (list "python3" (expand-file-name "fake-gh.py" scripts))))
                                             (concat "FAKE_GH_LOG=" gh-log))
                                       process-environment))
          (server nil))

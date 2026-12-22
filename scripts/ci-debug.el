@@ -1,6 +1,18 @@
 ;;; ci-debug.el --- temporary: why a kernel refuses connections on GNU/Linux  -*- lexical-binding: t -*-
 (add-to-list 'load-path (expand-file-name "../emacs" (file-name-directory load-file-name)))
 (require 'kiai-kernel)
+(let ((em (expand-file-name invocation-name invocation-directory))
+      (out (make-temp-file "kiai-sig-")))
+  (dolist (script (list "trap '' PIPE; grep SigIgn /proc/self/status"
+                        "trap '' PIPE; nohup grep SigIgn /proc/self/status 2>&1"
+                        (format "trap '' PIPE; grep SigIgn /proc/self/status >%s & wait; cat %s" out out)
+                        (format "trap '' PIPE; nohup grep SigIgn /proc/self/status >%s 2>&1 </dev/null & sleep 1; cat %s" out out)
+                        (format "trap '' HUP PIPE; nohup \"$0\" -Q --batch --eval '(message \"%%s\" (car (seq-filter (lambda (l) (string-prefix-p \"SigIgn\" l)) (process-lines \"cat\" \"/proc/self/status\"))))' >%s 2>&1 </dev/null & sleep 2; cat %s" out out)
+                        (format "trap '' HUP PIPE; nohup \"$0\" -Q --batch --eval '(message \"%%s\" (with-temp-buffer (insert-file-contents \"/proc/self/status\") (goto-char 1) (re-search-forward \"^SigIgn.*\") (match-string 0)))' >%s 2>&1 </dev/null & sleep 2; cat %s" out out)
+                        (format "env --ignore-signal=PIPE \"$0\" -Q --batch --eval '(message \"%%s\" (with-temp-buffer (insert-file-contents \"/proc/self/status\") (goto-char 1) (re-search-forward \"^SigIgn.*\") (match-string 0)))' 2>&1")))
+    (with-temp-buffer
+      (call-process "/bin/sh" nil t nil "-c" script em)
+      (message "SIG %s\n    => %s" (substring script 0 (min 60 (length script))) (string-trim (buffer-string))))))
 (let* ((repo (directory-file-name (file-truename (make-temp-file "kiai-dbg-" t))))
        (home (make-temp-file "kiai-dbg-home-" t))
        (agent (expand-file-name "../scripts/fake-agent.py" (directory-file-name kiai-lisp-directory)))

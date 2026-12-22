@@ -249,6 +249,12 @@ hangs up while it writes, instead of getting an error it can handle."
                    (if pid-file (format " echo $! >%s" (shell-quote-argument pid-file)) ""))
            program args)))
 
+(defun kiai-prefer-utf-8 ()
+  "On MS-Windows, read and write UTF-8 unless told otherwise.
+Elsewhere the system's language already says UTF-8."
+  (when (eq system-type 'windows-nt)
+    (prefer-coding-system 'utf-8)))
+
 ;;;; The kernel
 
 (defun kiai-socket-live-p (socket)

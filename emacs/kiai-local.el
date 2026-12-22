@@ -362,16 +362,32 @@ They are the same as the other agents get.")
     (let ((default-directory (file-name-as-directory cwd)))
       (list (apply #'call-process "git" nil t nil args) (buffer-string)))))
 
+(defun kiai-local--read (f)
+  "Return (TEXT . CODING): the text of the file F, read as UTF-8, and the
+coding system that writes it back with the line ends it had."
+  (with-temp-buffer
+    (let ((coding-system-for-read 'utf-8))
+      (insert-file-contents f))
+    (cons (buffer-string)
+          (coding-system-change-eol-conversion
+           'utf-8 (let ((eol (coding-system-eol-type last-coding-system-used)))
+                    (if (integerp eol) eol 0))))))
+
+(defun kiai-local--write (f text &optional coding)
+  "Write TEXT to the file F as UTF-8, with the line ends of CODING.
+Without CODING, those the file has, or LF for a new file."
+  (let ((coding-system-for-write (or coding (and (file-exists-p f) (cdr (kiai-local--read f)))
+                                     'utf-8-unix)))
+    (write-region text nil f nil 'silent)))
+
 (defun kiai-local--sync-tool (cwd name a)
   "Run the tool NAME (not `run') with arguments A in CWD; return text."
   (let ((arg (lambda (k) (let ((v (plist-get a k))) (if (stringp v) v "")))))
     (pcase name
       ("read_file"
        (let* ((f (kiai-local--path cwd (funcall arg :path)))
-              (lines (with-temp-buffer
-                       (insert-file-contents f)
-                       ;; A final newline ends the last line; it does not start another.
-                       (split-string (string-remove-suffix "\n" (buffer-string)) "\n")))
+              ;; A final newline ends the last line; it does not start another.
+              (lines (split-string (string-remove-suffix "\n" (car (kiai-local--read f))) "\n"))
               (n (length lines))
               (from (max 1 (or (and (natnump (plist-get a :start_line)) (plist-get a :start_line)) 1)))
               (to (min n (or (and (natnump (plist-get a :end_line)) (plist-get a :end_line)) (+ from 399)))))
@@ -398,24 +414,23 @@ They are the same as the other agents get.")
       ("write_file"
        (let ((f (kiai-local--path cwd (funcall arg :path))))
          (make-directory (file-name-directory f) t)
-         (let ((coding-system-for-write 'utf-8-unix))
-           (write-region (funcall arg :content) nil f nil 'silent))
+         (kiai-local--write f (funcall arg :content))
          (format "Wrote %s (%d lines)." (funcall arg :path)
                  (length (split-string (funcall arg :content) "\n")))))
       ("edit_file"
        (let* ((f (kiai-local--path cwd (funcall arg :path)))
               (old (funcall arg :old_text))
-              (text (with-temp-buffer (insert-file-contents f) (buffer-string)))
+              (read (kiai-local--read f))
+              (text (car read))
               (n (if (string-empty-p old) 0 (cl-loop with i = 0 for j = (string-search old text i)
                                                      while j count t do (setq i (1+ j))))))
          (unless (= n 1)
            (error (if (= n 0) "old_text is not in %s" "old_text occurs %d times in %s; give more context")
                   (if (= n 0) (funcall arg :path) n) (funcall arg :path)))
          (let ((i (string-search old text)))
-           (let ((coding-system-for-write 'utf-8-unix))
-             (write-region (concat (substring text 0 i) (funcall arg :new_text)
-                                   (substring text (+ i (length old))))
-                           nil f nil 'silent)))
+           (kiai-local--write f (concat (substring text 0 i) (funcall arg :new_text)
+                                        (substring text (+ i (length old))))
+                              (cdr read)))
          (format "Edited %s." (funcall arg :path))))
       (_ (plist-get (kiai-kernel--call-tool (plist-get a :kiai-task) name a) :text)))))
 

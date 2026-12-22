@@ -147,7 +147,10 @@ clients that hang up, asks for permission, and stops its agents."
            (socket (cdr up))
            (status (lambda (id) (plist-get (kiai-rpc socket "task.get" (list :id id)) :status)))
            (wait (lambda (id want)
-                   (with-timeout (20 (error "task %s did not become %s" id want))
+                   (with-timeout (20 (error "task %s did not become %s: %S" id want
+                                            (let ((tk (kiai-rpc socket "task.get" (list :id id))))
+                                              (list (plist-get tk :status) (plist-get tk :error)
+                                                    (kiai-rpc socket "task.transcript" (list :id id))))))
                      (while (not (equal (funcall status id) want)) (sleep-for 0.1))))))
       (unwind-protect
           (let ((id (plist-get (kiai-rpc socket "task.create" (list :prompt "stream a reply" :agent "fake")) :id)))

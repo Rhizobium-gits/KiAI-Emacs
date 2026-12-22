@@ -380,6 +380,7 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
   (let ((args command-line-args-left))
     (setq command-line-args-left nil)
     (when (equal (car args) "--") (pop args))
+    (kiai-prefer-utf-8)
     (kiai-cli--parse args)
     (condition-case err
         (let ((cmd (kiai-cli--arg 0)))

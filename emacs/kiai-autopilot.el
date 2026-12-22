@@ -240,8 +240,17 @@ judging, a model on this Mac; not AVOID; the least busy.  Return
 ;;;; GitHub, or the memory
 
 (defun kiai-autopilot--gh ()
-  "The GitHub CLI, or nil."
-  (or (getenv "KIAI_GH") (kiai-kernel--which "gh")))
+  "The GitHub CLI, as a list of the program and its first arguments; or nil.
+KIAI_GH may name another program, with arguments: `python3 fake-gh.py'."
+  (let ((env (getenv "KIAI_GH")))
+    (if (and env (not (string-blank-p env)))
+        (if (file-exists-p env) (list env) (split-string-shell-command env))
+      (let ((gh (kiai-kernel--which "gh"))) (and gh (list gh))))))
+
+(defun kiai-autopilot--gh-run (dir &rest args)
+  "Run the GitHub CLI with ARGS in DIR; return (CODE STDOUT STDERR)."
+  (let ((gh (kiai-autopilot--gh)))
+    (apply #'kiai-kernel--run dir (car gh) (append (cdr gh) args))))
 
 (defun kiai-autopilot--github-p ()
   "Return non-nil if the autopilot of this project is to use GitHub."
@@ -255,7 +264,7 @@ judging, a model on this Mac; not AVOID; the least busy.  Return
 
 (defun kiai-autopilot--gh-out (dir &rest args)
   "Run gh with ARGS in DIR; return its output, or signal what went wrong."
-  (let ((r (apply #'kiai-kernel--run dir (kiai-autopilot--gh) args)))
+  (let ((r (apply #'kiai-autopilot--gh-run dir args)))
     (unless (kiai-kernel--ok r)
       (error "GitHub CLI, %s: %s" (string-join (seq-take args 2) " ") (kiai-kernel--err r)))
     (kiai-kernel--out r)))
@@ -300,10 +309,10 @@ first."
 Return nil, or what went wrong."
   (let* ((file (kiai-autopilot--body-file text))
          (n (number-to-string number))
-         (r (kiai-kernel--run dir (kiai-autopilot--gh) "pr" "review" n "--comment" "--body-file" file)))
+         (r (kiai-autopilot--gh-run dir "pr" "review" n "--comment" "--body-file" file)))
     (unless (kiai-kernel--ok r)
       ;; Where a review is refused, a comment still shows.
-      (let ((c (kiai-kernel--run dir (kiai-autopilot--gh) "pr" "comment" n "--body-file" file)))
+      (let ((c (kiai-autopilot--gh-run dir "pr" "comment" n "--body-file" file)))
         (unless (kiai-kernel--ok c)
           (string-trim (concat (kiai-kernel--err r) "\n" (kiai-kernel--err c))))))))
 

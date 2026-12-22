@@ -133,7 +133,7 @@ a review, as a comment."
          (log (expand-file-name "request.json" home))
          (port (+ 47300 (random 600)))
          (process-environment (append (list (concat "KIAI_HOME=" home)
-                                            (concat "KIAI_GH=" (expand-file-name "fake-gh.py" scripts))
+                                            (concat "KIAI_GH=" (combine-and-quote-strings (list "python3" (expand-file-name "fake-gh.py" scripts))))
                                             (concat "FAKE_GH_LOG=" gh-log)
                                             (concat "FAKE_GH_PRS=" prs)
                                             (concat "FAKE_GH_NO_REVIEW=" refuse)

@@ -55,6 +55,10 @@
       init-file-user nil
       user-emacs-directory kiai-state-directory)
 (make-directory kiai-state-directory t)
+;; MS-Windows reads and writes files in the system's code page; projects,
+;; agents and kiAI's own files are UTF-8.
+(when (eq system-type 'windows-nt)
+  (prefer-coding-system 'utf-8))
 (when (featurep 'native-compile)
   (startup-redirect-eln-cache (expand-file-name "eln-cache/" kiai-state-directory)))
 
