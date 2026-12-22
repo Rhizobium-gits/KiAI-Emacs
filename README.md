@@ -257,7 +257,8 @@ llama.cpp server on your Mac: it streams the model's answer into the task
 buffer and carries out its tool calls (read, list, search, write, edit, run,
 and kiAI's memory and task tools) in the task's worktree. Edits need no
 permission, as they stay on the task's branch; commands ask, unless the
-agent's `:permissions` is `"allow"`.
+agent's `:permissions` is `"allow"`, except the project's `:test` command and
+git commands that only read (`diff`, `log`, `show`, `status`).
 
 The server is shared by every project. kiAI starts it the first time a local
 task needs it and stops it after 15 minutes without use; `M-x
@@ -298,8 +299,8 @@ and takes the tool away after five.
 ### Checks and claims
 When a task of Claude, Codex or Gemini ends with changes, kiAI starts a check
 of it: a `verifier` task for the local agent, on top of the task's branch. The
-verifier runs the project's `:test` command (without asking: you wrote it),
-reads the diff, records each problem as an `issue` in the memory, and changes
+verifier runs the project's `:test` command and reads the diff (neither asks:
+you wrote the one, and git commands that only read are safe), records each problem as an `issue` in the memory, and changes
 nothing; it cannot write files. Its verdict shows in the task's `Check:` field,
 and you are told when it found problems. Checking on your Mac spends no cloud
 tokens; who fixes what it found is up to you.

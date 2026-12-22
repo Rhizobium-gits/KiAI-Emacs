@@ -85,6 +85,20 @@
     (should (equal (plist-get (kiai-local-settings '(:local (:port 5000))) :port) 5000))
     (should (equal (plist-get (kiai-local-settings nil) :port) 47181))))
 
+(ert-deftest kiai-local-commands-that-need-no-asking ()
+  "The project's test command and git commands that only read."
+  (let ((kiai-kernel--config '(:test "make check")))
+    (dolist (c '("make check" " make check " "git diff 5ed1a9c" "git diff" "git log -3 --oneline"
+                 "git show HEAD:a.txt" "git status --short" "git log --format=\"%h %s\""))
+      (should (kiai-local--no-asking-p c)))
+    (dolist (c '("make check && rm -rf ." "git push" "git diff --output=/tmp/x" "git diff --ext-diff"
+                 "git diff; rm -rf ." "git log | sh" "git show $(id)" "git diff `id`" "git status > f"
+                 "git -c core.pager=x diff" "git diff\nrm x" "rm -rf ."))
+      (should-not (kiai-local--no-asking-p c))))
+  (let ((kiai-kernel--config nil))
+    (should-not (kiai-local--no-asking-p ""))
+    (should (kiai-local--no-asking-p "git diff"))))
+
 (ert-deftest kiai-local-runs-a-task-end-to-end ()
   "A kernel runs local tasks against a pretend llama-server: the model's
 edits land in the worktree, and its commands wait for permission."

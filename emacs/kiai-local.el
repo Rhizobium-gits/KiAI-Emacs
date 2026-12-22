@@ -694,18 +694,27 @@ CONN is the local agent, SID the session id, TASK the task id."
                                                       (plist-put (copy-sequence a) :kiai-task (or task ""))))
             (error (funcall reply nil (format "Error: %s" (error-message-string e)))))))))))
 
-(defun kiai-local--test-command-p (command)
-  "Non-nil if COMMAND is the project's `:test' command, which needs no asking.
-The human wrote it in config.eld."
-  (let ((test (string-trim (kiai-kernel--str kiai-kernel--config :test))))
-    (and (not (string-empty-p test)) (equal (string-trim command) test))))
+(defconst kiai-local--reading-git
+  "\\`git \\(?:diff\\|log\\|show\\|status\\)\\(?: [^;&|<>`$()\n\\\\]*\\)?\\'"
+  "Git commands that only read, with no shell syntax.")
+
+(defun kiai-local--no-asking-p (command)
+  "Non-nil if COMMAND runs without asking.
+That is the project's `:test' command, which the human wrote in
+config.eld, and git commands that only read (diff, log, show, status),
+but not with options that write a file or run a program."
+  (let ((c (string-trim command))
+        (test (string-trim (kiai-kernel--str kiai-kernel--config :test))))
+    (or (and (not (string-empty-p test)) (equal c test))
+        (and (string-match-p kiai-local--reading-git c)
+             (not (string-match-p "--output\\|--ext-diff" c))))))
 
 (defun kiai-local--with-permission (conn sid s tool-id title a callback)
   "Ask before running A, then call CALLBACK with t or nil.
 The human answers, or the agent's :permissions does.  CONN, SID and S
 are the local agent, the session id and the session; TOOL-ID and TITLE
 name the tool call."
-  (if (or (plist-get s :always) (kiai-local--test-command-p (kiai-kernel--str a :command)))
+  (if (or (plist-get s :always) (kiai-local--no-asking-p (kiai-kernel--str a :command)))
       (funcall callback t)
     (funcall (kiai-kernel--conn-handler conn) 'request "session/request_permission"
              (list :sessionId sid
