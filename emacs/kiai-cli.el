@@ -114,6 +114,13 @@ kiAI is Emacs Lisp: this command runs kiai-cli.el in a batch Emacs.")
 
 (defun kiai-cli--s (plist key) (let ((v (plist-get plist key))) (if (stringp v) v (format "%s" (or v "")))))
 
+(defun kiai-cli--call (socket method params)
+  "The answer of the kernel at SOCKET to METHOD, as indented JSON.
+PARAMS is JSON text, or empty for none.  False and null stay as the
+kernel and PARAMS give them."
+  (let ((kiai-json-as-is t))
+    (kiai-cli--pretty (kiai-rpc socket method (if (string-empty-p params) nil (kiai-json-read params))))))
+
 (defun kiai-cli--pretty (v)
   (require 'json)
   (with-temp-buffer
@@ -373,9 +380,7 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
          (kiai-cli--out "%s %s: %s" (plist-get c :id) (plist-get c :who) (plist-get c :what))))
       ("release" (funcall call "claim.release" (list :id (kiai-cli--arg 1))))
       ("ext" (kiai-cli--out "%s" (kiai-cli--pretty (funcall call "ext.list"))))
-      ("call" (kiai-cli--out "%s" (kiai-cli--pretty
-                                   (funcall call (kiai-cli--arg 1)
-                                            (if (string-empty-p (kiai-cli--arg 2)) nil (kiai-json-read (kiai-cli--arg 2)))))))
+      ("call" (kiai-cli--out "%s" (kiai-cli--call (cdr up) (kiai-cli--arg 1) (kiai-cli--arg 2))))
       ("watch" (kiai-cli--watch up))
       ("wait" (kiai-cli--wait up))
       (_ (kiai-cli--die "unknown command `%s' (see `kiai help')" cmd)))))
