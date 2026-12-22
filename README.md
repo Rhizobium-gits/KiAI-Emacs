@@ -26,6 +26,7 @@
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
 - [How it works](#how-it-works)
+- [Compared with other editors](#compared-with-other-editors)
 - [Command line](#command-line)
 - [Upgrading from 0.3](#upgrading-from-03)
 - [Known issues](#known-issues)
@@ -566,6 +567,43 @@ KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-r
 
 The last kernel test starts a real kernel on a temporary repository and runs a
 task and a request for permission against `scripts/fake-agent.py`.
+
+
+# Compared with other editors
+Measured on one Mac (Apple M4, 24 GB, macOS 27.2.1) on 22 December 2026, with
+`scripts/bench-editors.swift`. Each editor opened the same file
+(`emacs/kiai-kernel.el`, 120 KB) five times, after one run that was not
+counted, as the Dock opens an app, each time with an empty home folder: no
+settings and no extensions. Other programs were running (a load average of
+about 14), so the times vary from run to run.
+
+| Editor | First window: median (range) | Memory 10 s later: median (range) | App on disk |
+|---|---|---|---|
+| kiAI Emacs 0.5.0 | 480 ms (462–1,321) | 55 MB (54–55) | 184 MB |
+| GNU Emacs 30.2 | 549 ms (480–1,159) | 52 MB (51–53) | 275 MB |
+| Visual Studio Code 1.147.0 | 727 ms (634–1,046) | 1,082 MB (1,012–1,143) | 1,617 MB |
+
+- The time runs from asking macOS to open the editor to its first window.
+  The ranges overlap: on this Mac, none of the three is clearly quicker to
+  open.
+- Memory is the sum, over the editor and every process it started, of what
+  Activity Monitor shows in its Memory column. For Visual Studio Code that
+  includes its helper processes (the window, the GPU, the extension host),
+  with no extension installed. kiAI adds about 3 MB to GNU Emacs.
+- kiAI Emacs.app is smaller than the Emacs.app it is made from because it
+  keeps only the build for Apple silicon.
+- A project kiAI is connected to has a kernel of its own: 18 MB. A `kiai`
+  command, as an agent in a terminal runs it, answers in 166 ms (the median
+  of 10; 129–227 ms).
+
+This does not measure how quick an editor is to work in, or an editor with
+your own settings and extensions. Cursor and Zed were not on this Mac, so
+they are not in the table. To measure on your Mac:
+
+```sh
+swiftc -O -o /tmp/bench-editors scripts/bench-editors.swift
+/tmp/bench-editors 5
+```
 
 
 # Command line

@@ -61,6 +61,7 @@
     ("Home" . "ホーム") ("Download" . "入手") ("Commands" . "コマンド") ("News" . "変更点")
     ("Source" . "ソース")
     ("Introduction" . "はじめに") ("Features" . "できること")
+    ("Compared with other editors" . "他のエディタとの比べ")
     ("Version %s" . "版 %s")
     ("Install kiAI Emacs" . "kiAI Emacs を入れる")
     ("Command catalog (PDF)" . "コマンド一覧（PDF）")
@@ -452,7 +453,8 @@ PREFIX goes before each key."
          (intro (if en (kiai-site--section readme "Introduction")
                   (kiai-site--between readme "](docs/screenshot.png)\n" "\n## ")))
          (features (if en (kiai-site--section readme "Features")
-                     (kiai-site--section readme "できること"))))
+                     (kiai-site--section readme "できること")))
+         (compared (kiai-site--section readme (if en "Compared with other editors" "他のエディタとの比べ"))))
     (concat
      "<div class=\"lead\">\n<section class=\"intro\">\n"
      (format "<h1>%s</h1>\n" (kiai-site--t "Introduction"))
@@ -471,6 +473,9 @@ PREFIX goes before each key."
              (kiai-site--t "kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"))
      (format "<section class=\"features\">\n<h2>%s</h2>\n" (kiai-site--t "Features"))
      (kiai-site--md features refs)
+     "\n</section>\n"
+     (format "<section class=\"compared\">\n<h2>%s</h2>\n" (kiai-site--t "Compared with other editors"))
+     (kiai-site--md compared refs)
      "\n</section>")))
 
 (defun kiai-site--download ()
