@@ -27,7 +27,8 @@ several chunks; when the last message is a tool result, it answers in
 text.  "loop-check" makes it call `memory_search` until kiAI refuses;
 "think-check" makes it answer with thinking that ends in </think>;
 "late-think-check", with thinking that ends in </think> only after 400
-characters.
+characters.  With FAKE_LLAMA_LOADING=SECONDS, /health answers 503
+"Loading model" for that long first, as llama-server does.
 "record-check" makes it record a new note with `memory_add` each time,
 until kiAI refuses.
 "brain-check" makes it search the human's notes with `brain_search`, then
@@ -62,6 +63,9 @@ The last request body is kept in FAKE_LLAMA_LOG, if that is set.
 import json
 import os
 import sys
+import time
+
+STARTED = time.time()
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -248,8 +252,14 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        body = json.dumps({"status": "ok"}).encode() if self.path == "/health" else b"{}"
-        self.send_response(200 if self.path == "/health" else 404)
+        loading = time.time() - STARTED < float(os.environ.get("FAKE_LLAMA_LOADING", "0"))
+        if self.path != "/health":
+            code, body = 404, b"{}"
+        elif loading:
+            code, body = 503, json.dumps({"error": {"code": 503, "message": "Loading model"}}).encode()
+        else:
+            code, body = 200, json.dumps({"status": "ok"}).encode()
+        self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

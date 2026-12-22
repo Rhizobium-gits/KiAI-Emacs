@@ -47,9 +47,10 @@ gives what it measured on one Mac.  [#56]
 *** The local model's server may take its time to start.
 kiAI waits while the server loads the model, up to ':start-wait'
 minutes (15 by default) in ':local', and says if the computer is busy.
-A server that stops while it starts fails the task at once, with the end
-of its log.  kiAI no longer stops, as idle, a server that is starting.
-[#60]
+A server that stops while it starts fails the task within seconds, with
+the end of its log, unless something else answers on its port: that is
+a server still loading, and kiAI waits for it.  kiAI no longer stops, as
+idle, a server that is starting.  [#60, #62]
 
 +++
 *** A check whose model cannot run runs the project's tests.

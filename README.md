@@ -293,8 +293,10 @@ kiai-local-stop` stops it at once. Give a role to it, or pick it in a task's
 
 A big model on a busy computer can take minutes to load. kiAI waits as
 long as the server runs, up to `:start-wait`, and says if the computer is
-busy; if the server stops while it starts, the task fails at once with
-the end of the server's log. A check whose model cannot run still runs
+busy. If the server stops while it starts and nothing else answers on its
+port, the task fails within seconds, with the end of the server's log; a
+server that answers is still loading, perhaps one you started, and kiAI
+waits for it. A check whose model cannot run still runs
 the project's tests (`:test`): failing tests fail the check, passing
 tests give no verdict, since no one read the code.
 

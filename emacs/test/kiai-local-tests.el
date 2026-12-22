@@ -324,5 +324,36 @@ is shown as the server said it."
         (kiai-rpc socket "shutdown")
         (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))))
 
+;; #61: while something answers on the port (a server still loading its
+;; model), kiAI waits, even though the server it started itself stopped.
+(ert-deftest kiai-local-waits-while-a-server-loads ()
+  (let* ((home (make-temp-file "kiai-lt-home-" t))
+         (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
+         (port (+ 47990 (random 9)))
+         (process-environment (append (list (concat "KIAI_HOME=" home) "FAKE_LLAMA_LOADING=4")
+                                      process-environment))
+         (kiai-kernel--config (list :local (list :port port :model (expand-file-name "m.gguf" home)
+                                                 ;; It stops at once, as one would whose port is taken.
+                                                 :server "git" :start-wait 1)))
+         (server nil) (got 'waiting) (t0 (float-time)))
+    (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (with-temp-file (expand-file-name "m.gguf" home))
+    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
+                               :noquery t :connection-type 'pipe))
+    (unwind-protect
+        (progn
+          ;; Until it answers at all.
+          (with-timeout (10 (error "fake-llama did not start"))
+            (while (not (eq 0 (call-process "curl" nil nil nil "-s" "-m" "1"
+                                            (format "http://127.0.0.1:%d/health" port))))
+              (sleep-for 0.1)))
+          (kiai-local-ensure-server (lambda (err) (setq got err)))
+          (with-timeout (20 (error "ensure-server did not call back"))
+            (while (eq got 'waiting) (accept-process-output nil 0.1)))
+          (should (null got))
+          ;; It waited for the model to load.
+          (should (> (- (float-time) t0) 3)))
+      (delete-process server))))
+
 (provide 'kiai-local-tests)
 ;;; kiai-local-tests.el ends here
