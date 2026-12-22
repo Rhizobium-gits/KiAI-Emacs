@@ -77,6 +77,7 @@ Only projects that already have a .kiai folder; nothing is asked."
     ("Memory" kiai-memory)
     ("Search memory..." kiai-memory-search)
     ("Record in memory..." kiai-memory-record)
+    ("Search my notes..." kiai-brain-search "Search your own notes (Obsidian or another folder), read only")
     "---"
     ("Extensions folder" kiai-extensions)
     ("Check the setup" kiai-doctor)

@@ -358,6 +358,7 @@
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
+ ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -372,6 +373,7 @@
  ;; :verify \"auto\"          ; 끝난 작업을 확인할 주체: auto(이 Mac의 모델), 에이전트 이름, 또는 off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: 병합을 결정하는 쪽(ai 또는 human), 수정 횟수
  ;; :review (:watch nil :every 10)  ; t: GitHub의 새 풀 리퀘스트를 10분마다 리뷰
+ ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 내 노트(읽기 전용)와 그것을 읽을 수 있는 에이전트
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 직접 결정 / allow: 항상 허용
  ;;                   :mode \"acceptEdits\"))   ; ACP 세션 모드
@@ -964,7 +966,25 @@
  "%s의 문제: %s"
 
  "The fix changed nothing; asking again, with the implementer's answer"
- "수정으로 바뀐 것이 없습니다. 구현 에이전트의 답을 붙여 다시 묻습니다")
+ "수정으로 바뀐 것이 없습니다. 구현 에이전트의 답을 붙여 다시 묻습니다"
+
+ "Search your notes: "
+ "노트 검색: "
+
+ "Notes that match \"%s\""
+ "\"%s\"와 맞는 노트"
+
+ "No notes match."
+ "맞는 노트가 없습니다."
+
+ "No notes are set: add :brain (:paths (\"~/Notes\")) to config.eld"
+ "노트가 설정되지 않았습니다: config.eld에 :brain (:paths (\"~/Notes\"))를 추가하세요"
+
+ "Search my notes..."
+ "내 노트 검색..."
+
+ "Search your own notes (Obsidian or another folder), read only"
+ "내 노트(Obsidian 또는 다른 폴더)를 검색합니다. 읽기 전용")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

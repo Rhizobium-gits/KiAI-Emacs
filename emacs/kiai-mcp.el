@@ -95,6 +95,22 @@
            :description "Show a short message to the human in kiAI (use sparingly: decisions only a human can make, or important results)."
            :inputSchema (funcall obj (list :message '(:type "string")) '("message"))))))
 
+(defun kiai-mcp--brain-tools ()
+  "The tools that read the human's own notes (see kiai-brain.el)."
+  (list
+   (list :name "brain_search"
+         :description "Search the human's own notes (their second brain: an Obsidian vault, a notes folder), read only. Use it for what the human knows, decided or prefers outside this project. Works with English and Japanese."
+         :inputSchema (list :type "object"
+                            :properties (list :query '(:type "string") :limit '(:type "integer"))
+                            :required ["query"]))
+   (list :name "brain_read"
+         :description "Read one of the human's notes in full: a name as brain_search gives it (folder/path.md), or the name of an Obsidian [[link]]."
+         :inputSchema (list :type "object" :properties (list :note '(:type "string")) :required ["note"]))))
+
+(defun kiai-mcp--brain-p (socket task)
+  "Non-nil if the human's notes are open to the agent of TASK."
+  (eq t (plist-get (ignore-errors (kiai-rpc socket "brain.allowed" (list :task task))) :allowed)))
+
 (defun kiai-mcp--answer (socket task method params)
   "The result of METHOD, or (:error ERROR)."
   (pcase method
@@ -104,7 +120,8 @@
            :serverInfo (list :name "kiai" :version kiai-version)
            :instructions "kiAI shares project memory and the task board between the human and all agents. Search memory before deciding; record decisions (with rationale), open issues and experiment results as you work."))
     ("ping" (make-hash-table))
-    ("tools/list" (list :tools (kiai-mcp--tools)))
+    ("tools/list" (list :tools (vconcat (kiai-mcp--tools)
+                                        (and (kiai-mcp--brain-p socket task) (kiai-mcp--brain-tools)))))
     ("tools/call"
      (condition-case err
          (let ((r (kiai-rpc socket "mcp.call"

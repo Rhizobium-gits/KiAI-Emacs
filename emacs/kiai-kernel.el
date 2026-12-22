@@ -51,6 +51,7 @@
 (require 'kiai-team)
 (require 'kiai-autopilot)
 (require 'kiai-review)
+(require 'kiai-brain)
 
 ;;;; State
 
@@ -306,6 +307,8 @@ New build artifacts are left out (`:artifacts')."
    ;; `kiai auto': a goal to a merged pull request (see kiai-autopilot.el).
    :auto (list :github "auto" :merge "ai" :rounds 3)
    :review (list :watch nil :every 10)
+   ;; Your own notes, read only (see kiai-brain.el): off until :paths is set.
+   :brain (list :paths nil :agents (list "local"))
    :agents
    (list :claude (list :label "Claude" :command "node"
                        :args (list (kiai-kernel--adapter "@agentclientprotocol/claude-agent-acp/dist/index.js"))
@@ -744,6 +747,7 @@ Emacs loads it only when the human says so."
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
+ ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -1970,11 +1974,21 @@ Call CALLBACK with nil, or with the error."
         ;; kiAI records it from there.
         "Not run: a check records nothing; kiAI records the problems from your answer. Finish the check and give your verdict.")
        ("project_brief"
-        (format "# Claimed now (do not duplicate)\n%s\n\n# Project memory\n%s\n\n# Task board (newest first)\n%s\n\nYou are task %s."
+        (format "# Claimed now (do not duplicate)\n%s\n\n# Project memory\n%s\n\n# Task board (newest first)\n%s\n\nYou are task %s.%s"
                 (kiai-team-claims-text)
                 (kiai-kernel-memory-brief)
                 (mapconcat #'kiai-kernel--task-line (seq-take (reverse kiai-kernel--tasks) 30) "\n")
-                (if (string-empty-p task) "(none)" task)))
+                (if (string-empty-p task) "(none)" task)
+                (if (kiai-brain-allowed-p task)
+                    "\n\n# The human's notes\nThe human's own notes are open to you, read only: search them with brain_search, then read one with brain_read."
+                  "")))
+       ("brain_search"
+        (if (kiai-brain-allowed-p task)
+            (kiai-brain-search-text (funcall arg :query)
+                                    (let ((l (plist-get a :limit))) (and (natnump l) (> l 0) (min l 20))))
+          kiai-brain-refusal))
+       ("brain_read"
+        (if (kiai-brain-allowed-p task) (kiai-brain-read-text (funcall arg :note)) kiai-brain-refusal))
        ("memory_search"
         (let ((hits (kiai-kernel-memory-search (funcall arg :query) (funcall arg :kind)
                                                (let ((l (plist-get a :limit))) (if (natnump l) l 8)))))
@@ -2115,6 +2129,9 @@ Call CALLBACK with nil, or with the error."
     ("auto.stop" (kiai-autopilot-stop (kiai-kernel--need p :id)) (list :ok t))
     ("review.start" (kiai-review-start (kiai-kernel--num p :number) (kiai-kernel--str p :agent)))
     ("review.list" (kiai-review-list))
+    ("brain.allowed" (list :allowed (if (kiai-brain-allowed-p (kiai-kernel--str p :task)) t :false)))
+    ("brain.search" (kiai-brain-list (kiai-kernel--str p :query)
+                                     (let ((l (plist-get p :limit))) (and (natnump l) (> l 0) l))))
     ("claims.list" (vconcat (kiai-team-claims)))
     ("claim.add" (kiai-team-claim (kiai-kernel--str p :who) (kiai-kernel--need p :what)))
     ("claim.release" (kiai-team-release (kiai-kernel--need p :id)) (list :ok t))

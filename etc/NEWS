@@ -120,6 +120,26 @@ long review, check or judgment lost the verdict on its first line, and
 nothing was posted.  A report now keeps up to 20,000 characters; past
 that, its start and its end, cut at the ends of lines.  [#54]
 
+** Your notes
+
++++
+*** New setting ':brain' lets agents read your own notes.
+Name the folders where you keep notes in Markdown (an Obsidian vault,
+'~/.mnemo/brain'), and the agents in ':agents' get two tools:
+'brain_search' finds the notes that match some words, with the line that
+matched; 'brain_read' reads one, by its name or by an Obsidian
+'[[link]]'.  The notes are only read.  Folders whose names start with a
+dot are left out.  By default only the model on this Mac may read them;
+an agent that is not named does not get the tools.  Japanese counts by
+pairs of characters too, so words need no spaces between them.
+[#PR]
+
++++
+*** New command 'kiai-brain-search' ('C-c k B') searches your notes.
+The notes that match are listed as 'grep' lists what it finds; RET
+opens one at the line that matched.  From a shell: 'kiai brain "QUERY"'.
+[#PR]
+
 
 * Changes in kiAI Emacs 0.4
 

@@ -58,6 +58,7 @@
 (declare-function kiai-kernel--short-id "kiai-kernel")
 (declare-function kiai-kernel--content-text "kiai-kernel")
 (declare-function kiai-kernel--call-tool "kiai-kernel")
+(declare-function kiai-brain-allowed-p "kiai-brain")
 (declare-function kiai-kernel--task "kiai-kernel")
 (defvar kiai-local--recording-tools)
 (declare-function kiai-kernel--conn-handler "kiai-kernel")
@@ -245,7 +246,8 @@ Each is (NAME DESCRIPTION PROPERTIES REQUIRED).")
 
 (defconst kiai-local--kiai-tools
   '("project_brief" "memory_search" "memory_get" "memory_add" "memory_update"
-    "task_list" "task_get" "task_create" "claim" "release" "notify_human")
+    "task_list" "task_get" "task_create" "claim" "release" "notify_human"
+    "brain_search" "brain_read")
   "The MCP tools of kiAI that the local agent gets too.
 They are the same as the other agents get.")
 
@@ -267,7 +269,7 @@ They are the same as the other agents get.")
                            :function (list :name (plist-get tl :name)
                                            :description (plist-get tl :description)
                                            :parameters (plist-get tl :inputSchema)))))
-                 (append (kiai-mcp--tools) nil))))))
+                 (append (kiai-mcp--tools) (kiai-mcp--brain-tools)))))))
 
 (defun kiai-local--path (cwd p)
   "P inside the worktree CWD, or an error."
@@ -378,8 +380,12 @@ CALLBACK gets (RESULT ERROR)."
                             ;; A verifier, a judge or a reviewer reads and runs,
                             ;; and changes nothing: no files and no records.
                             ;; kiAI records what it found from its answer.
-                            :banned (and (kiai-local--checker-p (alist-get 'task (kiai-local--conn-meta conn)))
-                                         (append '("write_file" "edit_file") kiai-local--recording-tools)))
+                            :banned (let ((task (alist-get 'task (kiai-local--conn-meta conn))))
+                                      (append (and (kiai-local--checker-p task)
+                                                   (append '("write_file" "edit_file") kiai-local--recording-tools))
+                                              ;; The human's notes, only if they are open to it.
+                                              (and (not (kiai-brain-allowed-p task))
+                                                   '("brain_search" "brain_read")))))
                   (kiai-kernel--conn-sessions conn))
          (funcall answer (list :sessionId sid))))
       ("session/prompt" (kiai-local--prompt conn params callback))

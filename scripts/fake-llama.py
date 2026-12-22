@@ -30,6 +30,8 @@ text.  "loop-check" makes it call `memory_search` until kiAI refuses;
 characters.
 "record-check" makes it record a new note with `memory_add` each time,
 until kiAI refuses.
+"brain-check" makes it search the human's notes with `brain_search`, then
+read one with `brain_read`, by the name of an Obsidian link.
 "claim-check" makes it `claim` work before it writes; a verifier (the
 role kiAI gives it) tries `ls -la`, runs `echo tests-ok` and answers
 "VERDICT: FAIL".  "auto-check" plays an autopilot run: it writes
@@ -200,6 +202,10 @@ def answer(messages, choice="auto"):
         return [chunk({"role": "assistant", "content": "I should look first."}),
                 chunk({"content": " Then answer.</think>Done: "}), chunk({"content": "the work is finished."}),
                 chunk(finish="stop")]
+    if "brain-check" in first and tools_done == 0:
+        return tool_call("brain_search", json.dumps({"query": "発酵 温度"}), len(messages))
+    if "brain-check" in first and tools_done == 1:
+        return tool_call("brain_read", json.dumps({"note": "[[Sourdough|my bread]]"}), len(messages))
     if "Role: **verifier**" in first:
         if tools_done == 0:
             return tool_call("run", json.dumps({"command": "ls -la"}), len(messages))

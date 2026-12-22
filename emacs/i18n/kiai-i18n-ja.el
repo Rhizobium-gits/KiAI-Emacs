@@ -358,6 +358,7 @@
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
+ ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -372,6 +373,7 @@
  ;; :verify \"auto\"          ; 終わった仕事を確かめる係: auto（この Mac のモデル）、エージェント名、または off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: マージを決めるのは ai か human、直しの回数
  ;; :review (:watch nil :every 10)  ; t: GitHub の新しいプルリクエストを 10 分ごとにレビュー
+ ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 自分のノート（読むだけ）と、それを読めるエージェント
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 許可は人が決める / allow: 自動で許可
  ;;                   :mode \"acceptEdits\"))   ; ACP のセッションモード
@@ -964,7 +966,25 @@
  "%s の問題: %s"
 
  "The fix changed nothing; asking again, with the implementer's answer"
- "直しで何も変わりませんでした。実装役の答えを添えて、もう一度聞きます")
+ "直しで何も変わりませんでした。実装役の答えを添えて、もう一度聞きます"
+
+ "Search your notes: "
+ "ノートを検索: "
+
+ "Notes that match \"%s\""
+ "「%s」に合うノート"
+
+ "No notes match."
+ "合うノートはありません。"
+
+ "No notes are set: add :brain (:paths (\"~/Notes\")) to config.eld"
+ "ノートが設定されていません。config.eld に :brain (:paths (\"~/Notes\")) を加えてください"
+
+ "Search my notes..."
+ "自分のノートを検索..."
+
+ "Search your own notes (Obsidian or another folder), read only"
+ "自分のノート（Obsidian などのフォルダ）を検索する。読むだけ")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here
