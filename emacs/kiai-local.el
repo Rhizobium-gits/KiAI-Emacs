@@ -164,8 +164,7 @@ is still loading its model answers, but is not ready."
           (ok (kiai-local--touch) (funcall callback nil))
           ((kiai-local-unavailable) (funcall callback (kiai-local-unavailable)))
           (t
-           ;; Another kernel may be starting it already.
-           (unless (kiai-local--starting-p s) (kiai-local--start-server s))
+           (when (kiai-local--start-needed-p s) (kiai-local--start-server s))
            ;; A big model on a busy computer can take minutes to load: wait
            ;; while the server runs, and give up soon after it stops.
            (let ((deadline (+ (float-time) (* 60 (plist-get s :start-wait))))
@@ -236,6 +235,12 @@ in the first `kiai-local-pid-wait' seconds of its start."
       (and (file-exists-p lock)
            (< (- (float-time) (float-time (file-attribute-modification-time (file-attributes lock))))
               kiai-local-pid-wait)))))
+
+(defun kiai-local--start-needed-p (s)
+  "Non-nil unless another kernel is starting the server of S already.
+A start whose server stopped is over, even if its lock is left behind
+by a kernel that stopped while it waited."
+  (not (and (kiai-local--starting-p s) (kiai-local--server-alive-p))))
 
 (defun kiai-local--busy-text ()
   "Say that the computer is busy, if it is; or the empty string."
