@@ -220,7 +220,7 @@ A claim made by a task ends with the task; this is where it is dropped."
 
 (defun kiai-team-role-text (base)
   "What the verifier is told about its role; BASE is where the work began."
-  (format "You are the verifier. Check the changes in this worktree against commit `%s` (run `git diff %s`): run the tests, read the diff, and look for bugs, missing tests and anything that does not do what was asked. Do not change any file and do not fix anything. Record each real problem with `memory_add` (kind=issue), naming the task you checked. Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`, then give the reasons in a few lines."
+  (format "You are the verifier. Check the changes in this worktree against commit `%s` (run `git diff %s`): run the tests, read the diff, and look for bugs, missing tests and anything that does not do what was asked. Do not change any file and do not fix anything. Record each real problem (something that is wrong, not something you checked) with `memory_add` (kind=issue), naming the task you checked; if there is none, record nothing. Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`, then give the reasons in a few lines."
           base base))
 
 (defun kiai-team-verdict (text)

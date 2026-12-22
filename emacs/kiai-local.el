@@ -410,6 +410,7 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
         (plist-put s :messages (append (plist-get s :messages) (list (list :role "user" :content text))))
         (plist-put s :cancelled nil)
         (plist-put s :stats (list :steps 0 :in 0 :new 0 :out 0 :prefill-ms 0 :gen-ms 0 :start (float-time)))
+        (plist-put s :recorded 0)
         (cl-incf kiai-local--busy)
         (kiai-local-ensure-server
          (lambda (err)
@@ -632,6 +633,15 @@ with (MESSAGE ERROR)."
     ((or "read_file" "list_files") "read") ("search" "search")
     ((or "write_file" "edit_file") "edit") ("run" "execute") (_ "other")))
 
+(defconst kiai-local--recording-tools
+  '("memory_add" "memory_update" "task_create" "claim" "notify_human")
+  "Tools that record something.")
+
+(defconst kiai-local-max-records 6
+  "How many records the local agent may make in one turn.
+A small model can keep recording, each time something new, and never
+answer; after this many, the tools that record are taken away.")
+
 (defun kiai-local--do-calls (conn sid s task pending next)
   "Carry out the tool requests in PENDING for session S, then call NEXT.
 CONN is the local agent, SID the session id, TASK the task id."
@@ -647,13 +657,21 @@ CONN is the local agent, SID the session id, TASK the task id."
                 (error :bad)))
            (title (if (eq a :bad) name (kiai-local--title (plist-get s :cwd) name a)))
            (streak (plist-get s :streak))
+           (recording (member name kiai-local--recording-tools))
+           ;; Records made in this turn, this one included.
+           (recorded (+ (or (plist-get s :recorded) 0) (if recording 1 0)))
            (reply (lambda (ok text)
                     ;; Small models can call one tool over and over; say so.
                     (let ((n (if (or (eq ok 'skipped) (equal (car streak) (cons name text))) (1+ (cdr streak)) 1)))
                       (plist-put s :streak (cons (if (eq ok 'skipped) (car streak) (cons name text)) n))
-                      (when (>= n 3)
+                      (plist-put s :recorded recorded)
+                      (cond
+                       ((>= n 3)
                         (setq text (format "%s\n\n(kiAI: this is call %d of %s in a row with the same result. Do not call it again; go on with the task.)"
-                                           text n name))))
+                                           text n name)))
+                       ((and recording (>= recorded 4) (not (eq ok 'skipped)))
+                        (setq text (format "%s\n\n(kiAI: that is %d records in this turn. Record only what matters, then finish the task.)"
+                                           text recorded)))))
                     (kiai-local--update conn sid (list :sessionUpdate "tool_call_update" :toolCallId id
                                                        :status (if (and ok (not (eq ok 'skipped))) "completed" "failed")
                                                        :content (vector (list :type "content"
@@ -669,6 +687,12 @@ CONN is the local agent, SID the session id, TASK the task id."
                                          :rawInput (if (eq a :bad) nil a)))
       (cond
        ((eq a :bad) (funcall reply nil "The arguments were not valid JSON. Call the tool again with a JSON object."))
+       ((and recording (> recorded kiai-local-max-records))
+        ;; Recording without end (a small model can, also by turns
+        ;; between tools): stop it here.
+        (plist-put s :banned (append kiai-local--recording-tools (plist-get s :banned)))
+        (funcall reply 'skipped (format "Not run: that would be record %d in this turn, so the tools that record are no longer among your tools for this task. Finish the task now: give your answer."
+                                   recorded)))
        ((member name (plist-get s :banned))
         (funcall reply nil (format "Not run: %s is not among your tools for this task." name)))
        ((and (equal (car (car streak)) name) (>= (cdr streak) 5))
@@ -699,7 +723,7 @@ CONN is the local agent, SID the session id, TASK the task id."
   "Git commands that only read, with no shell syntax.")
 
 (defun kiai-local--no-asking-p (command)
-  "Non-nil if COMMAND runs without asking.
+  "Return non-nil if COMMAND may run without asking.
 That is the project's `:test' command, which the human wrote in
 config.eld, and git commands that only read (diff, log, show, status),
 but not with options that write a file or run a program."

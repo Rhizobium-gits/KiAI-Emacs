@@ -26,6 +26,8 @@ llama.cpp's: when the last message is the human's, it calls a tool
 several chunks; when the last message is a tool result, it answers in
 text.  "loop-check" makes it call `memory_search` until kiAI refuses;
 "think-check" makes it answer with thinking that ends in </think>.
+"record-check" makes it record a new note with `memory_add` each time,
+until kiAI refuses.
 "claim-check" makes it `claim` work before it writes; a verifier (the
 role kiAI gives it) runs `echo tests-ok` and answers "VERDICT: FAIL".
 The last request body is kept in FAKE_LLAMA_LOG, if that is set.
@@ -48,18 +50,26 @@ def answer(messages):
     """The chunks that answer MESSAGES."""
     last = messages[-1]
     first = next(m["content"] for m in messages if m["role"] == "user")
+    tools_done = sum(1 for m in messages if m["role"] == "tool")
     if "loop-check" in first and not (last["role"] == "tool" and "Not run" in last["content"]):
         # A model stuck on one tool: kiAI must stop it.
         args = json.dumps({"query": "anything"})
         return [chunk({"role": "assistant", "tool_calls": [{"index": 0, "id": f"call-{len(messages)}", "type": "function",
                                                              "function": {"name": "memory_search", "arguments": args}}]}),
                 chunk(finish="tool_calls")]
+    if "record-check" in first and not (last["role"] == "tool" and "Not run" in last["content"]):
+        # A model that records without end, each time something new, by
+        # turns adding and updating.
+        if tools_done % 2 == 1:
+            return tool_call("memory_update", json.dumps({"id": "N1", "append": f"More at {len(messages)}."}),
+                             len(messages))
+        return tool_call("memory_add", json.dumps({"kind": "note", "title": f"note {len(messages)}",
+                                                    "body": "Something I noticed."}), len(messages))
     if "think-check" in first and last["role"] == "user":
         # Thinking the server did not separate, ended by </think>.
         return [chunk({"role": "assistant", "content": "I should look first."}),
                 chunk({"content": " Then answer.</think>Done: "}), chunk({"content": "the work is finished."}),
                 chunk(finish="stop")]
-    tools_done = sum(1 for m in messages if m["role"] == "tool")
     if "Role: **verifier**" in first:
         if tools_done == 0:
             return tool_call("run", json.dumps({"command": "echo tests-ok"}), len(messages))

@@ -161,6 +161,16 @@ edits land in the worktree, and its commands wait for permission."
                     (should (= (length tools) 6))
                     (should (string-search "call 3 of memory_search" (plist-get (nth 2 tools) :detail)))
                     (should (string-prefix-p "Not run" (plist-get (nth 5 tools) :detail)))))
+                ;; So is one that records without end, each time something new.
+                (let ((id5 (plist-get (kiai-rpc socket "task.create" (list :prompt "record-check" :agent "local")) :id)))
+                  (funcall wait id5 "done")
+                  (let ((tools (seq-filter (lambda (e) (equal (plist-get e :kind) "tool"))
+                                           (kiai-rpc socket "task.transcript" (list :id id5)))))
+                    (should (= (length tools) 7))
+                    (should-not (string-search "records in this turn" (plist-get (nth 2 tools) :detail)))
+                    (should (string-search "that is 4 records in this turn" (plist-get (nth 3 tools) :detail)))
+                    (should (string-prefix-p "Not run" (plist-get (nth 6 tools) :detail)))
+                    (should (= 3 (length (kiai-rpc socket "memory.list" (list :kind "note")))))))
                 ;; Thinking that leaks into the reply is shown as thinking.
                 (let ((id4 (plist-get (kiai-rpc socket "task.create" (list :prompt "think-check" :agent "local")) :id)))
                   (funcall wait id4 "done")
