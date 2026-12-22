@@ -191,6 +191,36 @@ Command キーの組み合わせ（`s-j` `s-b` `s-i` など）も使いたいと
 | Claude | `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`。ログインは Claude Code のもの |
 | Codex | Codex CLI（ChatGPT.app 同梱のもの、または `npm i -g @openai/codex`）にログイン済みであること。場所は `KIAI_CODEX` でも指定できる |
 | Gemini | Gemini CLI を入れ、ターミナルで一度 `gemini` を起動してログイン |
+| Local | llama.cpp（`brew install llama.cpp`）と、`~/.kiai/models/` に置いた GGUF のモデル。ネットワークは使わない |
+
+### ローカルモデル
+
+`local` エージェントはオフラインで動きます。kiAI 自身がエージェントの手順を回し、この Mac の llama.cpp のサーバーにモデルの答えを流してもらって、ツール（読む・一覧・探す・書く・直す・コマンド、kiAI の記憶とタスク）をタスクの worktree で実行します。書き換えはタスクのブランチの中なので許可を聞きません。コマンドは聞きます（エージェントの `:permissions` が `"allow"` なら聞かない）。
+
+サーバーは全プロジェクトで 1 つ。最初にローカルのタスクが要るときに kiAI が起こし、15 分使わなければ止めます。すぐ止めるには `M-x kiai-local-stop`。役割に割り当てるか、依頼の `Agent:` 欄で選びます。
+
+```elisp
+(:roles (:implementer "local")
+ :local (:model "~/.kiai/models/NAME.gguf"   ; 既定は そこにある最初の .gguf
+         :ctx 65536 :slots 2                 ; タスクごとの文脈、同時に動くタスク数
+         :thinking nil                       ; t: 先に考えさせる
+         :idle 15))                          ; サーバーを止めるまでの分
+```
+
+Apple M4・メモリ 24 GB、[Nemotron-Labs Cascade-3-30B-A3B](https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B) を 13.8 GB に量子化したもの（`netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF` の LayerFit Q2_0_M）、llama.cpp 1.2.0 での実測:
+
+| | |
+|---|---|
+| モデルの読み込み | 27 秒 |
+| 新しいプロンプトの読み | 349 トークン/秒（4,355 トークンで 12.5 秒） |
+| 書き | 33 トークン/秒 |
+| 同じプロンプトをもう一度 | 4 トークンだけ読み、残りはキャッシュ |
+| 正しいツール呼び出し | 5 回中 5 回、1 回あたり中央値 1.3 秒 |
+| 実際のタスク（バグを探して直し、試験を走らせる） | 冷えた状態から 98 秒（10 手）、モデルを読み込み済みなら 52 秒（12 手） |
+
+遅いのは長い新しいプロンプトを読むところなので、指示を短くし、手ごとにサーバーのキャッシュを使い回します。この大きさのモデルは 24 GB の Mac のメモリの大半を使います。
+
+このタスクを 3 回走らせたうち 1 回は、モデルが空の記憶を何度も探し続けて手数の上限に達しました。いまは、記憶が空ならそう答え、同じ結果のツールを 3 回続けて呼んだら注意し、5 回でそのツールを取り上げます。
 
 `M-x kiai-doctor`（`C-c k d`）か `kiai doctor` で、それぞれの準備ができているかを確かめられます。
 
@@ -238,6 +268,7 @@ kiai watch
 | `emacs/kiai-flow.el` | サイドバー・次に見るもの・聞く窓 |
 | `emacs/kiai-base.el` | 共通の部品（ソケットの場所・JSON・カーネルの起動） |
 | `emacs/kiai-i18n.el`, `emacs/i18n/` | `kiai-t` と言語ごとの訳（英語が既定） |
+| `emacs/kiai-local.el` | ローカルエージェント（llama.cpp のサーバー・エージェントの手順・ツール） |
 | `emacs/kiai-kernel.el` | カーネル（タスク・計画・比較・許可・ACP・Codex・記憶・git） |
 | `emacs/kiai-mcp.el` | エージェント向け MCP サーバー |
 | `emacs/kiai-cli.el` `bin/kiai` | `kiai` コマンド |
@@ -255,6 +286,7 @@ emacs -Q --batch -L . -l test/kiai-kernel-tests.el -f ert-run-tests-batch-and-ex
 emacs -Q --batch -L . -L lisp -l test/kiai-editor-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-flow-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-i18n-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-local-tests.el -f ert-run-tests-batch-and-exit
 KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
 ```
 

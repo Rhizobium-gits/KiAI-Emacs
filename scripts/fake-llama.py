@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Auralune
+#
+# This file is not part of GNU Emacs.
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""A pretend llama-server, for testing kiAI's local agent without a model.
+
+    python3 fake-llama.py PORT
+
+It answers GET /health, and POST /v1/chat/completions with a stream like
+llama.cpp's: when the last message is the human's, it calls a tool
+(`run` if the request says "run-check", else `write_file`), split over
+several chunks; when the last message is a tool result, it answers in
+text.  "loop-check" makes it call `memory_search` until kiAI refuses;
+"think-check" makes it answer with thinking that ends in </think>.
+The last request body is kept in FAKE_LLAMA_LOG, if that is set.
+"""
+
+import json
+import os
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+def chunk(delta=None, finish=None, **extra):
+    c = {"object": "chat.completion.chunk",
+         "choices": [{"index": 0, "delta": delta or {}, "finish_reason": finish}]}
+    c.update(extra)
+    return c
+
+
+def answer(messages):
+    """The chunks that answer MESSAGES."""
+    last = messages[-1]
+    first = next(m["content"] for m in messages if m["role"] == "user")
+    if "loop-check" in first and not (last["role"] == "tool" and "Not run" in last["content"]):
+        # A model stuck on one tool: kiAI must stop it.
+        args = json.dumps({"query": "anything"})
+        return [chunk({"role": "assistant", "tool_calls": [{"index": 0, "id": f"call-{len(messages)}", "type": "function",
+                                                             "function": {"name": "memory_search", "arguments": args}}]}),
+                chunk(finish="tool_calls")]
+    if "think-check" in first and last["role"] == "user":
+        # Thinking the server did not separate, ended by </think>.
+        return [chunk({"role": "assistant", "content": "I should look first."}),
+                chunk({"content": " Then answer.</think>Done: "}), chunk({"content": "the work is finished."}),
+                chunk(finish="stop")]
+    if last["role"] == "tool":
+        text = "Not allowed, so I stopped." if "not allow" in last["content"] else "Done: the work is finished."
+        half = len(text) // 2
+        return [chunk({"role": "assistant", "reasoning_content": "Checking the result."}),
+                chunk({"content": text[:half]}), chunk({"content": text[half:]}), chunk(finish="stop")]
+    if "run-check" in last["content"]:
+        name, args = "run", json.dumps({"command": "echo checked"})
+    else:
+        name, args = "write_file", json.dumps({"path": "hello.txt", "content": "hello from the local model\n"})
+    cut = len(args) // 2
+    return [chunk({"role": "assistant", "tool_calls": [{"index": 0, "id": "call-1", "type": "function",
+                                                         "function": {"name": name, "arguments": args[:cut]}}]}),
+            chunk({"tool_calls": [{"index": 0, "function": {"arguments": args[cut:]}}]}),
+            chunk(finish="tool_calls")]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        body = json.dumps({"status": "ok"}).encode() if self.path == "/health" else b"{}"
+        self.send_response(200 if self.path == "/health" else 404)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if os.environ.get("FAKE_LLAMA_LOG"):
+            with open(os.environ["FAKE_LLAMA_LOG"], "w") as f:
+                json.dump(req, f)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        chunks = answer(req["messages"])
+        chunks.append(chunk(usage={"prompt_tokens": 120, "completion_tokens": 12, "total_tokens": 132},
+                            timings={"prompt_n": 120, "prompt_ms": 300.0, "predicted_n": 12, "predicted_ms": 400.0}))
+        for c in chunks:
+            self.wfile.write(b"data: " + json.dumps(c).encode() + b"\n\n")
+            self.wfile.flush()
+        self.wfile.write(b"data: [DONE]\n\n")
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()

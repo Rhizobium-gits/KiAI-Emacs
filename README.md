@@ -90,6 +90,9 @@ Its design is guided by these rules:
   tasks, memory and comparisons. Agents can propose new ones.
 - **A command line.** The same operations from a shell, and `kiai wait` for
   scripts.
+- **A model on your Mac.** The `local` agent runs a GGUF model through
+  llama.cpp, with no network: same tasks, worktrees, permissions and memory as
+  the other agents.
 
 
 # Prerequisites
@@ -106,6 +109,8 @@ Its design is guided by these rules:
   + **Codex:** the Codex CLI, logged in (the one bundled with ChatGPT.app, or
     `npm i -g @openai/codex`).
   + **Gemini:** the Gemini CLI; run `gemini` once in a terminal to log in.
+  + **Local:** llama.cpp (`brew install llama.cpp`) and a GGUF model in
+    `~/.kiai/models/` (see [Local model](#local-model)).
 
 
 # Install
@@ -241,6 +246,50 @@ the defaults, key by key:
                     :args ("--acp"))))
 ```
 
+### Local model
+The `local` agent works offline. kiAI runs the agent loop itself, against a
+llama.cpp server on your Mac: it streams the model's answer into the task
+buffer and carries out its tool calls (read, list, search, write, edit, run,
+and kiAI's memory and task tools) in the task's worktree. Edits need no
+permission, as they stay on the task's branch; commands ask, unless the
+agent's `:permissions` is `"allow"`.
+
+The server is shared by every project. kiAI starts it the first time a local
+task needs it and stops it after 15 minutes without use; `M-x
+kiai-local-stop` stops it at once. Give a role to it, or pick it in a task's
+`Agent:` field:
+
+```elisp
+(:roles (:implementer "local")
+ :local (:model "~/.kiai/models/NAME.gguf"   ; default: the first .gguf there
+         :ctx 65536 :slots 2                 ; context per task, tasks at once
+         :thinking nil                       ; t: let the model reason first
+         :idle 15))                          ; minutes before the server stops
+```
+
+Measured on an Apple M4 with 24 GB of memory, with
+[Nemotron-Labs Cascade-3-30B-A3B](https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B)
+quantized to 13.8 GB (the LayerFit Q2_0_M file from
+`netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF`), llama.cpp 1.2.0:
+
+| | |
+|---|---|
+| Loading the model | 27 s |
+| Reading a new prompt | 349 tokens/s (4,355 tokens in 12.5 s) |
+| Writing | 33 tokens/s |
+| The same prompt again | 4 tokens read, the rest from the cache |
+| Valid tool calls | 5 of 5, a median of 1.3 s each |
+| A real task (find a bug, fix it, run the tests) | 98 s from a cold start (10 steps); 52 s with the model loaded (12 steps) |
+
+Reading a long new prompt is the slow part, so the local agent keeps its
+instructions short and reuses the server's cache from step to step. A model
+this size needs most of a 24 GB Mac's memory.
+
+In one of the three runs of that task the model searched the empty project
+memory over and over until it ran out of steps. kiAI now says when the memory
+is empty, warns a model that calls one tool with the same result three times,
+and takes the tool away after five.
+
 ### Extensions
 `.kiai/ext/*.el` in a project are loaded when you connect to it, if you say
 yes. You are asked once a session, and never for projects in
@@ -302,6 +351,7 @@ declines it. Nothing runs until you accept.
 | `emacs/kiai-cli.el`, `bin/kiai` | The `kiai` command |
 | `emacs/kiai-base.el` | Shared by all of the above |
 | `emacs/kiai-i18n.el`, `emacs/i18n/` | `kiai-t` and one message catalog per language |
+| `emacs/kiai-local.el` | The local agent: the llama.cpp server, the agent loop and its tools |
 | `emacs/lisp/` | `C-c k` and the menu (`kiai-editor.el`), the setup check (`kiai-doctor.el`) |
 | `emacs/test/` | ERT tests |
 | `macos/` | The app's launcher (`launcher.c`) and About text |
@@ -316,6 +366,7 @@ emacs -Q --batch -L . -l test/kiai-kernel-tests.el -f ert-run-tests-batch-and-ex
 emacs -Q --batch -L . -L lisp -l test/kiai-editor-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-flow-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-i18n-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-local-tests.el -f ert-run-tests-batch-and-exit
 KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
 ```
 

@@ -655,7 +655,31 @@
  "请在分隔线下方写请求"
 
  "Not a task"
- "不是任务")
+ "不是任务"
+
+ "Put a .gguf model in ~/.kiai/models, or set :local (:model \"...\") in config.eld"
+ "请把 .gguf 模型放到 ~/.kiai/models，或在 config.eld 中设置 :local (:model \"...\")"
+
+ "The model %s does not exist"
+ "模型 %s 不存在"
+
+ "Install llama.cpp (`brew install llama.cpp`) for llama-server"
+ "请安装 llama.cpp 以使用 llama-server（`brew install llama.cpp`）"
+
+ "llama-server did not start in 5 minutes; see %s"
+ "llama-server 在 5 分钟内未能启动，请查看 %s"
+
+ "Local model: %d steps, read %d new tokens at %.0f/s (%d more from the cache), wrote %d at %.1f/s, %.0f s"
+ "本地模型：%d 步，新读取 %d 个词元，%.0f/秒（另有 %d 个来自缓存），生成 %d 个，%.1f/秒，共 %.0f 秒"
+
+ "Local model: %s"
+ "本地模型：%s"
+
+ "kiAI: stopped the local model"
+ "kiAI: 已停止本地模型"
+
+ "kiAI: the local model is not running"
+ "kiAI: 本地模型未在运行")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

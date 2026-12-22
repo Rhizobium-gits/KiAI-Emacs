@@ -1,0 +1,709 @@
+;;; kiai-local.el --- A model on this Mac as a kiAI agent  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026 Auralune
+
+;; Author: Auralune
+
+;; This file is not part of GNU Emacs.
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;; The `local' agent works without a network: the kernel runs the agent
+;; loop itself, against a llama.cpp server on this Mac (its
+;; OpenAI-compatible /v1/chat/completions, streamed), and carries out the
+;; model's tool calls in the task's worktree.
+;;
+;; One server is shared by every project.  kiAI starts it the first time a
+;; local task needs it and stops it after `:idle' minutes without use, to
+;; give its memory back.  It is set in config.eld:
+;;
+;;   (:local (:model "~/.kiai/models/NAME.gguf"   ; else the first .gguf there
+;;            :port 47181 :ctx 65536 :slots 2
+;;            :thinking nil                       ; t: let the model think first
+;;            :idle 15))
+;;
+;; Edits stay in the task's worktree and branch, so they need no
+;; permission (as Claude's acceptEdits); commands ask, unless the agent's
+;; :permissions is "allow".
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'seq)
+(require 'subr-x)
+(require 'kiai-base)
+(require 'kiai-mcp)
+
+(defvar kiai-kernel--config)
+(defvar kiai-kernel--tasks)
+(declare-function kiai-kernel--str "kiai-kernel")
+(declare-function kiai-kernel--num "kiai-kernel")
+(declare-function kiai-kernel--tail "kiai-kernel")
+(declare-function kiai-kernel--head "kiai-kernel")
+(declare-function kiai-kernel--expand "kiai-kernel")
+(declare-function kiai-kernel--which "kiai-kernel")
+(declare-function kiai-kernel--short-id "kiai-kernel")
+(declare-function kiai-kernel--content-text "kiai-kernel")
+(declare-function kiai-kernel--call-tool "kiai-kernel")
+(declare-function kiai-kernel--conn-handler "kiai-kernel")
+(declare-function kiai-kernel--conn-sessions "kiai-kernel")
+
+;;;; Settings
+
+(defun kiai-local--default-model ()
+  "The first .gguf file in ~/.kiai/models, or nil."
+  (let ((dir (expand-file-name "models" (kiai-home))))
+    (car (and (file-directory-p dir)
+              (directory-files dir t "\\.gguf\\'")))))
+
+(defun kiai-local-settings (&optional cfg)
+  "The settings of the local model in CFG (the kernel's), defaults filled in."
+  (let* ((l (plist-get (or cfg kiai-kernel--config) :local))
+         (model (plist-get l :model)))
+    (list :model (if (and (stringp model) (not (string-empty-p model)))
+                     (kiai-kernel--expand model)
+                   (kiai-local--default-model))
+          :server (or (plist-get l :server) "llama-server")
+          :port (or (plist-get l :port) 47181)
+          :ctx (or (plist-get l :ctx) 65536)
+          :slots (or (plist-get l :slots) 2)
+          :thinking (eq (plist-get l :thinking) t)
+          :idle (or (plist-get l :idle) 15)
+          :steps (or (plist-get l :steps) 60)
+          :temperature (or (plist-get l :temperature) 0.6)
+          :args (append (plist-get l :args) nil))))
+
+(defun kiai-local--url (s path)
+  "The address of PATH on the server of settings S."
+  (format "http://127.0.0.1:%d%s" (plist-get s :port) path))
+
+(defun kiai-local--run-file (name)
+  "The file NAME among kiAI's run-time files."
+  (expand-file-name name (expand-file-name "run" (kiai-home))))
+
+(defun kiai-local-unavailable (&optional cfg)
+  "Why the local agent of CFG cannot run here, or nil when it can."
+  (let ((s (kiai-local-settings cfg)))
+    (cond ((not (plist-get s :model))
+           (kiai-t "Put a .gguf model in ~/.kiai/models, or set :local (:model \"...\") in config.eld"))
+          ((not (file-exists-p (plist-get s :model)))
+           (kiai-t "The model %s does not exist" (abbreviate-file-name (plist-get s :model))))
+          ((not (kiai-kernel--which (plist-get s :server)))
+           (kiai-t "Install llama.cpp (`brew install llama.cpp`) for llama-server")))))
+
+;;;; The server
+
+(defun kiai-local--curl ()
+  "The curl program."
+  (or (executable-find "curl") "/usr/bin/curl"))
+
+(defun kiai-local--health (s callback)
+  "Call CALLBACK with t if the server of S answers, else nil."
+  (let ((out ""))
+    (make-process
+     :name "kiai-local-health" :noquery t :connection-type 'pipe :coding 'utf-8-unix
+     :command (list (kiai-local--curl) "-s" "-m" "2" (kiai-local--url s "/health"))
+     :filter (lambda (_p x) (setq out (concat out x)))
+     :sentinel (lambda (p _e)
+                 (unless (process-live-p p)
+                   (funcall callback (and (eq 0 (process-exit-status p))
+                                          (string-match-p "\"ok\"" out))))))))
+
+(defun kiai-local--server-command (s)
+  "The command line to start the server of settings S."
+  (append (list (kiai-kernel--which (plist-get s :server))
+                "-m" (plist-get s :model)
+                "--host" "127.0.0.1" "--port" (number-to-string (plist-get s :port))
+                "-c" (number-to-string (* (plist-get s :ctx) (plist-get s :slots)))
+                "-np" (number-to-string (plist-get s :slots))
+                "--jinja" "-ngl" "999" "-fa" "on"
+                "--cache-reuse" "256" "--reasoning-format" "auto")
+          (mapcar (lambda (x) (format "%s" x)) (plist-get s :args))))
+
+(defun kiai-local--start-server (s)
+  "Start the server of S in the background, apart from this kernel."
+  (let ((log (expand-file-name "logs/llama-server.log" (kiai-home)))
+        (pid (kiai-local--run-file "llama-server.pid")))
+    (make-directory (file-name-directory log) t)
+    (make-directory (file-name-directory pid) t)
+    (with-temp-file (kiai-local--run-file "llama-server.starting") (insert (format "%d" (float-time))))
+    (call-process "/bin/sh" nil 0 nil "-c"
+                  (format "trap '' HUP PIPE; nohup %s >%s 2>&1 </dev/null & echo $! >%s"
+                          (mapconcat #'shell-quote-argument (kiai-local--server-command s) " ")
+                          (shell-quote-argument log) (shell-quote-argument pid)))))
+
+(defun kiai-local-ensure-server (callback)
+  "Make sure the server answers; call CALLBACK with nil, or an error text."
+  (let ((s (kiai-local-settings)))
+    (kiai-local--health
+     s (lambda (ok)
+         (cond
+          (ok (kiai-local--touch) (funcall callback nil))
+          ((kiai-local-unavailable) (funcall callback (kiai-local-unavailable)))
+          (t
+           ;; Another kernel may be starting it already.
+           (let* ((lock (kiai-local--run-file "llama-server.starting"))
+                  (age (and (file-exists-p lock)
+                            (- (float-time) (float-time (file-attribute-modification-time
+                                                         (file-attributes lock)))))))
+             (unless (and age (< age 300)) (kiai-local--start-server s)))
+           (let ((deadline (+ (float-time) 300)))
+             (cl-labels ((poll ()
+                           (kiai-local--health
+                            s (lambda (ok)
+                                (cond (ok (ignore-errors (delete-file (kiai-local--run-file "llama-server.starting")))
+                                          (kiai-local--touch)
+                                          (funcall callback nil))
+                                      ((> (float-time) deadline)
+                                       (funcall callback
+                                                (kiai-t "llama-server did not start in 5 minutes; see %s"
+                                                        (abbreviate-file-name
+                                                         (expand-file-name "logs/llama-server.log" (kiai-home))))))
+                                      (t (run-at-time 1 nil #'poll)))))))
+               (run-at-time 1 nil #'poll)))))))))
+
+(defun kiai-local--touch ()
+  "Note that the server was used now."
+  (let ((f (kiai-local--run-file "llama-server.used")))
+    (ignore-errors (make-directory (file-name-directory f) t)
+                   (with-temp-file f (insert (format "%d" (float-time)))))))
+
+(defvar kiai-local--busy 0 "Turns of this kernel waiting on the server.")
+
+(defun kiai-local-stop-idle-server ()
+  "Stop the server when no one has used it for `:idle' minutes."
+  (let* ((s (kiai-local-settings))
+         (pidf (kiai-local--run-file "llama-server.pid"))
+         (used (kiai-local--run-file "llama-server.used")))
+    (when (and (= kiai-local--busy 0) (file-exists-p pidf) (file-exists-p used)
+               (> (- (float-time) (float-time (file-attribute-modification-time (file-attributes used))))
+                  (* 60 (plist-get s :idle))))
+      (kiai-local--kill-server))))
+
+(defun kiai-local--kill-server ()
+  "Stop the server kiAI started, if it is running; return non-nil if so."
+  (let ((pidf (kiai-local--run-file "llama-server.pid")))
+    (when (file-exists-p pidf)
+      (let ((pid (string-to-number (with-temp-buffer (insert-file-contents pidf) (buffer-string)))))
+        (delete-file pidf)
+        ;; Only a process that is still llama-server: pids are reused.
+        (when (and (> pid 0)
+                   (string-match-p "llama-server"
+                                   (or (cdr (assq 'comm (process-attributes pid))) "")))
+          (signal-process pid 'SIGTERM)
+          t)))))
+
+;;;###autoload
+(defun kiai-local-stop ()
+  "Stop the local model's server now, to give its memory back.
+kiAI starts it again when a local task needs it."
+  (interactive)
+  (message "%s" (if (kiai-local--kill-server)
+                    (kiai-t "kiAI: stopped the local model")
+                  (kiai-t "kiAI: the local model is not running"))))
+
+;;;; Tools
+
+(defconst kiai-local--tools
+  '(("read_file" "Read a text file of the worktree. Lines are numbered."
+     (:path (:type "string" :description "Relative to the worktree")
+      :start_line (:type "integer") :end_line (:type "integer"))
+     ["path"])
+    ("list_files" "List the files git tracks under a folder of the worktree."
+     (:path (:type "string" :description "A folder; empty for the whole worktree"))
+     [])
+    ("search" "Search the worktree's files (git grep, extended regex). Returns file:line:text."
+     (:pattern (:type "string") :path (:type "string" :description "Optional folder or file"))
+     ["pattern"])
+    ("write_file" "Create a file, or replace all of it."
+     (:path (:type "string") :content (:type "string"))
+     ["path" "content"])
+    ("edit_file" "Replace old_text, which must occur exactly once in the file, with new_text."
+     (:path (:type "string") :old_text (:type "string") :new_text (:type "string"))
+     ["path" "old_text" "new_text"])
+    ("run" "Run a shell command in the worktree (tests, builds, git). Returns the exit status and the output."
+     (:command (:type "string"))
+     ["command"]))
+  "The tools the local agent has besides kiAI's own.
+Each is (NAME DESCRIPTION PROPERTIES REQUIRED).")
+
+(defconst kiai-local--kiai-tools
+  '("project_brief" "memory_search" "memory_get" "memory_add" "memory_update"
+    "task_list" "task_get" "task_create" "notify_human")
+  "The MCP tools of kiAI that the local agent gets too.
+They are the same as the other agents get.")
+
+(defun kiai-local--tool-specs (&optional without)
+  "The tools, in the form of the chat completions API, but those in WITHOUT."
+  (seq-remove
+   (lambda (tl) (member (plist-get (plist-get tl :function) :name) without))
+   (vconcat
+   (mapcar (lambda (tl)
+             (list :type "function"
+                   :function (list :name (nth 0 tl) :description (nth 1 tl)
+                                   :parameters (list :type "object" :properties (nth 2 tl)
+                                                     :required (nth 3 tl)))))
+           kiai-local--tools)
+   (delq nil
+         (mapcar (lambda (tl)
+                   (when (member (plist-get tl :name) kiai-local--kiai-tools)
+                     (list :type "function"
+                           :function (list :name (plist-get tl :name)
+                                           :description (plist-get tl :description)
+                                           :parameters (plist-get tl :inputSchema)))))
+                 (append (kiai-mcp--tools) nil))))))
+
+(defun kiai-local--path (cwd p)
+  "P inside the worktree CWD, or an error."
+  (let ((f (expand-file-name (if (stringp p) p "") cwd)))
+    (unless (and (file-in-directory-p f cwd)
+                 (not (string-match-p "\\(\\`\\|/\\)\\.git\\(/\\|\\'\\)"
+                                      (file-relative-name f cwd))))
+      (error "%s is outside the worktree" p))
+    f))
+
+(defun kiai-local--git (cwd &rest args)
+  "Run git with ARGS in CWD; return (EXIT-STATUS OUTPUT)."
+  (with-temp-buffer
+    (let ((default-directory (file-name-as-directory cwd)))
+      (list (apply #'call-process "git" nil t nil args) (buffer-string)))))
+
+(defun kiai-local--sync-tool (cwd name a)
+  "Run the tool NAME (not `run') with arguments A in CWD; return text."
+  (let ((arg (lambda (k) (let ((v (plist-get a k))) (if (stringp v) v "")))))
+    (pcase name
+      ("read_file"
+       (let* ((f (kiai-local--path cwd (funcall arg :path)))
+              (lines (with-temp-buffer
+                       (insert-file-contents f)
+                       ;; A final newline ends the last line; it does not start another.
+                       (split-string (string-remove-suffix "\n" (buffer-string)) "\n")))
+              (n (length lines))
+              (from (max 1 (or (and (natnump (plist-get a :start_line)) (plist-get a :start_line)) 1)))
+              (to (min n (or (and (natnump (plist-get a :end_line)) (plist-get a :end_line)) (+ from 399)))))
+         (concat (mapconcat #'identity
+                            (cl-loop for i from from to to
+                                     collect (format "%5d  %s" i (nth (1- i) lines)))
+                            "\n")
+                 (if (< to n) (format "\n… %d more lines (start_line %d)" (- n to) (1+ to)) ""))))
+      ("list_files"
+       (let* ((p (funcall arg :path))
+              (r (apply #'kiai-local--git cwd "ls-files" (and (not (string-empty-p p)) (list "--" p))))
+              (files (split-string (cadr r) "\n" t)))
+         (if (null files) "No files."
+           (concat (string-join (seq-take files 400) "\n")
+                   (if (> (length files) 400) (format "\n… %d more" (- (length files) 400)) "")))))
+      ("search"
+       (let* ((p (funcall arg :path))
+              (r (apply #'kiai-local--git cwd "grep" "-n" "-I" "-E" "-e" (funcall arg :pattern)
+                        (and (not (string-empty-p p)) (list "--" p))))
+              (hits (split-string (cadr r) "\n" t)))
+         (if (null hits) "No matches."
+           (concat (string-join (mapcar (lambda (h) (kiai-kernel--head h 300)) (seq-take hits 150)) "\n")
+                   (if (> (length hits) 150) (format "\n… %d more matches" (- (length hits) 150)) "")))))
+      ("write_file"
+       (let ((f (kiai-local--path cwd (funcall arg :path))))
+         (make-directory (file-name-directory f) t)
+         (let ((coding-system-for-write 'utf-8-unix))
+           (write-region (funcall arg :content) nil f nil 'silent))
+         (format "Wrote %s (%d lines)." (funcall arg :path)
+                 (length (split-string (funcall arg :content) "\n")))))
+      ("edit_file"
+       (let* ((f (kiai-local--path cwd (funcall arg :path)))
+              (old (funcall arg :old_text))
+              (text (with-temp-buffer (insert-file-contents f) (buffer-string)))
+              (n (if (string-empty-p old) 0 (cl-loop with i = 0 for j = (string-search old text i)
+                                                     while j count t do (setq i (1+ j))))))
+         (unless (= n 1)
+           (error (if (= n 0) "old_text is not in %s" "old_text occurs %d times in %s; give more context")
+                  (if (= n 0) (funcall arg :path) n) (funcall arg :path)))
+         (let ((i (string-search old text)))
+           (let ((coding-system-for-write 'utf-8-unix))
+             (write-region (concat (substring text 0 i) (funcall arg :new_text)
+                                   (substring text (+ i (length old))))
+                           nil f nil 'silent)))
+         (format "Edited %s." (funcall arg :path))))
+      (_ (plist-get (kiai-kernel--call-tool (plist-get a :kiai-task) name a) :text)))))
+
+(defvar kiai-local-run-timeout 600 "Seconds a command of the local agent may run.")
+
+(defun kiai-local--run-command (cwd command callback)
+  "Run COMMAND in CWD; call CALLBACK with (OK TEXT).  Return the process."
+  (let* ((out "") (limit 400000) (timed-out nil)
+         (default-directory (file-name-as-directory cwd))
+         (proc (make-process
+                :name "kiai-local-run" :noquery t :connection-type 'pipe :coding 'utf-8-unix
+                :command (list "/bin/sh" "-c" command)
+                :filter (lambda (_p x) (when (< (length out) limit) (setq out (concat out x))))
+                :sentinel (lambda (p _e)
+                            (unless (process-live-p p)
+                              (let ((code (process-exit-status p)))
+                                (funcall callback (and (eq code 0) (not timed-out))
+                                         (format "%s\n%s"
+                                                 (if timed-out (format "stopped after %d s" kiai-local-run-timeout)
+                                                   (format "exit %s" code))
+                                                 (kiai-kernel--tail (string-trim out) 6000)))))))))
+    (run-at-time kiai-local-run-timeout nil
+                 (lambda () (when (process-live-p proc) (setq timed-out t) (delete-process proc))))
+    proc))
+
+;;;; The agent: ACP answered in the kernel
+
+(defun kiai-local-request (conn method params callback)
+  "Answer the ACP request METHOD with PARAMS for the local agent of CONN.
+CALLBACK gets (RESULT ERROR)."
+  (let ((answer (lambda (r &optional e) (run-at-time 0 nil callback r e))))
+    (pcase method
+      ("initialize" (funcall answer (list :protocolVersion 1 :agentInfo (list :name "kiai-local"))))
+      ("session/new"
+       (let ((sid (kiai-kernel--short-id "lc-")))
+         (puthash sid (list :cwd (kiai-kernel--str params :cwd) :messages nil
+                            :process nil :cancelled nil :always nil)
+                  (kiai-kernel--conn-sessions conn))
+         (funcall answer (list :sessionId sid))))
+      ("session/prompt" (kiai-local--prompt conn params callback))
+      (_ (funcall answer (list :ok t))))))
+
+(defun kiai-local-notify (conn method params)
+  "Act on the ACP notification METHOD with PARAMS for the local agent of CONN."
+  (when (equal method "session/cancel")
+    (when-let* ((s (gethash (plist-get params :sessionId) (kiai-kernel--conn-sessions conn))))
+      (plist-put s :cancelled t)
+      (when-let* ((p (plist-get s :process)))
+        (when (process-live-p p) (delete-process p))))))
+
+(defun kiai-local--system-prompt (cwd)
+  "The short standing instructions of a local agent working in CWD."
+  (format "You are a coding agent. You work in the git worktree %s, on a branch of your own: change files there with the tools. Read and search before you edit; do not guess what a file contains. Keep changes small and focused, follow the code's style, and run the tests when the project has them. Call one tool at a time and wait for its result. When you are done, answer with a short report: what you changed, how you checked it, what is left."
+          cwd))
+
+(defun kiai-local--prompt (conn params callback)
+  "Run one turn of the local agent of CONN on the prompt in PARAMS.
+CALLBACK gets (RESULT ERROR) when the turn ends."
+  (let* ((sid (kiai-kernel--str params :sessionId))
+         (s (gethash sid (kiai-kernel--conn-sessions conn)))
+         (task (cdr (assq 'task (kiai-local--conn-meta conn)))))
+    (if (null s)
+        (run-at-time 0 nil callback nil (format "unknown session %s" sid))
+      (let ((text (mapconcat #'kiai-kernel--content-text (append (plist-get params :prompt) nil) "\n\n")))
+        (unless (plist-get s :messages)
+          (plist-put s :messages (list (list :role "system" :content (kiai-local--system-prompt (plist-get s :cwd))))))
+        (plist-put s :messages (append (plist-get s :messages) (list (list :role "user" :content text))))
+        (plist-put s :cancelled nil)
+        (plist-put s :stats (list :steps 0 :in 0 :new 0 :out 0 :prefill-ms 0 :gen-ms 0 :start (float-time)))
+        (cl-incf kiai-local--busy)
+        (kiai-local-ensure-server
+         (lambda (err)
+           (if err
+               (progn (cl-decf kiai-local--busy) (funcall callback nil err))
+             (kiai-local--step conn sid s task
+                               (lambda (r e) (cl-decf kiai-local--busy) (funcall callback r e))))))))))
+
+(defvar kiai-local--meta (make-hash-table :test #'eq :weakness 'key)
+  "Conn -> alist of what the local agent needs to know (its task).")
+
+(defun kiai-local--conn-meta (conn)
+  "What the local agent of CONN knows about its task."
+  (gethash conn kiai-local--meta))
+
+(defun kiai-local-attach (conn task)
+  "Note that CONN is the local agent of TASK."
+  (puthash conn (list (cons 'task task)) kiai-local--meta)
+  conn)
+
+(defun kiai-local--update (conn sid u)
+  "Hand the session update U of session SID to the kernel.
+CONN is the local agent; this is what an ACP agent would send."
+  (funcall (kiai-kernel--conn-handler conn) 'notification "session/update"
+           (list :sessionId sid :update u)))
+
+(defun kiai-local--step (conn sid s task done)
+  "Ask the model for the next message of session S, then act on it.
+CONN is the local agent, SID the session id, TASK the task id; DONE is
+called with (RESULT ERROR) when the turn ends."
+  (let* ((st (plist-get s :stats))
+         (settings (kiai-local-settings)))
+    (if (>= (plist-get st :steps) (plist-get settings :steps))
+        (kiai-local--finish conn sid s done "max_turn_requests")
+      (plist-put st :steps (1+ (plist-get st :steps)))
+      (kiai-local--complete
+       conn sid s settings
+       (lambda (msg err)
+         (cond
+          ((plist-get s :cancelled) (funcall done (list :stopReason "cancelled") nil))
+          (err (funcall done nil err))
+          (t
+           (plist-put s :messages (append (plist-get s :messages) (list msg)))
+           (let ((calls (append (plist-get msg :tool_calls) nil)))
+             (if (null calls)
+                 (kiai-local--finish conn sid s done "end_turn")
+               (kiai-local--do-calls conn sid s task calls
+                                     (lambda () (kiai-local--step conn sid s task done))))))))))))
+
+(defun kiai-local--finish (conn sid s done reason)
+  "End the turn of session S with REASON, noting how fast the model was.
+CONN is the local agent, SID the session id; DONE gets the result."
+  (let* ((st (plist-get s :stats))
+         (secs (- (float-time) (plist-get st :start)))
+         (in (plist-get st :in)) (new (plist-get st :new)) (out (plist-get st :out))
+         (rate (lambda (n ms) (if (> ms 0) (/ (* 1000.0 n) ms) 0.0))))
+    (kiai-local--update conn sid
+                        (list :sessionUpdate "agent_thought_chunk"
+                              :content (list :type "text"
+                                             :text (concat "\n" (kiai-t "Local model: %d steps, read %d new tokens at %.0f/s (%d more from the cache), wrote %d at %.1f/s, %.0f s"
+                                                                       (plist-get st :steps) new
+                                                                       (funcall rate new (plist-get st :prefill-ms))
+                                                                       (max 0 (- in new))
+                                                                       out (funcall rate out (plist-get st :gen-ms))
+                                                                       secs)
+                                                   "\n"))))
+    (funcall done (list :stopReason reason
+                        :usage (list :totalTokens (+ in out) :inputTokens in :outputTokens out))
+             nil)))
+
+(defun kiai-local--complete (conn sid s settings callback)
+  "Stream one chat completion for session S, with SETTINGS.
+Show it as it comes in the session SID of CONN, then call CALLBACK
+with (MESSAGE ERROR)."
+  (let* ((body (kiai-json-write
+                (list :model "local"
+                      :messages (vconcat (plist-get s :messages))
+                      :tools (vconcat (kiai-local--tool-specs (plist-get s :banned)))
+                      :stream t
+                      :stream_options (list :include_usage t)
+                      :temperature (plist-get settings :temperature)
+                      :top_p 0.95
+                      :cache_prompt t
+                      :chat_template_kwargs (list :enable_thinking (if (plist-get settings :thinking) t :false)))))
+         (partial "") (raw "") (content "") (calls nil) (finish nil) (timings nil) (usage nil)
+         (said (plist-get s :said))
+         ;; The reply is held back until it is clear whether it starts with
+         ;; thinking the server did not separate (text that ends in </think>).
+         (held t) (start 0) (shown 0)
+         (flush
+          (lambda (final)
+            (when held
+              (let ((i (string-search "</think>" content)))
+                (cond (i (let ((thought (string-trim (string-remove-prefix "<think>" (substring content 0 i)))))
+                           (unless (string-empty-p thought)
+                             (kiai-local--update conn sid (list :sessionUpdate "agent_thought_chunk"
+                                                                :content (list :type "text" :text (concat thought "\n"))))))
+                         (setq start (+ i (length "</think>")) shown start held nil))
+                      ((or final (> (length content) 400)) (setq held nil)))))
+            (unless held
+              (let ((x (substring content shown)))
+                (when (= shown start) (setq x (string-trim-left x)))
+                (unless (string-empty-p x)
+                  (kiai-local--update conn sid (list :sessionUpdate "agent_message_chunk"
+                                                     :content (list :type "text"
+                                                                    :text (if (and said (= shown start)) (concat "\n\n" x) x))))
+                  (setq shown (length content)))))))
+         (on-chunk
+          (lambda (c)
+            (when (plist-get c :timings) (setq timings (plist-get c :timings)))
+            (when (plist-get c :usage) (setq usage (plist-get c :usage)))
+            (let* ((choice (let ((ch (plist-get c :choices))) (and (> (length ch) 0) (aref ch 0))))
+                   (delta (plist-get choice :delta)))
+              (when (plist-get choice :finish_reason) (setq finish (plist-get choice :finish_reason)))
+              (let ((r (plist-get delta :reasoning_content)))
+                (when (and (stringp r) (not (string-empty-p r)))
+                  (kiai-local--update conn sid (list :sessionUpdate "agent_thought_chunk"
+                                                     :content (list :type "text" :text r)))))
+              (let ((x (plist-get delta :content)))
+                (when (and (stringp x) (not (string-empty-p x)))
+                  (setq content (concat content x))
+                  (funcall flush nil)))
+              (seq-doseq (tc (or (plist-get delta :tool_calls) []))
+                (let* ((i (or (plist-get tc :index) 0))
+                       (cell (or (assq i calls) (car (push (list i "" "" "") calls))))
+                       (fn (plist-get tc :function)))
+                  (when (stringp (plist-get tc :id)) (setf (nth 1 cell) (plist-get tc :id)))
+                  (when (stringp (plist-get fn :name)) (setf (nth 2 cell) (concat (nth 2 cell) (plist-get fn :name))))
+                  (when (stringp (plist-get fn :arguments))
+                    (setf (nth 3 cell) (concat (nth 3 cell) (plist-get fn :arguments)))))))))
+         (proc
+          (make-process
+           :name "kiai-local-chat" :noquery t :connection-type 'pipe :coding 'utf-8-unix
+           :command (list (kiai-local--curl) "-sS" "-N" "--no-buffer"
+                          "-H" "Content-Type: application/json" "--data-binary" "@-"
+                          (kiai-local--url settings "/v1/chat/completions"))
+           :filter (lambda (_p x)
+                     (setq partial (concat partial x))
+                     (let ((start 0) nl)
+                       (while (setq nl (string-search "\n" partial start))
+                         (let ((line (string-trim-right (substring partial start nl))))
+                           (setq start (1+ nl))
+                           (cond ((string-prefix-p "data: " line)
+                                  (let ((d (substring line 6)))
+                                    (unless (equal d "[DONE]")
+                                      (when-let* ((c (ignore-errors (kiai-json-read d))))
+                                        (funcall on-chunk c)))))
+                                 ((not (string-empty-p line))
+                                  (setq raw (kiai-kernel--tail (concat raw line "\n") 2000))))))
+                       (setq partial (substring partial start))))
+           :sentinel
+           (lambda (p _e)
+             (unless (process-live-p p)
+               (run-at-time
+                0 nil
+                (lambda ()
+                  (plist-put s :process nil)
+                  (kiai-local--touch)
+                  (let ((st (plist-get s :stats)))
+                    (plist-put st :in (+ (plist-get st :in)
+                                         (or (plist-get usage :prompt_tokens) (kiai-kernel--num timings :prompt_n))))
+                    (plist-put st :out (+ (plist-get st :out)
+                                          (or (plist-get usage :completion_tokens) (kiai-kernel--num timings :predicted_n))))
+                    (plist-put st :new (+ (plist-get st :new) (kiai-kernel--num timings :prompt_n)))
+                    (plist-put st :prefill-ms (+ (plist-get st :prefill-ms) (kiai-kernel--num timings :prompt_ms)))
+                    (plist-put st :gen-ms (+ (plist-get st :gen-ms) (kiai-kernel--num timings :predicted_ms)))
+                    (when usage
+                      (kiai-local--update conn sid (list :sessionUpdate "usage_update"
+                                                         :used (or (plist-get usage :total_tokens) 0)
+                                                         :size (plist-get settings :ctx)))))
+                  (funcall flush t)
+                  (setq content (string-trim (substring content start)))
+                  (unless (string-empty-p content) (plist-put s :said t))
+                  (cond
+                   ((plist-get s :cancelled) (funcall callback nil nil))
+                   ((and (null finish) (string-empty-p content) (null calls))
+                    (funcall callback nil (kiai-t "Local model: %s"
+                                                  (let ((r (string-trim raw)))
+                                                    (if (string-empty-p r)
+                                                        (format "no answer (curl exited %s)" (process-exit-status p))
+                                                      r)))))
+                   (t
+                    (funcall callback
+                             (append (list :role "assistant" :content content)
+                                     (and calls
+                                          (list :tool_calls
+                                                (vconcat
+                                                 (mapcar (lambda (c)
+                                                           (list :id (if (string-empty-p (nth 1 c))
+                                                                         (kiai-kernel--short-id "call-") (nth 1 c))
+                                                                 :type "function"
+                                                                 :function (list :name (nth 2 c) :arguments (nth 3 c))))
+                                                         (sort calls (lambda (a b) (< (car a) (car b)))))))))
+                             nil))))))))))
+    (plist-put s :process proc)
+    (process-send-string proc body)
+    (process-send-eof proc)))
+
+(defun kiai-local--title (cwd name a)
+  "A short line for the transcript: what the tool NAME does with A in CWD."
+  (let* ((arg (lambda (k) (let ((v (plist-get a k))) (if (stringp v) v ""))))
+         ;; Paths as the human knows them: relative to the worktree.
+         (path (let ((p (funcall arg :path)))
+                 (cond ((string-empty-p p) ".")
+                       ((and (file-name-absolute-p p) (file-in-directory-p p cwd))
+                        (let ((r (file-relative-name p cwd))) (if (equal r "./") "." r)))
+                       (t p)))))
+    (pcase name
+      ("read_file" (format "read %s" path))
+      ("list_files" (format "list %s" path))
+      ("search" (format "search %s" (funcall arg :pattern)))
+      ("write_file" (format "write %s" path))
+      ("edit_file" (format "edit %s" path))
+      ("run" (funcall arg :command))
+      (_ (format "kiai.%s" name)))))
+
+(defun kiai-local--kind (name)
+  "The ACP kind of the tool NAME."
+  (pcase name
+    ((or "read_file" "list_files") "read") ("search" "search")
+    ((or "write_file" "edit_file") "edit") ("run" "execute") (_ "other")))
+
+(defun kiai-local--do-calls (conn sid s task pending next)
+  "Carry out the tool requests in PENDING for session S, then call NEXT.
+CONN is the local agent, SID the session id, TASK the task id."
+  (if (or (null pending) (plist-get s :cancelled))
+      (funcall next)
+    (let* ((c (car pending))
+           (id (plist-get c :id))
+           (name (plist-get (plist-get c :function) :name))
+           (a (condition-case nil
+                  (let ((v (kiai-json-read (let ((x (plist-get (plist-get c :function) :arguments)))
+                                             (if (string-empty-p x) "{}" x)))))
+                    (if (listp v) v nil))
+                (error :bad)))
+           (title (if (eq a :bad) name (kiai-local--title (plist-get s :cwd) name a)))
+           (streak (plist-get s :streak))
+           (reply (lambda (ok text)
+                    ;; Small models can call one tool over and over; say so.
+                    (let ((n (if (or (eq ok 'skipped) (equal (car streak) (cons name text))) (1+ (cdr streak)) 1)))
+                      (plist-put s :streak (cons (if (eq ok 'skipped) (car streak) (cons name text)) n))
+                      (when (>= n 3)
+                        (setq text (format "%s\n\n(kiAI: this is call %d of %s in a row with the same result. Do not call it again; go on with the task.)"
+                                           text n name))))
+                    (kiai-local--update conn sid (list :sessionUpdate "tool_call_update" :toolCallId id
+                                                       :status (if (and ok (not (eq ok 'skipped))) "completed" "failed")
+                                                       :content (vector (list :type "content"
+                                                                              :content (list :type "text"
+                                                                                             :text (kiai-kernel--tail text 1500))))))
+                    (plist-put s :messages
+                               (append (plist-get s :messages)
+                                       (list (list :role "tool" :tool_call_id id
+                                                   :content (kiai-kernel--tail text 12000)))))
+                    (kiai-local--do-calls conn sid s task (cdr pending) next))))
+      (kiai-local--update conn sid (list :sessionUpdate "tool_call" :toolCallId id :title title
+                                         :kind (kiai-local--kind name) :status "in_progress"
+                                         :rawInput (if (eq a :bad) nil a)))
+      (cond
+       ((eq a :bad) (funcall reply nil "The arguments were not valid JSON. Call the tool again with a JSON object."))
+       ((and (equal (car (car streak)) name) (>= (cdr streak) 5))
+        ;; Told and not listening: take the tool away for the rest of the task.
+        (plist-put s :banned (cons name (plist-get s :banned)))
+        (funcall reply 'skipped (format "Not run: %s gave the same result %d times in a row, so it is no longer among your tools for this task. Go on with the task."
+                                   name (cdr streak))))
+       ((equal name "run")
+        (kiai-local--with-permission
+         conn sid s id title a
+         (lambda (allowed)
+           (if (not allowed)
+               (funcall reply nil "The human did not allow this command.")
+             (plist-put s :process
+                        (kiai-local--run-command (plist-get s :cwd) (kiai-kernel--str a :command)
+                                                 (lambda (ok text)
+                                                   (plist-put s :process nil)
+                                                   (funcall reply ok text))))))))
+       (t
+        (let ((default-directory (file-name-as-directory (plist-get s :cwd))))
+          (condition-case e
+              (funcall reply t (kiai-local--sync-tool (plist-get s :cwd) name
+                                                      (plist-put (copy-sequence a) :kiai-task (or task ""))))
+            (error (funcall reply nil (format "Error: %s" (error-message-string e)))))))))))
+
+(defun kiai-local--with-permission (conn sid s tool-id title a callback)
+  "Ask before running A, then call CALLBACK with t or nil.
+The human answers, or the agent's :permissions does.  CONN, SID and S
+are the local agent, the session id and the session; TOOL-ID and TITLE
+name the tool call."
+  (if (plist-get s :always)
+      (funcall callback t)
+    (funcall (kiai-kernel--conn-handler conn) 'request "session/request_permission"
+             (list :sessionId sid
+                   :toolCall (list :toolCallId tool-id :title title :kind "execute" :rawInput a)
+                   :options (vector (list :optionId "allow_once" :name "Allow" :kind "allow_once")
+                                    (list :optionId "allow_always" :name "Allow for this task" :kind "allow_always")
+                                    (list :optionId "reject_once" :name "Reject" :kind "reject_once")))
+             (lambda (result &optional _err)
+               (let* ((o (plist-get result :outcome))
+                      (opt (and (equal (plist-get o :outcome) "selected") (plist-get o :optionId))))
+                 (when (equal opt "allow_always") (plist-put s :always t))
+                 (funcall callback (member opt '("allow_once" "allow_always"))))))))
+
+(provide 'kiai-local)
+;;; kiai-local.el ends here

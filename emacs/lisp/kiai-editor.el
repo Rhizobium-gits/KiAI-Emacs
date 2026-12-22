@@ -57,6 +57,7 @@ Only projects that already have a .kiai folder; nothing is asked."
 (keymap-global-set "C-c k" 'kiai-command-map)
 (keymap-set kiai-command-map "," #'kiai-open-user-init)
 (keymap-set kiai-command-map "d" #'kiai-doctor)
+(autoload 'kiai-local-stop "kiai-local" "Stop the local model's server now." t)
 
 (defconst kiai-menu-items
   '(("What needs you next" kiai-next-attention "Questions waiting for you, then finished tasks you have not seen")

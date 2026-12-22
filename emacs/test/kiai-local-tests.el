@@ -1,0 +1,161 @@
+;;; kiai-local-tests.el --- Tests for kiai-local.el  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026 Auralune
+
+;; Author: Auralune
+
+;; This file is not part of GNU Emacs.
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;; Run: emacs --batch -L emacs -l emacs/test/kiai-local-tests.el -f ert-run-tests-batch-and-exit
+;; The last test runs a kernel with scripts/fake-llama.py in place of llama-server.
+
+;;; Code:
+
+(require 'ert)
+(require 'kiai-kernel)
+(require 'kiai-local)
+
+(defun kiai-local-test--repo ()
+  "A new git repository with one commit; return its root."
+  (let ((dir (directory-file-name (file-truename (make-temp-file "kiai-lt-" t)))))
+    (dolist (args '(("init" "-q") ("config" "user.name" "t") ("config" "user.email" "t@t")))
+      (apply #'kiai-kernel--git dir args))
+    (with-temp-file (expand-file-name "a.txt" dir) (insert "one\ntwo\nthree\n"))
+    (kiai-kernel--git dir "add" ".")
+    (kiai-kernel--git dir "commit" "-qm" "init")
+    dir))
+
+(ert-deftest kiai-local-paths-stay-in-the-worktree ()
+  (let ((wt (kiai-local-test--repo)))
+    (should (equal (kiai-local--path wt "src/x.el") (expand-file-name "src/x.el" wt)))
+    (should-error (kiai-local--path wt "../outside"))
+    (should-error (kiai-local--path wt "/etc/passwd"))
+    (should-error (kiai-local--path wt ".git/config"))))
+
+(ert-deftest kiai-local-file-tools ()
+  (let ((wt (kiai-local-test--repo)))
+    (should (string-match-p "Wrote b/c.txt" (kiai-local--sync-tool wt "write_file" '(:path "b/c.txt" :content "x\ny\n"))))
+    (should (file-exists-p (expand-file-name "b/c.txt" wt)))
+    (should (string-match-p "^    2  two$" (kiai-local--sync-tool wt "read_file" '(:path "a.txt"))))
+    (should (equal (kiai-local--sync-tool wt "read_file" '(:path "a.txt" :start_line 3 :end_line 3)) "    3  three"))
+    (should (string-match-p "Edited" (kiai-local--sync-tool wt "edit_file" '(:path "a.txt" :old_text "two" :new_text "2"))))
+    (should (string-search "one\n2\nthree" (with-temp-buffer (insert-file-contents (expand-file-name "a.txt" wt)) (buffer-string))))
+    (should-error (kiai-local--sync-tool wt "edit_file" '(:path "a.txt" :old_text "absent" :new_text "x")))
+    (kiai-local--sync-tool wt "write_file" '(:path "d.txt" :content "z\nz\n"))
+    (should-error (kiai-local--sync-tool wt "edit_file" '(:path "d.txt" :old_text "z" :new_text "q")))
+    (should (equal (kiai-local--sync-tool wt "list_files" nil) "a.txt"))
+    (should (string-match-p "a.txt:1:one" (kiai-local--sync-tool wt "search" '(:pattern "^on"))))
+    (should (equal (kiai-local--sync-tool wt "search" '(:pattern "nothing-like-this")) "No matches."))))
+
+(ert-deftest kiai-local-tools-for-the-model ()
+  (let ((names (mapcar (lambda (x) (plist-get (plist-get x :function) :name)) (kiai-local--tool-specs))))
+    (dolist (n '("read_file" "list_files" "search" "write_file" "edit_file" "run" "memory_search" "task_create"))
+      (should (member n names)))
+    ;; Extensions are for the human to review; the local agent does not get them.
+    (should-not (member "extension_write" names))
+    ;; The whole list must be valid JSON for the server.
+    (should (kiai-json-write (vconcat (kiai-local--tool-specs))))
+    (should-not (member "search" (mapcar (lambda (x) (plist-get (plist-get x :function) :name)) (kiai-local--tool-specs (list "search")))))))
+
+(ert-deftest kiai-local-settings-and-setup ()
+  (let* ((home (make-temp-file "kiai-lt-home-" t))
+         (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
+         (kiai-language 'en))
+    (should (string-match-p "\\.gguf" (kiai-local-unavailable '(:local (:server "sh")))))
+    (make-directory (expand-file-name "models" home))
+    (with-temp-file (expand-file-name "models/m.gguf" home))
+    (should (equal (plist-get (kiai-local-settings '(:local (:server "sh"))) :model)
+                   (expand-file-name "models/m.gguf" home)))
+    (should (null (kiai-local-unavailable '(:local (:server "sh")))))
+    (should (string-match-p "does not exist" (kiai-local-unavailable '(:local (:model "/no/such.gguf" :server "sh")))))
+    (should (string-match-p "llama.cpp" (kiai-local-unavailable '(:local (:server "no-such-llama-server")))))
+    (should (equal (plist-get (kiai-local-settings '(:local (:port 5000))) :port) 5000))
+    (should (equal (plist-get (kiai-local-settings nil) :port) 47181))))
+
+(ert-deftest kiai-local-runs-a-task-end-to-end ()
+  "A kernel runs local tasks against a pretend llama-server: the model's
+edits land in the worktree, and its commands wait for permission."
+  (let* ((repo (kiai-local-test--repo))
+         (home (make-temp-file "kiai-lt-home-" t))
+         (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
+         (port (+ 47300 (random 600)))
+         (log (expand-file-name "request.json" home))
+         (process-environment (append (list (concat "KIAI_HOME=" home) (concat "FAKE_LLAMA_LOG=" log))
+                                      process-environment))
+         (server nil))
+    (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (with-temp-file (expand-file-name "m.gguf" home))
+    (make-directory (expand-file-name ".kiai" repo))
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert (format "(:local (:port %d :model %S :server \"python3\" :idle 1))" port
+                      (expand-file-name "m.gguf" home))))
+    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
+                               :noquery t :connection-type 'pipe))
+    (unwind-protect
+        (let* ((up (kiai-ensure-kernel repo))
+               (socket (cdr up))
+               (status (lambda (id) (plist-get (kiai-rpc socket "task.get" (list :id id)) :status)))
+               (wait (lambda (id want)
+                       (with-timeout (30 (error "task %s did not become %s (it is %s)" id want (funcall status id)))
+                         (while (not (equal (funcall status id) want)) (sleep-for 0.1)))))
+               (texts (lambda (id kind)
+                        (delq nil (mapcar (lambda (e) (and (equal (plist-get e :kind) kind) (plist-get e :text)))
+                                          (kiai-rpc socket "task.transcript" (list :id id)))))))
+          (unwind-protect
+              (let ((id (plist-get (kiai-rpc socket "task.create" (list :prompt "write a greeting" :agent "local")) :id)))
+                (funcall wait id "done")
+                (let ((tk (kiai-rpc socket "task.get" (list :id id))))
+                  (should (equal (with-temp-buffer
+                                   (insert-file-contents (expand-file-name "hello.txt" (plist-get tk :worktree)))
+                                   (buffer-string))
+                                 "hello from the local model\n")))
+                (should (member "write hello.txt" (funcall texts id "tool")))
+                (should (member "Done: the work is finished." (funcall texts id "agent")))
+                (should (cl-some (lambda (s) (string-search "Local model: 2 steps" s)) (funcall texts id "thought")))
+                ;; What the server was sent: tools, thinking off, the tool result.
+                (let ((req (with-temp-buffer (insert-file-contents log) (kiai-json-read (buffer-string)))))
+                  (should (> (length (plist-get req :tools)) 6))
+                  (should (equal (plist-get req :stream) t))
+                  (should (equal (plist-get (aref (plist-get req :messages) 0) :role) "system"))
+                  (should (equal (plist-get (aref (plist-get req :messages) 3) :role) "tool")))
+                ;; A command asks first.
+                (let ((id2 (plist-get (kiai-rpc socket "task.create" (list :prompt "please run-check" :agent "local")) :id)))
+                  (funcall wait id2 "needs_you")
+                  (let ((perm (aref (plist-get (kiai-rpc socket "state") :permissions) 0)))
+                    (should (equal (plist-get perm :title) "echo checked"))
+                    (kiai-rpc socket "permission.respond" (list :id (plist-get perm :id) :option "allow_once")))
+                  (funcall wait id2 "done")
+                  (should (member "Done: the work is finished." (funcall texts id2 "agent"))))
+                ;; A model that calls one tool over and over is told, then refused.
+                (let ((id3 (plist-get (kiai-rpc socket "task.create" (list :prompt "loop-check" :agent "local")) :id)))
+                  (funcall wait id3 "done")
+                  (let ((tools (seq-filter (lambda (e) (equal (plist-get e :kind) "tool"))
+                                           (kiai-rpc socket "task.transcript" (list :id id3)))))
+                    (should (= (length tools) 6))
+                    (should (string-search "call 3 of memory_search" (plist-get (nth 2 tools) :detail)))
+                    (should (string-prefix-p "Not run" (plist-get (nth 5 tools) :detail)))))
+                ;; Thinking that leaks into the reply is shown as thinking.
+                (let ((id4 (plist-get (kiai-rpc socket "task.create" (list :prompt "think-check" :agent "local")) :id)))
+                  (funcall wait id4 "done")
+                  (should (equal (funcall texts id4 "agent") '("Done: the work is finished.")))
+                  (should (cl-some (lambda (s) (string-search "I should look first. Then answer." s))
+                                   (funcall texts id4 "thought")))))
+            (kiai-rpc socket "shutdown")
+            (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
+      (delete-process server))))
+
+(provide 'kiai-local-tests)
+;;; kiai-local-tests.el ends here
