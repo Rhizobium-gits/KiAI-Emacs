@@ -25,7 +25,9 @@ llama.cpp's: when the last message is the human's, it calls a tool
 (`run` if the request says "run-check", else `write_file`), split over
 several chunks; when the last message is a tool result, it answers in
 text.  "loop-check" makes it call `memory_search` until kiAI refuses;
-"think-check" makes it answer with thinking that ends in </think>.
+"think-check" makes it answer with thinking that ends in </think>;
+"late-think-check", with thinking that ends in </think> only after 400
+characters.
 "record-check" makes it record a new note with `memory_add` each time,
 until kiAI refuses.
 "claim-check" makes it `claim` work before it writes; a verifier (the
@@ -178,6 +180,14 @@ def answer(messages, choice="auto"):
                              len(messages))
         return tool_call("memory_add", json.dumps({"kind": "note", "title": f"note {len(messages)}",
                                                     "body": "Something I noticed."}), len(messages))
+    if "late-think-check" in first and last["role"] == "user":
+        # Thinking that ends with </think> only after 400 characters, when
+        # kiAI has begun to show it as the answer.
+        thought = "I should look at the sort key first. " * 15
+        return [chunk({"role": "assistant", "content": thought[:200]}), chunk({"content": thought[200:450]}),
+                chunk({"content": thought[450:] + "So the fix is there.</thi"}),
+                chunk({"content": "nk>Done: the bug"}), chunk({"content": " is in the sort key."}),
+                chunk(finish="stop")]
     if "think-check" in first and last["role"] == "user":
         # Thinking the server did not separate, ended by </think>.
         return [chunk({"role": "assistant", "content": "I should look first."}),

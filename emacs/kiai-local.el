@@ -634,6 +634,8 @@ with (MESSAGE ERROR)."
          ;; The reply is held back until it is clear whether it starts with
          ;; thinking the server did not separate (text that ends in </think>).
          (held t) (start 0) (shown 0)
+         ;; What was shown as the answer since START, exactly as sent.
+         (sent "")
          (flush
           (lambda (final)
             (when held
@@ -648,12 +650,21 @@ with (MESSAGE ERROR)."
                       ((or final (and (not (plist-get s :wrapping)) (> (length content) 400)))
                        (setq held nil)))))
             (unless held
+              (let ((i (string-search "</think>" content start)))
+                (when i
+                  ;; The </think> came after the answer began to show: what
+                  ;; was shown was thinking.  Have the kernel move it there.
+                  (let ((thought (string-trim (string-remove-prefix "<think>" (string-trim-left (substring content start i))))))
+                    (unless (string-empty-p sent)
+                      (kiai-local--update conn sid (list :sessionUpdate "kiai_rethink" :text sent :thought thought)))
+                    (setq start (+ i (length "</think>")) shown start sent ""))))
               (let ((x (substring content (min shown (length content)))))
                 (when (= shown start) (setq x (string-trim-left x)))
                 (unless (string-empty-p x)
-                  (kiai-local--update conn sid (list :sessionUpdate "agent_message_chunk"
-                                                     :content (list :type "text"
-                                                                    :text (if (and said (= shown start)) (concat "\n\n" x) x))))
+                  (let ((piece (if (and said (= shown start)) (concat "\n\n" x) x)))
+                    (kiai-local--update conn sid (list :sessionUpdate "agent_message_chunk"
+                                                       :content (list :type "text" :text piece)))
+                    (setq sent (concat sent piece)))
                   (setq shown (length content)))))))
          (on-chunk
           (lambda (c)

@@ -1489,6 +1489,23 @@ Call CALLBACK with nil, or with the error."
                         (kiai-kernel--emit-entry id last))
                (let ((text (string-trim-left text "\n+")))
                  (unless (string-empty-p text) (kiai-kernel--push-entry id k text))))))))
+      ("kiai_rethink"
+       ;; kiAI's local agent: TEXT, which it sent last as its answer, was
+       ;; thinking (a </think> came late).  Show it as THOUGHT instead.
+       (let* ((sent (kiai-kernel--str u :text))
+              (thought (kiai-kernel--str u :thought))
+              (last (kiai-kernel--tr-last tr))
+              (text (and last (equal (plist-get last :kind) "agent") (plist-get last :text)))
+              (cut (and text (cl-find-if (lambda (x) (and (not (string-empty-p x)) (string-suffix-p x text)))
+                                         (list sent (string-trim-left sent "\n+"))))))
+         (when cut
+           (let ((keep (string-trim-right (substring text 0 (- (length text) (length cut))))))
+             (if (string-empty-p keep)
+                 (progn (plist-put last :kind "thought") (plist-put last :text thought)
+                        (kiai-kernel--emit-entry id last))
+               (plist-put last :text keep)
+               (kiai-kernel--emit-entry id last)
+               (unless (string-empty-p thought) (kiai-kernel--push-entry id "thought" thought)))))))
       ((or "tool_call" "tool_call_update")
        (let* ((tool-id (kiai-kernel--str u :toolCallId))
               (title (kiai-kernel--str u :title))
