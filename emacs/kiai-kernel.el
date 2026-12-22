@@ -47,6 +47,7 @@
 ;;; Code:
 
 (require 'kiai-base)
+(require 'kiai-local)
 
 ;;;; State
 
@@ -279,7 +280,9 @@
                       :setup "Log in to the Codex CLI (bundled with ChatGPT.app, or `npm i -g @openai/codex`)")
          :gemini (list :label "Gemini" :command "gemini" :args (list "--acp")
                        :color "#6f9cf7" :permissions "ask"
-                       :setup "Run `gemini` once in a terminal to log in"))
+                       :setup "Run `gemini` once in a terminal to log in")
+         ;; A model on this Mac, through llama.cpp: see kiai-local.el.
+         :local (list :label "Local" :builtin "local" :color "#8fb573" :permissions "ask"))
    :roles (list :lead "claude" :architect "claude" :implementer "codex"
                 :researcher "gemini" :reviewer "claude" :general "claude")))
 
@@ -353,8 +356,10 @@ Return (CONFIG . ERRORS)."
     (lambda (name)
       (let* ((a (kiai-kernel--agent-spec name cfg))
              (setup (kiai-kernel--str a :setup))
-             (ok (if (equal (kiai-kernel--str a :builtin) "codex")
-                     (and (kiai-kernel--codex-cli) t)
+             (local (equal (kiai-kernel--str a :builtin) "local"))
+             (setup (if local (or (kiai-local-unavailable cfg) "") setup))
+             (ok (if (member (kiai-kernel--str a :builtin) '("codex" "local"))
+                     (if local (null (kiai-local-unavailable cfg)) (and (kiai-kernel--codex-cli) t))
                    (let ((prog (kiai-kernel--which (kiai-kernel--expand (kiai-kernel--str a :command))))
                          (args (plist-get a :args)))
                      (and prog
@@ -1277,7 +1282,9 @@ request METHOD PARAMS REPLY, or closed STDERR."
 (defun kiai-kernel--request (conn method params callback &optional timeout)
   "Send the request METHOD to CONN; call CALLBACK with (RESULT ERROR-STRING)."
   (if (kiai-kernel--conn-builtin conn)
-      (kiai-kernel--codex-request conn method params callback)
+      (if (equal (kiai-kernel--conn-builtin conn) "local")
+          (kiai-local-request conn method params callback)
+        (kiai-kernel--codex-request conn method params callback))
     (let* ((id (cl-incf (kiai-kernel--conn-next conn)))
            (pending (kiai-kernel--conn-pending conn))
            (timer (and timeout
@@ -1296,7 +1303,9 @@ request METHOD PARAMS REPLY, or closed STDERR."
 
 (defun kiai-kernel--notify (conn method params)
   (if (kiai-kernel--conn-builtin conn)
-      (kiai-kernel--codex-notify conn method params)
+      (if (equal (kiai-kernel--conn-builtin conn) "local")
+          (kiai-local-notify conn method params)
+        (kiai-kernel--codex-notify conn method params))
     (kiai-kernel--conn-send conn (list :jsonrpc "2.0" :method method :params params))))
 
 (defun kiai-kernel--conn-kill (conn)
@@ -1328,16 +1337,18 @@ request METHOD PARAMS REPLY, or closed STDERR."
 
 (defun kiai-kernel--open-agent (id spec dir)
   (let ((handler (lambda (kind &rest args) (kiai-kernel--on-agent id kind args))))
-    (if (equal (kiai-kernel--str spec :builtin) "codex")
-        (kiai-kernel--conn-make :builtin "codex" :handler handler)
-      (let* ((command (kiai-kernel--expand (kiai-kernel--str spec :command)))
-             (program (or (kiai-kernel--which command) command))
-             (env (append (cl-loop for (k v) on (plist-get spec :env) by #'cddr
-                                   collect (cons (string-remove-prefix ":" (format "%s" k))
-                                                 (kiai-kernel--expand (format "%s" v))))
-                          (list (cons "KIAI_SOCKET" kiai-kernel--socket) (cons "KIAI_TASK" id)))))
-        (kiai-kernel--spawn id program (mapcar #'kiai-kernel--expand (append (plist-get spec :args) nil))
-                            env dir handler)))))
+    (pcase (kiai-kernel--str spec :builtin)
+      ("codex" (kiai-kernel--conn-make :builtin "codex" :handler handler))
+      ("local" (kiai-local-attach (kiai-kernel--conn-make :builtin "local" :handler handler) id))
+      (_
+       (let* ((command (kiai-kernel--expand (kiai-kernel--str spec :command)))
+              (program (or (kiai-kernel--which command) command))
+              (env (append (cl-loop for (k v) on (plist-get spec :env) by #'cddr
+                                    collect (cons (string-remove-prefix ":" (format "%s" k))
+                                                  (kiai-kernel--expand (format "%s" v))))
+                           (list (cons "KIAI_SOCKET" kiai-kernel--socket) (cons "KIAI_TASK" id)))))
+         (kiai-kernel--spawn id program (mapcar #'kiai-kernel--expand (append (plist-get spec :args) nil))
+                             env dir handler))))))
 
 (defun kiai-kernel--connect (id callback)
   "Open an agent session for task ID unless one is open.
@@ -1864,13 +1875,19 @@ Call CALLBACK with nil, or with the error."
        ("memory_search"
         (let ((hits (kiai-kernel-memory-search (funcall arg :query) (funcall arg :kind)
                                                (let ((l (plist-get a :limit))) (if (natnump l) l 8)))))
-          (if (null hits) "No matching records."
+          (cond
+           ((null hits)
+            (if (= (hash-table-count kiai-kernel--memory) 0)
+                "The project memory is empty: there is nothing to search yet. Do not search it again in this task; record what you decide with memory_add."
+              (format "No matching records (the memory has %d; project_brief lists the open ones)."
+                      (hash-table-count kiai-kernel--memory))))
+           (t
             (mapconcat (lambda (h)
                          (let ((r (cdr h)))
                            (format "[%s] (%s, %s) %s\n  %s" (plist-get r :id) (plist-get r :kind) (plist-get r :status)
                                    (plist-get r :title)
                                    (replace-regexp-in-string "\n" "\n  " (kiai-kernel--head (string-trim (plist-get r :body)) 400)))))
-                       hits "\n\n"))))
+                       hits "\n\n")))))
        ("memory_get"
         (let* ((id (funcall arg :id))
                (r (or (gethash id kiai-kernel--memory) (error "no record %s" id))))
@@ -2082,6 +2099,7 @@ Call CALLBACK with nil, or with the error."
   (add-hook 'kill-emacs-hook #'kiai-kernel--cleanup)
   (message "kiai: serving %s on %s (Emacs %s, pid %d)" root kiai-kernel--socket emacs-version (emacs-pid))
   (kiai-kernel--tick)
+  (run-at-time 60 60 #'kiai-local-stop-idle-server)
   (while t
     (condition-case err
         (accept-process-output nil 60)

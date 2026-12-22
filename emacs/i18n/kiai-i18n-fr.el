@@ -656,7 +656,31 @@
  "Écrivez la demande sous la ligne de séparation"
 
  "Not a task"
- "Ce n'est pas une tâche")
+ "Ce n'est pas une tâche"
+
+ "Put a .gguf model in ~/.kiai/models, or set :local (:model \"...\") in config.eld"
+ "Placez un modèle .gguf dans ~/.kiai/models, ou définissez :local (:model \"...\") dans config.eld"
+
+ "The model %s does not exist"
+ "Le modèle %s n'existe pas"
+
+ "Install llama.cpp (`brew install llama.cpp`) for llama-server"
+ "Installez llama.cpp (`brew install llama.cpp`) pour llama-server"
+
+ "llama-server did not start in 5 minutes; see %s"
+ "llama-server n'a pas démarré en 5 minutes ; voir %s"
+
+ "Local model: %d steps, read %d new tokens at %.0f/s (%d more from the cache), wrote %d at %.1f/s, %.0f s"
+ "Modèle local : %d étapes, %d nouveaux jetons lus à %.0f/s (%d de plus depuis le cache), %d écrits à %.1f/s, %.0f s"
+
+ "Local model: %s"
+ "Modèle local : %s"
+
+ "kiAI: stopped the local model"
+ "kiAI: modèle local arrêté"
+
+ "kiAI: the local model is not running"
+ "kiAI: le modèle local n'est pas lancé")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

@@ -655,7 +655,31 @@
  "구분선 아래에 요청을 쓰세요"
 
  "Not a task"
- "작업이 아닙니다")
+ "작업이 아닙니다"
+
+ "Put a .gguf model in ~/.kiai/models, or set :local (:model \"...\") in config.eld"
+ "~/.kiai/models에 .gguf 모델을 두거나 config.eld에 :local (:model \"...\")을 설정하세요"
+
+ "The model %s does not exist"
+ "모델이 없습니다: %s"
+
+ "Install llama.cpp (`brew install llama.cpp`) for llama-server"
+ "llama-server를 쓰려면 llama.cpp를 설치하세요 (`brew install llama.cpp`)"
+
+ "llama-server did not start in 5 minutes; see %s"
+ "llama-server가 5분 안에 시작되지 않았습니다. 확인할 파일: %s"
+
+ "Local model: %d steps, read %d new tokens at %.0f/s (%d more from the cache), wrote %d at %.1f/s, %.0f s"
+ "로컬 모델: %d단계, 새 토큰 %d개를 초당 %.0f개로 읽음 (캐시에서 %d개 더), %d개를 초당 %.1f개로 생성, %.0f초"
+
+ "Local model: %s"
+ "로컬 모델: %s"
+
+ "kiAI: stopped the local model"
+ "kiAI: 로컬 모델을 중지했습니다"
+
+ "kiAI: the local model is not running"
+ "kiAI: 로컬 모델이 실행 중이 아닙니다")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here
