@@ -3,7 +3,7 @@
 ;; Copyright (C) 2026 Auralune
 
 ;; Author: Auralune
-;; URL: https://github.com/Rhizobium-gits/kiai-emacs
+;; URL: https://github.com/Rhizobium-gits/KiAI-Emacs
 ;; Version: 0.6.0
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: tools, processes, convenience

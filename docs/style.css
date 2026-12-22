@@ -46,6 +46,8 @@ a.button { display: inline-block; background: var(--accent); color: #fff; paddin
 
 figure { margin: 28px 0; }
 figure img { width: 100%; height: auto; border: 1px solid var(--line); }
+.sheet .pages { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.sheet .pages img { width: 100%; height: auto; border: 1px solid var(--line); display: block; }
 figcaption { color: var(--sub); font-size: 13px; margin-top: 6px; }
 
 .features ul { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px; padding-left: 0; list-style: none; }
@@ -71,7 +73,7 @@ footer { border-top: 1px solid var(--line); color: var(--sub); font-size: 13px; 
 footer p { margin: 4px 0; }
 
 @media (max-width: 760px) {
-  .lead, .features ul { grid-template-columns: 1fr; }
+  .lead, .features ul, .sheet .pages { grid-template-columns: 1fr; }
   table.keys td:first-child, table.keys td:nth-child(2), table.cli td:first-child { width: auto; }
   header.top .wrap { flex-wrap: wrap; row-gap: 2px; }
   header.top .tagline { order: 3; flex-basis: 100%; font-size: 14px; }

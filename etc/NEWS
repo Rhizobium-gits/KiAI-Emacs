@@ -14,6 +14,29 @@ When a change is described in the README, mark it with +++.
 The numbers in brackets are pull requests on GitHub.
 
 
+* Changes in kiAI Emacs 0.7 (not released yet)
+
+** Documentation
+
++++
+*** A cheatsheet of two pages, with pictures.
+'docs/kiai-emacs-cheatsheet.pdf' (and '-ja.pdf') shows the keys and
+commands used most, most with a small picture of what it does, how kiAI
+works, and the settings.  'site/sheet.el' writes it from the Emacs
+Lisp: a key that is not bound, or an option the 'kiai' command does not
+take, stops the build.  The README and the site show its pages.
+
++++
+*** The README says what is new about kiAI.
+A section, "What is new", sums up what kiAI adds to Emacs and how,
+with the measurements behind it.
+
+---
+*** The repository is now Rhizobium-gits/KiAI-Emacs on GitHub.
+The links in the README, the site and 'kiai.el' point there.  GitHub
+sends the old address on.
+
+
 * Changes in kiAI Emacs 0.6
 
 ** Other systems

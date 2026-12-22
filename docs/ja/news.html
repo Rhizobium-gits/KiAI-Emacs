@@ -9,7 +9,7 @@
 </head>
 <body>
 <header class="top"><div class="wrap"><a class="name" href="../ja/index.html">kiAI Emacs</a><span class="tagline">AI エージェントと働くための Emacs</span><a class="lang" href="../news.html">English</a></div></header>
-<nav class="tabs"><div class="wrap"><a href="../ja/index.html">ホーム</a><a href="../ja/download.html">入手</a><a href="../ja/commands.html">コマンド</a><a href="../ja/news.html" class="here">変更点</a><a href="https://github.com/Rhizobium-gits/kiai-emacs">ソース</a></div></nav>
+<nav class="tabs"><div class="wrap"><a href="../ja/index.html">ホーム</a><a href="../ja/download.html">入手</a><a href="../ja/commands.html">コマンド</a><a href="../ja/news.html" class="here">変更点</a><a href="https://github.com/Rhizobium-gits/KiAI-Emacs">ソース</a></div></nav>
 <main class="wrap">
 <h1>変更点</h1>
 <p>目に見える変更の記録です。GNU Emacs と同じく英語で書いています。</p>
@@ -27,6 +27,29 @@ Temporary note:
 When a change is described in the README, mark it with +++.
 
 The numbers in brackets are pull requests on GitHub.
+
+
+* Changes in kiAI Emacs 0.7 (not released yet)
+
+** Documentation
+
++++
+*** A cheatsheet of two pages, with pictures.
+'docs/kiai-emacs-cheatsheet.pdf' (and '-ja.pdf') shows the keys and
+commands used most, most with a small picture of what it does, how kiAI
+works, and the settings.  'site/sheet.el' writes it from the Emacs
+Lisp: a key that is not bound, or an option the 'kiai' command does not
+take, stops the build.  The README and the site show its pages.
+
++++
+*** The README says what is new about kiAI.
+A section, &quot;What is new&quot;, sums up what kiAI adds to Emacs and how,
+with the measurements behind it.
+
+---
+*** The repository is now Rhizobium-gits/KiAI-Emacs on GitHub.
+The links in the README, the site and 'kiai.el' point there.  GitHub
+sends the old address on.
 
 
 * Changes in kiAI Emacs 0.6

@@ -4,7 +4,7 @@
 
 **GNU Emacs, unchanged, for working with AI agents.**
 
-[Install](#install) • [Getting started](#getting-started) • [Configuration](#configuration) • [How it works](#how-it-works) • [日本語](README.ja.md)
+[What is new](#what-is-new) • [Cheatsheet](#cheatsheet) • [Install](#install) • [Getting started](#getting-started) • [Configuration](#configuration) • [日本語](README.ja.md)
 
 ![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-58839b.svg?style=flat-square)
 [![License GPL 3](https://img.shields.io/badge/license-GPL_3-blue.svg?style=flat-square)](COPYING)
@@ -20,6 +20,8 @@
 
 ### Table of Contents
 - [Introduction](#introduction)
+- [What is new](#what-is-new)
+- [Cheatsheet](#cheatsheet)
 - [Features](#features)
 - [Prerequisites](#prerequisites)
 - [Install](#install)
@@ -59,7 +61,8 @@ Its design is guided by these rules:
 + **Buffers, not panels.** Tasks, plans, comparisons and memory are ordinary
   buffers with their own major modes. Every action is an `M-x` command you can
   rebind.
-+ **You decide.** Agents ask before they act, unless you allow them. An
++ **You decide.** Claude, Gemini and the local model ask before they act,
+  unless you allow them; Codex works without asking, inside its sandbox. An
   extension an agent proposes is a file you read, and load yourself with
   `C-c C-c`.
 + **Any agent.** Agents connect over ACP. Adding one that speaks it is a few
@@ -68,6 +71,74 @@ Its design is guided by these rules:
 > [!NOTE]
 > The interface is in English by default, and also in Japanese, Chinese,
 > Korean, Spanish, French and German (see [Language](#language)).
+
+
+# What is new
+kiAI does not add a chat window to Emacs. It gives each project a kernel
+that runs a team of AI agents, keeps their work apart and checks it, and it
+leaves the editor as GNU Emacs.
+
++ **A team, in the background.** One kernel per project runs several agents
+  at once (Claude, Codex, Gemini, a model on your computer), each on a task of
+  its own. The kernel is a separate Emacs in batch mode: close the editor and
+  the agents keep working; open it again, or a terminal, and their work is
+  there.
++ **With a model on your computer, a second AI checks each change.** When an
+  implementing task of another agent ends with changes, the model on your
+  computer (a GGUF file run by llama.cpp) checks it in a task of its own while
+  the others go on: it runs your tests, reads the diff and puts PASS or FAIL
+  on the task. It spends no cloud tokens, so each change can be checked. With
+  `:review (:watch t)`, kiAI also looks at GitHub every 10 minutes and reviews
+  new pull requests.
++ **Git keeps the work apart.** Each task has its own git worktree and branch
+  (`kiai/<id>-…`), so agents edit separate copies, not each other's files or
+  yours. Each turn that changes files is a commit, so each step can be read
+  and undone, and the work you keep comes into your branch as one squashed
+  commit.
++ **From a goal to a merged pull request.** On GitHub, `kiai auto "GOAL"`
+  opens an issue, has an agent do the work and another (when there is one)
+  check it; what a check finds goes back as an issue, for up to `:rounds`
+  fixes. Then it makes one Conventional Commit and a pull request, posts the
+  check that passed it and the judge's verdict on it as reviews, and
+  squash-merges it when the judge agrees, or leaves the merge to you. kiAI
+  picks the agent for the work, each check and the judge among those that can
+  run, by the role it fits and how busy it is, and it takes the path of your
+  home folder out of the text it writes on GitHub. Without GitHub, issues go
+  to the memory and the merge is a squash in your checkout.
++ **Memory in the repository.** Decisions with their reasons, issues,
+  experiments and research are Markdown files in `.kiai/memory/`, which you
+  commit with the code. Every agent starts from a brief of them, and agents
+  record what they find. Claims (`.kiai/claims.md`) tell agents and you what
+  is taken, so the same work is not started twice by mistake.
++ **Your notes, for the model on your computer.** With `:brain`, kiAI gives
+  the tools that search and read your own notes only to the agents you name;
+  by default, only to the model on your computer. It does not stop an agent
+  that opens the files by other means.
++ **Light.** kiAI 0.5.0 added about 3 MB of memory to GNU Emacs, and a
+  project's kernel takes 18 MB. kiAI's own share of a task is 0.23–0.35 s; the
+  rest is the agent's. Eight tasks of a pretend agent that answers in 4.1 s,
+  started at once and run four at a time (the default), were all done in
+  9.3–9.7 s (see [Compared with other editors](#compared-with-other-editors)
+  and [With real agents](#with-real-agents)).
++ **Emacs Lisp all the way down.** The kernel, the `kiai` command and the
+  tools the agents call are Emacs Lisp. Tasks, plans and memory are buffers,
+  and the everyday actions are `M-x` commands: you change kiAI as you change
+  the rest of Emacs.
+
+kiAI does not watch your own typing. Agents work only on tasks: the ones you
+give, the ones the autopilot, checks and reviews start, and follow-ups that
+other agents add. Each task starts in its own worktree. Claude, Gemini and the
+local model ask before they act unless you allow them; Codex works without
+asking, inside its sandbox. Gemini is supported but has not yet been run with
+a real login (see [Known issues](#known-issues)).
+
+# Cheatsheet
+Two pages to print: the keys and commands, with pictures of how kiAI works.
+[PDF](docs/kiai-emacs-cheatsheet.pdf) • [In Japanese](docs/kiai-emacs-cheatsheet-ja.pdf) •
+[Every command](docs/kiai-emacs-commands.pdf)
+
+[![The kiAI Emacs cheatsheet, page 1](docs/kiai-emacs-cheatsheet-1.png)](docs/kiai-emacs-cheatsheet.pdf)
+[![The kiAI Emacs cheatsheet, page 2](docs/kiai-emacs-cheatsheet-2.png)](docs/kiai-emacs-cheatsheet.pdf)
 
 
 # Features
@@ -83,7 +154,7 @@ Its design is guided by these rules:
   command in each worktree, and read the results side by side: tests, time,
   diff, tokens and final report. The outcome is recorded as an experiment.
 - **Project memory.** Decisions (with rationale), issues, experiments, research
-  and notes, one Markdown file each under `.kiai/memory/`. They are committed
+  and notes, one Markdown file each under `.kiai/memory/`. You commit them
   with the code; agents search and record them as they work.
 - **What needs you.** A sidebar of every project and task with its state, a
   key that jumps to the next thing that needs you, and system notifications
@@ -101,7 +172,7 @@ Its design is guided by these rules:
   local model is asked, in a task of its own, to run the tests and read the
   diff, and it leaves its verdict on the task.
 - **Claims.** Agents, people and AIs outside kiAI say what they are doing in
-  `.kiai/claims.md`, so no one does it twice.
+  `.kiai/claims.md`, so the same work is not started twice by mistake.
 - **Autopilot.** `kiai auto "GOAL"` takes a goal to a merged pull request:
   issue, work, checks and fixes, one Conventional Commit, a pull request, and
   a squash merge if a judge agrees. Each step goes to the agent that is free
@@ -139,7 +210,7 @@ Its design is guided by these rules:
 # Install
 ### macOS
 ```sh
-git clone https://github.com/Rhizobium-gits/kiai-emacs ~/kiai-emacs
+git clone https://github.com/Rhizobium-gits/KiAI-Emacs ~/kiai-emacs
 cd ~/kiai-emacs
 scripts/make-app.sh --install
 ```
@@ -164,7 +235,7 @@ checkout instead of a copy, so edits show on the next start.
 
 ### GNU/Linux
 ```sh
-git clone https://github.com/Rhizobium-gits/kiai-emacs ~/kiai-emacs
+git clone https://github.com/Rhizobium-gits/KiAI-Emacs ~/kiai-emacs
 ln -s ~/kiai-emacs/bin/kiai ~/.local/bin/kiai   # or another directory on PATH
 kiai doctor
 kiai edit FILE       # kiAI Emacs in a window of its own
@@ -177,7 +248,7 @@ There is no app: `kiai edit` starts your Emacs with
 ### MS-Windows
 In PowerShell:
 ```powershell
-git clone https://github.com/Rhizobium-gits/kiai-emacs $HOME\kiai-emacs
+git clone https://github.com/Rhizobium-gits/KiAI-Emacs $HOME\kiai-emacs
 $env:Path += ";$HOME\kiai-emacs\bin"   # add it in the system settings to keep it
 kiai doctor
 kiai edit FILE
@@ -714,10 +785,10 @@ computer:
 ```sh
 emacs -Q --batch -L emacs -L emacs/lisp -l scripts/bench-kernel.el
 ```
- Gemini has not been
-measured: its CLI was not logged in on this Mac.
 
-[#63]: https://github.com/Rhizobium-gits/kiai-emacs/issues/63
+Gemini has not been measured: its CLI was not logged in on this Mac.
+
+[#63]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/63
 
 
 # Command line
@@ -745,9 +816,11 @@ if the task ended some other way, and 2 on timeout.
 
 Every key and command is also in a two-page sheet to print,
 [docs/kiai-emacs-commands.pdf](docs/kiai-emacs-commands.pdf) (in Japanese:
-[docs/kiai-emacs-commands-ja.pdf](docs/kiai-emacs-commands-ja.pdf)). The sheet
-and the web pages in `docs/` are written by `site/build.el` from the Emacs Lisp,
-the README and `etc/NEWS`; run `site/build.sh` after changing a command.
+[docs/kiai-emacs-commands-ja.pdf](docs/kiai-emacs-commands-ja.pdf)), and the
+ones used most are in the [Cheatsheet](#cheatsheet). The sheets and the web
+pages in `docs/` are written by `site/build.el` and `site/sheet.el` from the
+Emacs Lisp, the README and `etc/NEWS`; run `site/build.sh` after changing a
+command.
 
 
 # Upgrading from 0.3

@@ -49,7 +49,7 @@
 (defconst kiai-site-out (expand-file-name "docs/" kiai-site-root)
   "Where the site is written.")
 
-(defconst kiai-site-repo "https://github.com/Rhizobium-gits/kiai-emacs"
+(defconst kiai-site-repo "https://github.com/Rhizobium-gits/KiAI-Emacs"
   "The repository on GitHub.")
 
 (defvar kiai-site--lang "en" "The language of the page being written: en or ja.")
@@ -63,6 +63,14 @@
     ("Introduction" . "はじめに") ("Features" . "できること")
     ("Compared with other editors" . "他のエディタとの比べ")
     ("With real agents" . "本物のエージェントで")
+    ("What is new" . "何が新しいか")
+    ("Cheatsheet" . "チートシート")
+    ("Cheatsheet (PDF)" . "チートシート（PDF）")
+    ("Two pages to print: the keys and commands, with pictures of how kiAI works."
+     . "印刷用の 2 ページです。よく使うキーとコマンドを、しくみの図と一緒にまとめました。")
+    ("The ones used most are also on two pages to print, with pictures of how kiAI works."
+     . "よく使うものは、しくみの図と一緒に、印刷用の 2 ページにもまとめてあります。")
+    ("The kiAI Emacs cheatsheet, page %d" . "kiAI Emacs チートシート %d ページ目")
     ("Version %s" . "版 %s")
     ("Install kiAI Emacs" . "kiAI Emacs を入れる")
     ("Command catalog (PDF)" . "コマンド一覧（PDF）")
@@ -448,6 +456,16 @@ PREFIX goes before each key."
      (format "<p>%s</p>" (kiai-site--t "This site is written by site/build.el, in Emacs Lisp."))
      "</div></footer>\n</body>\n</html>\n")))
 
+(defun kiai-site--sheet-pictures (up)
+  "The two pages of the cheatsheet, each a link to its PDF; UP leads to docs/."
+  (let ((name (if (equal kiai-site--lang "en") "kiai-emacs-cheatsheet" "kiai-emacs-cheatsheet-ja")))
+    (concat "<div class=\"pages\">"
+            (mapconcat (lambda (n)
+                         (format "<a href=\"%s%s.pdf\"><img src=\"%s%s-%d.png\" alt=\"%s\" loading=\"lazy\"></a>"
+                                 up name up name n (kiai-site--esc (kiai-site--t "The kiAI Emacs cheatsheet, page %d" n))))
+                       '(1 2) "")
+            "</div>")))
+
 (defun kiai-site--home ()
   "The body of the home page."
   (let* ((en (equal kiai-site--lang "en"))
@@ -458,6 +476,11 @@ PREFIX goes before each key."
                   (kiai-site--between readme "](docs/screenshot.png)\n" "\n## ")))
          (features (if en (kiai-site--section readme "Features")
                      (kiai-site--section readme "できること")))
+         (new (kiai-site--section readme (if en "What is new" "何が新しいか")))
+         (compared-id (if en "compared-with-other-editors" "他のエディタとの比べ"))
+         (real-id (if en "with-real-agents" "本物のエージェントで"))
+         ;; What is new points at the measurements, further down this page.
+         (kiai-site--anchors (list compared-id real-id))
          (compared (kiai-site--section readme (if en "Compared with other editors" "他のエディタとの比べ")))
          (real (kiai-site--section readme (if en "With real agents" "本物のエージェントで"))))
     (concat
@@ -468,6 +491,8 @@ PREFIX goes before each key."
      (format "<p class=\"version\">%s</p>\n" (kiai-site--t "Version %s" kiai-version))
      (format "<p><a class=\"button\" href=\"%s\">%s</a></p>\n" (kiai-site--path "download" "en")
              (kiai-site--t "Install kiAI Emacs"))
+     (format "<p><a href=\"%skiai-emacs-cheatsheet%s.pdf\">%s</a></p>\n" up (if en "" "-ja")
+             (kiai-site--t "Cheatsheet (PDF)"))
      (format "<p><a href=\"%skiai-emacs-commands%s.pdf\">%s</a></p>\n" up (if en "" "-ja")
              (kiai-site--t "Command catalog (PDF)"))
      (format "<p><a href=\"%s\">%s</a></p>\n" (kiai-site--path "news" "en") (kiai-site--t "What changed"))
@@ -476,13 +501,20 @@ PREFIX goes before each key."
      (format "<figure><img src=\"%sscreenshot.png\" alt=\"%s\"><figcaption>%s</figcaption></figure>\n"
              up (kiai-site--esc (kiai-site--t "kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"))
              (kiai-site--t "kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"))
+     (format "<section class=\"new\">\n<h2>%s</h2>\n" (kiai-site--t "What is new"))
+     (kiai-site--md new refs)
+     "\n</section>\n"
+     (format "<section class=\"sheet\">\n<h2>%s</h2>\n<p>%s</p>\n%s\n</section>\n"
+             (kiai-site--t "Cheatsheet")
+             (kiai-site--t "Two pages to print: the keys and commands, with pictures of how kiAI works.")
+             (kiai-site--sheet-pictures up))
      (format "<section class=\"features\">\n<h2>%s</h2>\n" (kiai-site--t "Features"))
      (kiai-site--md features refs)
      "\n</section>\n"
-     (format "<section class=\"compared\">\n<h2>%s</h2>\n" (kiai-site--t "Compared with other editors"))
+     (format "<section class=\"compared\" id=\"%s\">\n<h2>%s</h2>\n" compared-id (kiai-site--t "Compared with other editors"))
      (kiai-site--md compared refs)
      "\n</section>\n"
-     (format "<section class=\"compared\">\n<h2>%s</h2>\n" (kiai-site--t "With real agents"))
+     (format "<section class=\"compared\" id=\"%s\">\n<h2>%s</h2>\n" real-id (kiai-site--t "With real agents"))
      (kiai-site--md real refs)
      "\n</section>")))
 
@@ -557,6 +589,9 @@ PREFIX goes before each key."
     (concat
      (format "<h1>%s</h1>\n<p>%s</p>\n" (kiai-site--t "Commands")
              (kiai-site--t "Every key and command of kiAI Emacs, read from its Emacs Lisp."))
+     (format "<section class=\"sheet\">\n<p>%s</p>\n%s\n</section>\n"
+             (kiai-site--t "The ones used most are also on two pages to print, with pictures of how kiAI works.")
+             (kiai-site--sheet-pictures (if (equal kiai-site--lang "en") "" "../")))
      "<p class=\"toc\">"
      (mapconcat (lambda (g) (format "<a href=\"#%s\">%s</a>" (car g) (kiai-site--t (nth 1 g)))) groups "")
      (format "<a href=\"#cli\">%s</a><a href=\"#settings\">%s</a>" (kiai-site--t "Command line") (kiai-site--t "Settings"))
@@ -636,10 +671,12 @@ PREFIX goes before each key."
                           (kiai-site--page (car p) (kiai-site--t (cadr p))
                                            (funcall (intern (concat "kiai-site--" (if (equal (car p) "index") "home" (car p))))))))
       (kiai-site--write (format "catalog%s.html" (if (equal lang "en") "" "-ja")) (kiai-site--catalog))))
-  (dolist (f '("style.css" "catalog.css"))
+  (kiai-sheet-write)
+  (dolist (f '("style.css" "catalog.css" "sheet.css"))
     (copy-file (expand-file-name (concat "site/" f) kiai-site-root) (expand-file-name f kiai-site-out) t)
     (message "wrote docs/%s" f)))
 
+(load (expand-file-name "site/sheet.el" kiai-site-root) nil t)
 (kiai-site-build)
 
 ;;; build.el ends here
