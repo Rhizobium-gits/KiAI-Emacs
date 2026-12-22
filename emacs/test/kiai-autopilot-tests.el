@@ -153,19 +153,33 @@ yes, and a squash merge that deletes the branch."
                   (should (equal (mapcar (lambda (x) (list (plist-get x :role) (plist-get x :agent))) tasks)
                                  '(("implementer" "local") ("verifier" "checker") ("verifier" "checker")
                                    ("judge" "checker") ("verifier" "checker") ("judge" "checker")))))
-                ;; GitHub: two issues, a pull request that closes both, a squash merge.
+                ;; GitHub: two issues, a pull request that closes both, a review
+                ;; for each check and judgment once it is open, a squash merge.
                 (setq calls (with-temp-buffer
                               (insert-file-contents gh-log)
                               (mapcar #'kiai-json-read (split-string (buffer-string) "\n" t))))
                 (should (equal (mapcar (lambda (c) (string-join (seq-take (append (plist-get c :args) nil) 2) " ")) calls)
-                               '("issue create" "issue create" "pr create" "issue create" "pr edit" "api -X")))
+                               '("issue create" "issue create" "pr create" "pr review" "pr review" "issue create"
+                                 "pr review" "pr edit" "pr review" "api -X")))
                 (let ((pr (nth 2 calls)))
                   (should (member "feat: auto-check: add hello" (append (plist-get pr :args) nil)))
-                  (dolist (s '("## Summary" "## How to test" "cat hello.txt" "Closes #1" "Closes #2"))
+                  (dolist (s '("## Summary" "## How to test" "cat hello.txt" "Closes #1" "Closes #2"
+                               "posted below, as reviews"))
                     (should (string-search s (plist-get pr :body)))))
+                ;; The reviews: the check that let it ship, the judge's no, the
+                ;; check of the fix, the judge's yes; on pull request 3, as comments.
+                (cl-loop for (i heading) in '((3 "### Check: passed\n") (4 "### Judge: do not merge\n")
+                                              (6 "### Check: passed\n") (8 "### Judge: merge\n"))
+                         for c = (nth i calls)
+                         do (should (equal (seq-take (append (plist-get c :args) nil) 4) '("pr" "review" "3" "--comment")))
+                         do (should (string-prefix-p heading (plist-get c :body)))
+                         do (should (string-search "By checker in kiAI (task " (plist-get c :body))))
+                ;; Nothing posted names this Mac's home folder.
+                (dolist (c calls)
+                  (should-not (string-search (expand-file-name "~") (or (plist-get c :body) ""))))
                 ;; The description gained the issue the judge's no became.
-                (should (string-search "Closes #4" (plist-get (nth 4 calls) :body)))
-                (let ((merge (append (plist-get (nth 5 calls) :args) nil)))
+                (should (string-search "Closes #4" (plist-get (nth 7 calls) :body)))
+                (let ((merge (append (plist-get (nth 9 calls) :args) nil)))
                   (should (member "repos/{owner}/{repo}/pulls/3/merge" merge))
                   (should (member "merge_method=squash" merge))
                   (should (member "commit_title=feat: auto-check: add hello (#3)" merge))

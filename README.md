@@ -104,6 +104,9 @@ Its design is guided by these rules:
   issue, work, checks and fixes, one Conventional Commit, a pull request, and
   a squash merge if a judge agrees. Each step goes to the agent that is free
   and fits it.
+- **Reviews of pull requests.** `kiai review N` has an agent review any pull
+  request and post the review on it; the autopilot posts its checks and its
+  judge there too. Optionally, new pull requests are reviewed as they come.
 
 
 # Prerequisites
@@ -179,6 +182,7 @@ background. Everything else starts from `C-c k`:
 | `C-c k p` | `kiai-plan` | Split a goal into design → implement → review |
 | `C-c k c` | `kiai-compare` | The same prompt to several agents |
 | `C-c k A` | `kiai-autopilot` | A goal to a merged pull request, without you |
+| `C-c k R` | `kiai-review-pull-request` | Review a pull request and comment on it |
 | `C-c k b` | `kiai-sidebar-toggle` | Every project and task, most urgent first |
 | `C-c k j` | `kiai-next-attention` | Go to what needs you next (repeat with `j`) |
 | `C-c k i` | `kiai-quick` | Ask about where you are |
@@ -359,8 +363,8 @@ goal to a merged pull request without you:
 | Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run |
 | Check | A `verifier` task by another agent, the model on this Mac first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times |
 | Commit | One Conventional Commit (`feat: …`, `fix: …`) on a branch named after the issue (`feature/12-…`, `fix/12-…`), from the default branch |
-| Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found |
-| Judge | A `judge` task, an agent in its own session, answers `MERGE: YES` or `MERGE: NO`. A no becomes an issue and another round of fixes |
+| Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check that let it through is posted on it as a review comment, and so is every later check |
+| Judge | A `judge` task, an agent in its own session, answers `MERGE: YES` or `MERGE: NO`, posted on the pull request too. A no becomes an issue and another round of fixes |
 | Merge | A squash merge; the branch is deleted |
 
 ```elisp
@@ -386,7 +390,38 @@ kiai auto stop a1
 ```
 
 Commits and pull requests are made with your git identity and your `gh`
-login.
+login. GitHub does not let you approve your own pull request, so the checks and
+the judge post plain review comments (or, where a review is refused, comments).
+
+### Reviews of pull requests
+`kiai review N` (in Emacs `C-c k R`, or `M-x kiai-review-pull-request`) has an
+agent review pull request N, whoever opened it, and posts the review on it as a
+comment. The agent works on the pull request's head in a worktree of its own,
+runs the project's `:test`, reads the diff from where the branch left its base,
+and changes nothing. It looks for bugs, missing tests, security problems,
+changes the description does not mention, and anything that does not do what
+it says; then gives at most three suggestions to make the code easier to read.
+The review starts with `Review: looks good` or `Review: changes suggested`.
+Who reviews is chosen as for a check: the model on this Mac when it is free.
+
+```elisp
+(:review (:watch nil     ; t: review new and updated pull requests by themselves
+          :every 10      ; minutes between looks at the open pull requests
+          :agent ""))    ; who reviews; "": chosen as for a check
+```
+
+With `:watch t` the kernel looks at the open pull requests every `:every`
+minutes and reviews each new head, one at a time; drafts and the autopilot's
+own pull requests are left out. It is off by default, because it comments on
+other people's pull requests.
+
+```sh
+kiai review 42
+kiai review list
+```
+
+What kiAI posts on GitHub never names your home folder: paths under it are
+written with `~`.
 
 ### Extensions
 `.kiai/ext/*.el` in a project are loaded when you connect to it, if you say
@@ -452,6 +487,7 @@ declines it. Nothing runs until you accept.
 | `emacs/kiai-local.el` | The local agent: the llama.cpp server, the agent loop and its tools |
 | `emacs/kiai-team.el` | Claims, and the checks of finished work |
 | `emacs/kiai-autopilot.el` | The autopilot: from a goal to a merged pull request |
+| `emacs/kiai-review.el` | Reviews of pull requests, on demand or as they come |
 | `emacs/lisp/` | `C-c k` and the menu (`kiai-editor.el`), the setup check (`kiai-doctor.el`) |
 | `emacs/test/` | ERT tests |
 | `macos/` | The app's launcher (`launcher.c`) and About text |
@@ -471,6 +507,7 @@ emacs -Q --batch -L . -L lisp -l test/kiai-i18n-tests.el -f ert-run-tests-batch-
 emacs -Q --batch -L . -L lisp -l test/kiai-local-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-team-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-autopilot-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-review-tests.el -f ert-run-tests-batch-and-exit
 KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
 ```
 
@@ -493,6 +530,7 @@ kiai mem add KIND "TITLE" ["BODY"] | mem search "Q" | mem brief | mem list [KIND
 kiai claims | claim "WHAT" [--who NAME] | release ID
 kiai auto "GOAL" [--agent A] [--merge ai|human] [--rounds N]
 kiai auto list | auto log ID | auto stop ID
+kiai review N [--agent A] | review list
 kiai watch                          stream the kernel's events
 ```
 

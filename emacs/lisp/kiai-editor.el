@@ -71,6 +71,7 @@ Only projects that already have a .kiai folder; nothing is asked."
     ("Plan..." kiai-plan)
     ("Compare agents..." kiai-compare)
     ("Autopilot..." kiai-autopilot "Take a goal to a merged pull request: issue, work, checks, review, merge")
+    ("Review Pull Request..." kiai-review-pull-request "Have an agent review a pull request and comment on it")
     ("Answer a question" kiai-answer)
     "---"
     ("Memory" kiai-memory)

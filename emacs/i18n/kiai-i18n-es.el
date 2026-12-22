@@ -358,6 +358,7 @@
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -371,6 +372,7 @@
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; quién revisa el trabajo terminado: auto (el modelo de este Mac), un agente u off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: quién decide fusionar (ai o human), rondas de correcciones
+ ;; :review (:watch nil :every 10)  ; t: revisar las pull requests nuevas de GitHub cada 10 minutos
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: decides tú / allow: siempre
  ;;                   :mode \"acceptEdits\"))   ; modo de sesión de ACP
@@ -824,9 +826,6 @@
  "No test command is set (:test)."
  "No hay comando de pruebas configurado (:test)."
 
- "The last check (%s, %s):"
- "La última verificación (%s, %s):"
-
  "Related issues"
  "Issues relacionados"
 
@@ -888,7 +887,79 @@
  "Piloto automático..."
 
  "Take a goal to a merged pull request: issue, work, checks, review, merge"
- "Lleva un objetivo hasta una pull request fusionada: issue, trabajo, verificaciones, revisión, fusión")
+ "Lleva un objetivo hasta una pull request fusionada: issue, trabajo, verificaciones, revisión, fusión"
+
+ "Posted a review on #%d: %s"
+ "Revisión publicada en #%d: %s"
+
+ "Could not post the review: %s"
+ "No se pudo publicar la revisión: %s"
+
+ "The review %s did not finish (%s)"
+ "La revisión %s no terminó (%s)"
+
+ "No agent can review now"
+ "Ahora no hay ningún agente que pueda revisar"
+
+ "The head of pull request #%d (%s) could not be fetched"
+ "No se pudo obtener la cabeza de la pull request #%d (%s)"
+
+ "Reviewing a pull request needs a GitHub origin and the GitHub CLI (gh)"
+ "Revisar una pull request requiere un origin en GitHub y la CLI de GitHub (gh)"
+
+ "Give the number of a pull request"
+ "Indica el número de una pull request"
+
+ "Review: no verdict"
+ "Revisión: sin veredicto"
+
+ "Review: changes suggested"
+ "Revisión: se sugieren cambios"
+
+ "Review: looks good"
+ "Revisión: todo bien"
+
+ "Judge: no decision"
+ "Juez: sin decisión"
+
+ "Judge: do not merge"
+ "Juez: no fusionar"
+
+ "Judge: merge"
+ "Juez: fusionar"
+
+ "What each check and the judge found is posted below, as reviews."
+ "Lo que encontró cada verificación y el juez se publica abajo, como revisiones."
+
+ "Check: no verdict"
+ "Verificación: sin veredicto"
+
+ "Check: found problems"
+ "Verificación: encontró problemas"
+
+ "Check: passed"
+ "Verificación: superada"
+
+ "Posted on %s: %s"
+ "Publicado en %s: %s"
+
+ "By %s in kiAI (task %s)."
+ "Por %s en kiAI (tarea %s)."
+
+ "kiAI: %s is reviewing #%d; the review goes on the pull request"
+ "kiAI: %s está revisando #%d; la revisión se publicará en la pull request"
+
+ "Pull request number: "
+ "Número de la pull request: "
+
+ "Review PR"
+ "Revisar PR"
+
+ "Review Pull Request..."
+ "Revisar pull request..."
+
+ "Have an agent review a pull request and comment on it"
+ "Pide a un agente que revise una pull request y la comente")
 
 (provide 'kiai-i18n-es)
 ;;; kiai-i18n-es.el ends here

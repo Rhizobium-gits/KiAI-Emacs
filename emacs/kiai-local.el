@@ -374,10 +374,14 @@ CALLBACK gets (RESULT ERROR)."
        (let ((sid (kiai-kernel--short-id "lc-")))
          (puthash sid (list :cwd (kiai-kernel--str params :cwd) :messages nil
                             :process nil :cancelled nil :always nil
-                            ;; A verifier or a judge reads and runs, and changes
-                            ;; nothing: no files, and no records it did not open.
-                            :banned (and (kiai-local--checker-p (alist-get 'task (kiai-local--conn-meta conn)))
-                                         (list "write_file" "edit_file" "memory_update")))
+                            ;; A verifier, a judge or a reviewer reads and runs,
+                            ;; and changes nothing: no files, and no records it
+                            ;; did not open.  A review records nothing at all.
+                            :banned (let ((task (alist-get 'task (kiai-local--conn-meta conn))))
+                                      (and (kiai-local--checker-p task)
+                                           (append (list "write_file" "edit_file" "memory_update")
+                                                   (and (equal (plist-get (kiai-kernel--task task) :role) "pr-reviewer")
+                                                        (list "memory_add"))))))
                   (kiai-kernel--conn-sessions conn))
          (funcall answer (list :sessionId sid))))
       ("session/prompt" (kiai-local--prompt conn params callback))
@@ -484,6 +488,7 @@ LIMIT is the number of steps it had."
           (pcase (plist-get (kiai-kernel--task task) :role)
             ("verifier" " Start it with `VERDICT: PASS` or `VERDICT: FAIL`.")
             ("judge" " Start it with `MERGE: YES` or `MERGE: NO`.")
+            ("pr-reviewer" " Start it with `REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`.")
             (_ " Say what is done and what is not."))))
 
 (defun kiai-local--finish (conn sid s done reason)
@@ -765,8 +770,9 @@ but not with options that write a file or run a program."
              (not (string-match-p "--output\\|--ext-diff" c))))))
 
 (defun kiai-local--checker-p (task)
-  "Non-nil if TASK is a check or a judgment, which must not wait for a person."
-  (member (plist-get (kiai-kernel--task task) :role) '("verifier" "judge")))
+  "Non-nil if TASK is a check, a judgment or a review.
+Those must not wait for a person."
+  (member (plist-get (kiai-kernel--task task) :role) '("verifier" "judge" "pr-reviewer")))
 
 (defun kiai-local--checker-refusal ()
   "Return what a check is told when a command would need asking."

@@ -56,6 +56,8 @@ USAGE
                                        take GOAL to a merged pull request: issue, work,
                                        checks and fixes, commit, pull request, judge, merge
   kiai auto list | auto log ID | auto stop ID
+  kiai review N [--agent A]           review pull request N and post the review on it
+  kiai review list
   kiai claims                         who is doing what (also in .kiai/claims.md)
   kiai claim \"WHAT\" [--who NAME]      say you take WHAT on, so no one does it twice
   kiai release ID                     withdraw claim ID
@@ -331,6 +333,17 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
                                     :rounds (and (kiai-cli--flag "rounds") (string-to-number (kiai-cli--flag "rounds")))))))
               (kiai-cli--out "%s %s (`kiai auto log %s' to follow it)" (plist-get r :id) (plist-get r :title)
                              (plist-get r :id))))))
+      ("review"
+       (if (equal (kiai-cli--arg 1) "list")
+           (let ((rs (funcall call "review.list")))
+             (if (= (length rs) 0) (kiai-cli--out "No reviews.")
+               (seq-doseq (r rs)
+                 (kiai-cli--out "%s  #%-5d %-9s %-8s %s  %s" (plist-get r :id) (plist-get r :number)
+                                (plist-get r :status) (plist-get r :verdict) (plist-get r :agent) (plist-get r :title)))))
+         (let* ((n (string-to-number (string-remove-prefix "#" (kiai-cli--arg 1))))
+                (r (funcall call "review.start" (list :number n :agent (or (kiai-cli--flag "agent") "")))))
+           (kiai-cli--out "%s reviewing #%d (task %s); the review goes on the pull request"
+                          (plist-get r :agent) (plist-get r :number) (plist-get r :task)))))
       ("claims"
        (let ((cs (funcall call "claims.list")))
          (if (= (length cs) 0) (kiai-cli--out "Nothing is claimed.")

@@ -50,6 +50,7 @@
 (require 'kiai-local)
 (require 'kiai-team)
 (require 'kiai-autopilot)
+(require 'kiai-review)
 
 ;;;; State
 
@@ -304,6 +305,7 @@ New build artifacts are left out (`:artifacts')."
    :artifacts kiai-kernel-artifacts
    ;; `kiai auto': a goal to a merged pull request (see kiai-autopilot.el).
    :auto (list :github "auto" :merge "ai" :rounds 3)
+   :review (list :watch nil :every 10)
    :agents
    (list :claude (list :label "Claude" :command "node"
                        :args (list (kiai-kernel--adapter "@agentclientprotocol/claude-agent-acp/dist/index.js"))
@@ -741,6 +743,7 @@ Emacs loads it only when the human says so."
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -785,7 +788,7 @@ Emacs loads it only when the human says so."
   '(:id "" :title "" :prompt "" :role "" :agent "" :depends_on [] :status "draft" :group ""
     :parent "" :branch "" :worktree "" :base "" :base_label "" :created "" :started ""
     :finished "" :turns 0 :summary "" :error "" :note "" :diffstat nil :usage nil
-    :tokens 0 :elapsed 0.0 :session_id "" :check "" :checked_by "")
+    :tokens 0 :elapsed 0.0 :session_id "" :check "" :checked_by "" :from "")
   "Every field of a task, with its default.")
 
 (defun kiai-kernel--task-normalize (task)
@@ -908,7 +911,9 @@ Emacs loads it only when the human says so."
 
 (defun kiai-kernel-create-task (&rest new)
   "Create a task from NEW.
-NEW has :title :prompt :role :agent :depends_on :group :parent :start."
+NEW has :title :prompt :role :agent :depends_on :group :parent :start,
+and :from, a commit for the worktree to start from when it depends on
+no task."
   (let* ((role (let ((r (kiai-kernel--str new :role))) (if (string-empty-p r) "general" r)))
          (agent (let ((a (kiai-kernel--str new :agent)))
                   (if (string-empty-p a) (kiai-kernel--agent-for-role role) a)))
@@ -933,6 +938,7 @@ NEW has :title :prompt :role :agent :depends_on :group :parent :start."
                      :role role :agent agent :depends_on deps
                      :status (if start "queued" "draft")
                      :group (kiai-kernel--str new :group) :parent (kiai-kernel--str new :parent)
+                     :from (kiai-kernel--str new :from)
                      :created (kiai-kernel--now)))))
       (setq kiai-kernel--tasks (append kiai-kernel--tasks (list tk)))
       (kiai-kernel--task-changed (plist-get tk :id))
@@ -994,9 +1000,13 @@ NEW has :title :prompt :role :agent :depends_on :group :parent :start."
                                                           (kiai-kernel-git-rev root (plist-get d :branch))))
                                          deps))
              (first (car upstream))
-             (base-ref (if first (plist-get first :branch) (or (kiai-kernel-git-head root) "")))
-             (base-label (if first (format "%s (%s)" (plist-get first :branch) (plist-get first :title))
-                           (kiai-kernel-git-branch root)))
+             (from (plist-get tk :from))
+             (base-ref (cond (first (plist-get first :branch))
+                             ((not (string-empty-p from)) from)
+                             (t (or (kiai-kernel-git-head root) ""))))
+             (base-label (cond (first (format "%s (%s)" (plist-get first :branch) (plist-get first :title)))
+                               ((not (string-empty-p from)) (substring from 0 (min 12 (length from))))
+                               (t (kiai-kernel-git-branch root))))
              (path (expand-file-name (concat "worktrees/" id) kiai-kernel--run-dir))
              (branch (format "kiai/%s-%s" id (kiai-slug (plist-get tk :title))))
              notes)
@@ -1028,6 +1038,7 @@ Role, task, upstream work, project memory and the working agreement."
                 ("researcher" (format "You are the researcher. Investigate and report facts with sources. Write findings to `docs/research/%s.md` and record them with `memory_add` (kind=research). Do not change application code." slug))
                 ("verifier" (kiai-team-role-text review-base))
                 ("judge" (kiai-autopilot-judge-role-text review-base))
+                ("pr-reviewer" (kiai-review-role-text))
                 ("reviewer" (format "You are the reviewer. Review the changes in this worktree against commit `%s` (run `git diff %s`). Look for bugs, missing tests and divergence from the design. Write the review to `REVIEW.md` and record each real problem with `memory_add` (kind=issue). Do not rewrite the implementation." review-base review-base))
                 (_ "You are a developer on this project.")))
              (s (format "# kiAI task %s: %s\n\nYou are working inside kiAI, a development environment where a human and several AI agents (Claude, Codex, Gemini) share one project. Role: **%s**. %s\n\n## Your task\n%s\n"
@@ -1084,6 +1095,7 @@ Role, task, upstream work, project memory and the working agreement."
     (kiai-kernel--fire-hook "task.failed" (list :task tk)))
   (kiai-team-check-ended id)
   (kiai-autopilot-task-ended id)
+  (kiai-review-task-ended id)
   (kiai-kernel--after-finish id))
 
 (defun kiai-kernel--run-turn (id prompt display)
@@ -1170,6 +1182,7 @@ is a one-liner."
                               (list :task tk))
       (kiai-team-check-ended id)
       (kiai-autopilot-task-ended id)
+      (kiai-review-task-ended id)
       (kiai-team-maybe-verify id)
       (kiai-kernel--after-finish id))))
 
@@ -2052,6 +2065,8 @@ Call CALLBACK with nil, or with the error."
                            :merge (kiai-kernel--str p :merge) :rounds (plist-get p :rounds)))
     ("auto.list" (kiai-autopilot-runs))
     ("auto.stop" (kiai-autopilot-stop (kiai-kernel--need p :id)) (list :ok t))
+    ("review.start" (kiai-review-start (kiai-kernel--num p :number) (kiai-kernel--str p :agent)))
+    ("review.list" (kiai-review-list))
     ("claims.list" (vconcat (kiai-team-claims)))
     ("claim.add" (kiai-team-claim (kiai-kernel--str p :who) (kiai-kernel--need p :what)))
     ("claim.release" (kiai-team-release (kiai-kernel--need p :id)) (list :ok t))
@@ -2085,6 +2100,7 @@ Call CALLBACK with nil, or with the error."
      (list :ok t))
     ("config.reload"
      (kiai-kernel-reload-config)
+     (kiai-review-watch)
      (kiai-kernel--emit (list :type "resync"))
      (list :errors (vconcat kiai-kernel--config-errors)))
     ("mcp.call" (kiai-kernel--call-tool (kiai-kernel--str p :task) (kiai-kernel--need p :tool) (plist-get p :args)))
@@ -2158,6 +2174,8 @@ Call CALLBACK with nil, or with the error."
   (kiai-kernel--load-state)
   (kiai-team-load)
   (kiai-autopilot-load)
+  (kiai-review-load)
+  (kiai-review-watch)
   (kiai-kernel--listen)
   (kiai-kernel--write-file (kiai-kernel--run-file "pid") (number-to-string (emacs-pid)))
   ;; Stopped by `shutdown' or a signal (logout, kill): kill-emacs-hook runs.

@@ -36,6 +36,8 @@ once it says "fixed", and its judge says merge only once it says "judged".
 "wander-check" writes hello.txt and leaves __pycache__/hello.pyc behind;
 its verifier tries `memory_update`, then looks things up by turns without
 end, and answers "VERDICT: PASS" only when the request allows no tools.
+A reviewer of a pull request (role pr-reviewer) runs `cat hello.txt`
+and suggests changes, naming a path under the home folder.
 The last request body is kept in FAKE_LLAMA_LOG, if that is set.
 """
 
@@ -57,6 +59,12 @@ def answer(messages, choice="auto"):
     last = messages[-1]
     first = next(m["content"] for m in messages if m["role"] == "user")
     tools_done = sum(1 for m in messages if m["role"] == "tool")
+    if "Role: **pr-reviewer**" in first:
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        home = os.path.expanduser("~")
+        return text_answer(f"REVIEW: CHANGES SUGGESTED\n- hello.txt:1 says only \"{last['content'].strip()[-6:].strip()}\"; "
+                           f"say who it greets.\nChecked in {home}/.kiai/workspaces/x/worktrees/t1.")
     if "wander-check" in first and "Role: **verifier**" in first:
         if choice == "none":
             return text_answer("VERDICT: PASS\nhello.txt is there.")

@@ -357,6 +357,7 @@
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -370,6 +371,7 @@
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; 끝난 작업을 확인할 주체: auto(이 Mac의 모델), 에이전트 이름, 또는 off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: 병합을 결정하는 쪽(ai 또는 human), 수정 횟수
+ ;; :review (:watch nil :every 10)  ; t: GitHub의 새 풀 리퀘스트를 10분마다 리뷰
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 직접 결정 / allow: 항상 허용
  ;;                   :mode \"acceptEdits\"))   ; ACP 세션 모드
@@ -823,9 +825,6 @@
  "No test command is set (:test)."
  "테스트 명령이 설정되어 있지 않습니다 (:test)."
 
- "The last check (%s, %s):"
- "마지막 확인 (%s, %s):"
-
  "Related issues"
  "관련 이슈"
 
@@ -887,7 +886,79 @@
  "오토파일럿..."
 
  "Take a goal to a merged pull request: issue, work, checks, review, merge"
- "목표를 병합된 풀 리퀘스트까지: 이슈, 작업, 확인, 리뷰, 병합")
+ "목표를 병합된 풀 리퀘스트까지: 이슈, 작업, 확인, 리뷰, 병합"
+
+ "Posted a review on #%d: %s"
+ "#%d에 리뷰를 올렸습니다: %s"
+
+ "Could not post the review: %s"
+ "리뷰를 올리지 못했습니다: %s"
+
+ "The review %s did not finish (%s)"
+ "리뷰 %s이(가) 끝나지 않았습니다 (%s)"
+
+ "No agent can review now"
+ "지금 리뷰할 수 있는 에이전트가 없습니다"
+
+ "The head of pull request #%d (%s) could not be fetched"
+ "풀 리퀘스트 #%d의 최신 커밋(%s)을 가져오지 못했습니다"
+
+ "Reviewing a pull request needs a GitHub origin and the GitHub CLI (gh)"
+ "풀 리퀘스트를 리뷰하려면 GitHub origin과 GitHub CLI(gh)가 필요합니다"
+
+ "Give the number of a pull request"
+ "풀 리퀘스트 번호를 지정하세요"
+
+ "Review: no verdict"
+ "리뷰: 판정 없음"
+
+ "Review: changes suggested"
+ "리뷰: 수정 제안 있음"
+
+ "Review: looks good"
+ "리뷰: 문제 없음"
+
+ "Judge: no decision"
+ "판정: 결정 없음"
+
+ "Judge: do not merge"
+ "판정: 병합하지 않음"
+
+ "Judge: merge"
+ "판정: 병합"
+
+ "What each check and the judge found is posted below, as reviews."
+ "각 확인과 판정의 결과는 아래에 리뷰로 올립니다."
+
+ "Check: no verdict"
+ "확인: 판정 없음"
+
+ "Check: found problems"
+ "확인: 문제 발견"
+
+ "Check: passed"
+ "확인: 통과"
+
+ "Posted on %s: %s"
+ "%s에 올렸습니다: %s"
+
+ "By %s in kiAI (task %s)."
+ "kiAI의 %s 작성 (작업 %s)."
+
+ "kiAI: %s is reviewing #%d; the review goes on the pull request"
+ "kiAI: %s이(가) #%d을(를) 리뷰하고 있습니다. 리뷰는 풀 리퀘스트에 올라갑니다"
+
+ "Pull request number: "
+ "풀 리퀘스트 번호: "
+
+ "Review PR"
+ "PR 리뷰"
+
+ "Review Pull Request..."
+ "풀 리퀘스트 리뷰..."
+
+ "Have an agent review a pull request and comment on it"
+ "에이전트에게 풀 리퀘스트를 리뷰하고 댓글을 달게 합니다")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

@@ -357,6 +357,7 @@
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -370,6 +371,7 @@
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; 終わった仕事を確かめる係: auto（この Mac のモデル）、エージェント名、または off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: マージを決めるのは ai か human、直しの回数
+ ;; :review (:watch nil :every 10)  ; t: GitHub の新しいプルリクエストを 10 分ごとにレビュー
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 許可は人が決める / allow: 自動で許可
  ;;                   :mode \"acceptEdits\"))   ; ACP のセッションモード
@@ -823,9 +825,6 @@
  "No test command is set (:test)."
  "試験のコマンドが設定されていません（:test）。"
 
- "The last check (%s, %s):"
- "最後の確認（%s、%s）:"
-
  "Related issues"
  "関連Issue"
 
@@ -887,7 +886,79 @@
  "自動運転..."
 
  "Take a goal to a merged pull request: issue, work, checks, review, merge"
- "目標からマージまで: issue・作業・確認・判定・マージ")
+ "目標からマージまで: issue・作業・確認・判定・マージ"
+
+ "Posted a review on #%d: %s"
+ "#%d にレビューを載せました: %s"
+
+ "Could not post the review: %s"
+ "レビューを載せられませんでした: %s"
+
+ "The review %s did not finish (%s)"
+ "レビュー %s が終わりませんでした（%s）"
+
+ "No agent can review now"
+ "いまレビューできるエージェントがいません"
+
+ "The head of pull request #%d (%s) could not be fetched"
+ "プルリクエスト #%d の先頭（%s）を取ってこられませんでした"
+
+ "Reviewing a pull request needs a GitHub origin and the GitHub CLI (gh)"
+ "プルリクエストのレビューには、GitHub の origin と GitHub CLI（gh）が要ります"
+
+ "Give the number of a pull request"
+ "プルリクエストの番号を指定してください"
+
+ "Review: no verdict"
+ "レビュー: 判定なし"
+
+ "Review: changes suggested"
+ "レビュー: 直したほうがよい点あり"
+
+ "Review: looks good"
+ "レビュー: 問題なし"
+
+ "Judge: no decision"
+ "判定: 答えなし"
+
+ "Judge: do not merge"
+ "判定: マージしない"
+
+ "Judge: merge"
+ "判定: マージする"
+
+ "What each check and the judge found is posted below, as reviews."
+ "確認と判定が見つけたことは、この下にレビューとして載せます。"
+
+ "Check: no verdict"
+ "確認: 判定なし"
+
+ "Check: found problems"
+ "確認: 問題あり"
+
+ "Check: passed"
+ "確認: 問題なし"
+
+ "Posted on %s: %s"
+ "%s に載せました: %s"
+
+ "By %s in kiAI (task %s)."
+ "kiAI の %s による（タスク %s）。"
+
+ "kiAI: %s is reviewing #%d; the review goes on the pull request"
+ "kiAI: %s が #%d をレビューしています。結果はプルリクエストに載ります"
+
+ "Pull request number: "
+ "プルリクエストの番号: "
+
+ "Review PR"
+ "PR レビュー"
+
+ "Review Pull Request..."
+ "プルリクエストをレビュー..."
+
+ "Have an agent review a pull request and comment on it"
+ "エージェントにプルリクエストをレビューさせ、コメントを載せる")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here
