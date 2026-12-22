@@ -137,6 +137,16 @@ problems, found none, and gave them as its verdict.  [#83]
 
 * Changes in kiAI Emacs 0.6
 
+** The app
+
++++
+*** kiAI Emacs.app has an icon of its own.
+'scripts/make-app.sh' makes it from 'macos/kiai-icon.png', with the
+tools of macOS: an ibex leaping, in red and blue, on cream.  The app no
+longer shows the icon of GNU Emacs, and the site (with its favicon) and
+the README show it too.  [#87]
+
+
 ** Other systems
 
 +++

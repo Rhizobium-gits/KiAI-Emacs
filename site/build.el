@@ -465,6 +465,7 @@ version, the links, a header, the body in bands, and a dark footer."
      (format "<title>%s</title>\n" (kiai-site--esc (if (equal page "index") (concat "kiAI Emacs — " (string-remove-suffix "。" (string-remove-suffix "." (kiai-site--t "A new Emacs for the age of AI."))))
                                                      (concat title " — kiAI Emacs"))))
      (format "<link rel=\"stylesheet\" href=\"%sstyle.css\">\n" up)
+     (format "<link rel=\"icon\" type=\"image/png\" href=\"%sfavicon.png\">\n" up)
      (format "<link rel=\"alternate\" hreflang=\"%s\" href=\"%s%s\">\n" other up (kiai-site--path page other))
      "</head>\n<body>\n"
      (format "<div class=\"release-banner\"><div class=\"container\"><p>%s</p></div></div>\n"
@@ -498,7 +499,7 @@ version, the links, a header, the body in bands, and a dark footer."
   "The header of the home page, as on the site of GNU Emacs; UP leads to docs/."
   (let ((dl (concat up (kiai-site--path "download" kiai-site--lang))))
     (concat
-     "<div class=\"logo\"><h1>kiAI Emacs</h1></div>\n"
+     (format "<div class=\"logo\"><img class=\"app-icon\" src=\"%skiai-icon.png\" alt=\"\" width=\"128\" height=\"128\"><h1>kiAI Emacs</h1></div>\n" up)
      (format "<h2>%s</h2>\n" (kiai-site--t "A new Emacs for the age of AI."))
      (format "<p>%s</p>\n" (kiai-site--t "Give it many tasks: it runs the agents, checks their work, and merges it."))
      "<div class=\"download-btns\">"

@@ -15,9 +15,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 # Build kiAI Emacs.app: the GNU Emacs of an installed Emacs.app, started with
-# kiAI's Emacs Lisp as its init directory, under kiAI's name.  Emacs itself
-# is not modified, and keeps its icon.  kiAI is all Emacs Lisp (the kernel
-# too), so there is nothing to build but this small launcher in C.
+# kiAI's Emacs Lisp as its init directory, under kiAI's name and icon
+# (macos/kiai-icon.png).  Emacs itself is not modified.  kiAI is all Emacs
+# Lisp (the kernel too), so there is nothing to build but this small
+# launcher in C.
 #
 #   scripts/make-app.sh               build dist/kiAI Emacs.app
 #   scripts/make-app.sh --install     build it and move it to /Applications
@@ -100,6 +101,15 @@ else
     -f batch-byte-compile "$lisp"/kiai*.el "$lisp"/lisp/*.el "$lisp"/i18n/*.el "$lisp/init.el"
 fi
 cp "$root/macos/Credits.html" "$c/Resources/Credits.html"
+# kiAI's icon, in every size macOS asks for, made with the tools of macOS.
+iconset=$(mktemp -d)/kiai.iconset
+mkdir -p "$iconset"
+for n in 16 32 128 256 512; do
+  sips -z $n $n "$root/macos/kiai-icon.png" --out "$iconset/icon_${n}x${n}.png" >/dev/null
+  sips -z $((n * 2)) $((n * 2)) "$root/macos/kiai-icon.png" --out "$iconset/icon_${n}x${n}@2x.png" >/dev/null
+done
+iconutil -c icns -o "$c/Resources/kiai.icns" "$iconset"
+rm -rf "$(dirname "$iconset")"
 cat > "$c/Resources/English.lproj/InfoPlist.strings" <<STRINGS
 CFBundleName = "kiAI Emacs";
 CFBundleDisplayName = "kiAI Emacs";
@@ -114,6 +124,7 @@ $pb -c "Set :CFBundleExecutable kiai-emacs" \
     -c "Set :CFBundleShortVersionString $version" \
     -c "Set :CFBundleVersion $version" \
     -c "Set :CFBundleGetInfoString \"kiAI Emacs $version (GNU Emacs $emacs_version)\"" \
+    -c "Set :CFBundleIconFile kiai" \
     "$plist"
 $pb -c "Delete :CFBundleURLTypes" "$plist" 2>/dev/null || true   # not a mail client
 $pb -c "Add :CFBundleDisplayName string \"kiAI Emacs\"" "$plist" 2>/dev/null || $pb -c "Set :CFBundleDisplayName \"kiAI Emacs\"" "$plist"
