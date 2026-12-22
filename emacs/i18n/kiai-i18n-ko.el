@@ -953,6 +953,12 @@
 
  "The review %s gave no verdict, so nothing was posted"
  "리뷰 %s이(가) 판정을 내리지 않아 아무것도 올리지 않았습니다"
+ "No test command is set (`:test` in .kiai/config.eld), so kiAI ran no tests."
+ "테스트 명령이 설정되어 있지 않아(.kiai/config.eld의 `:test`) kiAI는 테스트를 실행하지 않았습니다."
+ "Tests run by kiAI (`%s`): passed in %.1f s."
+ "kiAI가 실행한 테스트(`%s`): %.1f초 만에 통과했습니다."
+ "Tests run by kiAI (`%s`): failed (exit %d) in %.1f s."
+ "kiAI가 실행한 테스트(`%s`): 실패했습니다(종료 코드 %d, %.1f초)."
 
  "Problems in %s: %s"
  "%s의 문제: %s"

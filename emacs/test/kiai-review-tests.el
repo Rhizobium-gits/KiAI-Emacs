@@ -89,7 +89,31 @@ files past it are named."
         (should (equal left '("b.txt"))))
       (pcase-let ((`(,text . ,left) (kiai-review--diff repo since head 10)))
         (should (equal text ""))
-        (should (equal left '("a.txt" "b.txt")))))))
+        (should (equal left '("a.txt" "b.txt"))))
+      ;; git quotes a path with a space in it; the name is still found.
+      (with-temp-file (expand-file-name "x y.txt" repo) (insert "three\n"))
+      (kiai-kernel--git repo "add" ".")
+      (kiai-kernel--git repo "commit" "-qm" "A space")
+      (should (equal (cdr (kiai-review--diff repo head (kiai-kernel-git-head repo) 10)) '("x y.txt"))))))
+
+(ert-deftest kiai-review-runs-the-tests-itself ()
+  "kiAI runs the project's tests for a review, and says how they went:
+passed, failed with the end of what they printed, or none set."
+  (let* ((dir (make-temp-file "kiai-rt-tests-" t))
+         (got nil)
+         (run (lambda (test)
+                (setq got nil)
+                (let ((kiai-kernel--config (and test (list :test test))))
+                  (kiai-review--run-tests dir (lambda (text) (setq got text))))
+                (with-timeout (10 (error "the tests did not end"))
+                  (while (null got) (accept-process-output nil 0.05)))
+                got)))
+    (should (string-match-p "\\`Tests run by kiAI (`true`): passed in [0-9.]+ s\\.\\'" (funcall run "true")))
+    (let ((text (funcall run "echo broke; exit 3")))
+      (should (string-prefix-p "Tests run by kiAI (`echo broke; exit 3`): failed (exit 3) in " text))
+      (should (string-suffix-p "\n\n```\nbroke\n```" text)))
+    (should (equal (funcall run nil)
+                   "No test command is set (`:test` in .kiai/config.eld), so kiAI ran no tests."))))
 
 (ert-deftest kiai-review-reviews-a-pull-request-end-to-end ()
   "Pull request #5 is fetched, reviewed in a worktree of its own by the
@@ -194,7 +218,13 @@ a review, as a comment."
                   (should (string-search "hello.txt:1 says only \"hello\"" body))
                   (should (string-search "Checked in ~/.kiai/workspaces/x/worktrees/t1." body))
                   (should-not (string-search (expand-file-name "~") body))
-                  (should (string-search (format "By checker in kiAI (task %s)." (plist-get r :task)) body)))
+                  (should (string-search (format "By checker in kiAI (task %s)." (plist-get r :task)) body))
+                  ;; How the tests went, as kiAI ran them, comes first.
+                  (should (string-match-p "\\`### Review: changes suggested\n\nTests run by kiAI (`cat hello.txt`): passed in [0-9.]+ s\\.\n\nREVIEW: CHANGES SUGGESTED\n"
+                                          body)))
+                ;; The reviewer is told that kiAI runs the tests.
+                (should (string-search "kiAI runs the project's tests (`cat hello.txt`) when you finish"
+                                       (plist-get (kiai-rpc socket "task.get" (list :id (plist-get r :task))) :prompt)))
                 ;; The reviewer could read and run, not write or record.
                 (let* ((req (with-temp-buffer (insert-file-contents log) (kiai-json-read (buffer-string))))
                        (names (mapcar (lambda (tl) (plist-get (plist-get tl :function) :name)) (plist-get req :tools))))
@@ -238,7 +268,8 @@ a review, as a comment."
                   (should-not (string-prefix-p "Not run" (plist-get (nth 7 ran) :detail)))
                   (should (string-search "Let me run the tests first." (plist-get tk :summary)))
                   (should (equal (seq-take (append (plist-get post :args) nil) 3) '("pr" "review" "7")))
-                  (should (string-prefix-p "### Review: looks good\n\nREVIEW: LOOKS GOOD\n" (plist-get post :body))))
+                  (should (string-match-p "\\`### Review: looks good\n\nTests run by kiAI (`cat hello.txt`): passed in [0-9.]+ s\\.\n\nREVIEW: LOOKS GOOD\n"
+                                          (plist-get post :body))))
                 (should (string-search "number of a pull request"
                                        (condition-case e (progn (kiai-rpc socket "review.start" (list :number 0)) "")
                                          (error (error-message-string e)))))

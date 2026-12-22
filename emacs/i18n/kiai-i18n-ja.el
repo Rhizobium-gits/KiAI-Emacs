@@ -953,6 +953,12 @@
 
  "The review %s gave no verdict, so nothing was posted"
  "レビュー %s が判定を出さなかったので、何も載せませんでした"
+ "No test command is set (`:test` in .kiai/config.eld), so kiAI ran no tests."
+ "試験のコマンドが設定されていない（.kiai/config.eld の `:test`）ので、kiAI は試験を走らせていません。"
+ "Tests run by kiAI (`%s`): passed in %.1f s."
+ "kiAI が走らせた試験（`%s`）：%.1f 秒で通りました。"
+ "Tests run by kiAI (`%s`): failed (exit %d) in %.1f s."
+ "kiAI が走らせた試験（`%s`）：落ちました（終了コード %d、%.1f 秒）。"
 
  "Problems in %s: %s"
  "%s の問題: %s"

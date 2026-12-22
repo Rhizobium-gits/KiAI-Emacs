@@ -48,6 +48,7 @@
 (declare-function kiai-kernel--task "kiai-kernel")
 (declare-function kiai-kernel--str "kiai-kernel")
 (declare-function kiai-kernel--head "kiai-kernel")
+(declare-function kiai-kernel--tail "kiai-kernel")
 (declare-function kiai-kernel--now "kiai-kernel")
 (declare-function kiai-kernel--emit "kiai-kernel")
 (declare-function kiai-kernel--notice "kiai-kernel")
@@ -57,7 +58,6 @@
 (declare-function kiai-kernel--short-id "kiai-kernel")
 (declare-function kiai-kernel-create-task "kiai-kernel")
 (declare-function kiai-kernel-git-rev "kiai-kernel")
-(declare-function kiai-team--test-line "kiai-team")
 
 (defvar kiai-review--reviews nil "The reviews of pull requests, oldest first.")
 (defvar kiai-review--timer nil "The timer that looks at the open pull requests.")
@@ -85,7 +85,7 @@
 
 (defun kiai-review-role-text ()
   "What the reviewer of a pull request is told about its role."
-  "You are reviewing a pull request. Its changes are in this worktree, and the request shows them as a diff against the commit it started from. First run the tests. Then review the diff in the request; where the request says the changes to some files are not shown, read those one file at a time with `git diff BASE -- FILE` (BASE is that commit). Read more of a file only where you need its context. Look for: bugs; missing or weak tests; security problems (secrets, unchecked input); changes the description does not mention; and anything that does not do what the description says. Then, apart from those, give at most three suggestions that would make the code easier to read or change. Name the file and line of each point. Do not change any file and do not record anything. Start your final answer with `REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`.")
+  "You are reviewing a pull request. Its changes are in this worktree, and the request shows them as a diff against the commit it started from. kiAI runs the project's tests itself when you finish, and posts their result with your review, so you need not run them. Review the diff in the request; where the request says the changes to some files are not shown, read those one file at a time with `git diff BASE -- FILE` (BASE is that commit). Read more of a file only where you need its context. Look for: bugs; missing or weak tests; security problems (secrets, unchecked input); changes the description does not mention; and anything that does not do what the description says. Then, apart from those, give at most three suggestions that would make the code easier to read or change. Name the file and line of each point. Do not change any file and do not record anything. Say only what you did: never say you ran a command you did not run. Start your final answer with `REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`.")
 
 (defconst kiai-review-diff-limit 24000
   "How many characters of a pull request's diff its reviewer is shown.
@@ -100,7 +100,8 @@ the files left out."
     (dolist (part (split-string (kiai-autopilot--git-out dir "diff" "--src-prefix=a/" "--dst-prefix=b/" since head)
                                 "^diff --git " t))
       (let* ((first (car (split-string part "\n")))
-             (file (and (string-match " b/\\(.*\\)\\'" first) (match-string 1 first)))
+             ;; git quotes a path with spaces in it: "b/x y".
+             (file (and (string-match " \"?b/\\(.*?\\)\"?\\'" first) (match-string 1 first)))
              (text (concat "diff --git " part)))
         (if (and (not left) (<= (+ (length shown) (length text)) limit))
             (setq shown (concat shown text))
@@ -155,7 +156,7 @@ Return the review."
                                               (string-join (cdr diff) ", ") since)
                                     "")
                                   (kiai-kernel--head (string-trim (kiai-kernel--str pr :body)) 3000)
-                                  (kiai-team--test-line))))
+                                  (kiai-review--test-line))))
              (review (list :id (kiai-kernel--short-id "r") :number number :title title
                            :url (kiai-kernel--str pr :url) :head head :since since
                            :task (plist-get tk :id) :agent (car pick) :status "reviewing"
@@ -165,27 +166,69 @@ Return the review."
         (message "kiai: review of #%d: %s" number (cdr pick))
         review))))
 
+(defun kiai-review--test-line ()
+  "Return what the reviewer is told about the test command."
+  (let ((test (kiai-kernel--str kiai-kernel--config :test)))
+    (if (string-empty-p test)
+        "The project has no test command set, so kiAI runs no tests."
+      (format "kiAI runs the project's tests (`%s`) when you finish, and posts the result with your review. You may run them too (it runs without asking), but you need not." test))))
+
+(defun kiai-review--run-tests (dir callback)
+  "Run the project's `:test' command in DIR; call CALLBACK with what happened.
+CALLBACK gets the text to post above the review: how the tests went,
+as kiAI saw them, not as the reviewer said."
+  (let ((test (kiai-kernel--str kiai-kernel--config :test)))
+    (if (or (string-empty-p test) (not (file-directory-p (or dir ""))))
+        (funcall callback (kiai-t "No test command is set (`:test` in .kiai/config.eld), so kiAI ran no tests."))
+      (let ((t0 (float-time))
+            (buf (generate-new-buffer " *kiai-review-test*"))
+            (default-directory (file-name-as-directory dir)))
+        (make-process
+         :name "kiai-review-test" :buffer buf :command (list "/bin/zsh" "-lc" test)
+         :connection-type 'pipe :noquery t
+         :sentinel (lambda (p _e)
+                     (unless (process-live-p p)
+                       (let ((code (process-exit-status p))
+                             (secs (- (float-time) t0))
+                             (out (with-current-buffer buf (buffer-string))))
+                         (kill-buffer buf)
+                         (funcall callback
+                                  (if (eq code 0)
+                                      (kiai-t "Tests run by kiAI (`%s`): passed in %.1f s." test secs)
+                                    (concat (kiai-t "Tests run by kiAI (`%s`): failed (exit %d) in %.1f s." test code secs)
+                                            "\n\n```\n" (kiai-kernel--tail (string-trim out) 1500) "\n```")))))))))))
+
 (defun kiai-review-task-ended (id)
-  "If task ID reviewed a pull request, post what it found there."
+  "If task ID reviewed a pull request, post what it found there.
+kiAI runs the project's tests itself first, and posts how they went
+above the review."
   (when-let* ((review (cl-find id kiai-review--reviews :key (lambda (r) (plist-get r :task)) :test #'equal))
               (tk (kiai-kernel--task id)))
-    (if (not (equal (plist-get tk :status) "done"))
-        (progn (plist-put review :status "failed")
-               (plist-put review :note (kiai-t "The review %s did not finish (%s)" id (plist-get tk :status))))
-      (let* ((verdict (kiai-review-verdict (plist-get tk :summary)))
-             ;; Without a verdict there is no review to post.
-             (err (if (null verdict)
-                      (kiai-t "The review %s gave no verdict, so nothing was posted" id)
-                    (let ((e (kiai-autopilot-post-review kiai-kernel-root (plist-get review :number)
-                                                         (kiai-autopilot-review-text (kiai-review--heading verdict) tk))))
-                      (and e (kiai-t "Could not post the review: %s" e))))))
-        (plist-put review :verdict (or verdict ""))
-        (plist-put review :status (if err "failed" "posted"))
-        (plist-put review :note (or err ""))
-        (kiai-kernel--notice (if err "error" "info")
-                             (or err (kiai-t "Posted a review on #%d: %s" (plist-get review :number)
-                                             (kiai-review--heading verdict))))))
-    (kiai-review--changed review)))
+    (let ((verdict (and (equal (plist-get tk :status) "done")
+                        (kiai-review-verdict (plist-get tk :summary)))))
+      (if (null verdict)
+          (kiai-review--ended review
+                              (if (equal (plist-get tk :status) "done")
+                                  ;; Without a verdict there is no review to post.
+                                  (kiai-t "The review %s gave no verdict, so nothing was posted" id)
+                                (kiai-t "The review %s did not finish (%s)" id (plist-get tk :status)))
+                              nil)
+        (kiai-review--run-tests
+         (plist-get tk :worktree)
+         (lambda (tests)
+           (let ((e (kiai-autopilot-post-review kiai-kernel-root (plist-get review :number)
+                                                (kiai-autopilot-review-text (kiai-review--heading verdict) tk tests))))
+             (kiai-review--ended review (and e (kiai-t "Could not post the review: %s" e)) verdict))))))))
+
+(defun kiai-review--ended (review err verdict)
+  "Mark REVIEW posted with VERDICT, or failed with ERR, and say so."
+  (plist-put review :verdict (or verdict ""))
+  (plist-put review :status (if err "failed" "posted"))
+  (plist-put review :note (or err ""))
+  (kiai-kernel--notice (if err "error" "info")
+                       (or err (kiai-t "Posted a review on #%d: %s" (plist-get review :number)
+                                       (kiai-review--heading verdict))))
+  (kiai-review--changed review))
 
 ;;;; Looking at the open pull requests
 

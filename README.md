@@ -404,8 +404,10 @@ the judge post plain review comments (or, where a review is refused, comments).
 `kiai review N` (in Emacs `C-c k R`, or `M-x kiai-review-pull-request`) has an
 agent review pull request N, whoever opened it, and posts the review on it as a
 comment. The agent works on the pull request's head in a worktree of its own,
-runs the project's `:test`, reviews the diff from where the branch left its
-base, and changes nothing. The diff is in its request, whole files up to 24,000
+reviews the diff from where the branch left its base, and changes nothing.
+When it is done, kiAI itself runs the project's `:test` in that worktree and
+posts the result above the review (passed, or failed with the end of the
+output), so the review's word about the tests is never the only one. The diff is in its request, whole files up to 24,000
 characters; the files past that are named, for it to read with `git diff`. It
 looks for bugs, missing tests, security problems, changes the description does
 not mention, and anything that does not do what it says; then gives at most
