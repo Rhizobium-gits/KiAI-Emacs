@@ -116,7 +116,9 @@
   (or (executable-find "curl") "/usr/bin/curl"))
 
 (defun kiai-local--health (s callback)
-  "Call CALLBACK with t if the server of S answers, else nil."
+  "Call CALLBACK with t if the server of S is ready, else nil.
+A second argument says whether anything answered at all: a server that
+is still loading its model answers, but is not ready."
   (let ((out ""))
     (make-process
      :name "kiai-local-health" :noquery t :connection-type 'pipe :coding 'utf-8-unix
@@ -124,8 +126,8 @@
      :filter (lambda (_p x) (setq out (concat out x)))
      :sentinel (lambda (p _e)
                  (unless (process-live-p p)
-                   (funcall callback (and (eq 0 (process-exit-status p))
-                                          (string-match-p "\"ok\"" out))))))))
+                   (let ((answered (eq 0 (process-exit-status p))))
+                     (funcall callback (and answered (string-match-p "\"ok\"" out) t) answered)))))))
 
 (defun kiai-local--server-command (s)
   "The command line to start the server of settings S."
@@ -154,7 +156,7 @@
   "Make sure the server answers; call CALLBACK with nil, or an error text."
   (let ((s (kiai-local-settings)))
     (kiai-local--health
-     s (lambda (ok)
+     s (lambda (ok &rest _)
          (cond
           (ok (kiai-local--touch) (funcall callback nil))
           ((kiai-local-unavailable) (funcall callback (kiai-local-unavailable)))
@@ -162,17 +164,24 @@
            ;; Another kernel may be starting it already.
            (unless (kiai-local--starting-p s) (kiai-local--start-server s))
            ;; A big model on a busy computer can take minutes to load: wait
-           ;; while the server runs, and give up at once if it stops.
+           ;; while the server runs, and give up soon after it stops.
            (let ((deadline (+ (float-time) (* 60 (plist-get s :start-wait))))
                  (log (expand-file-name "logs/llama-server.log" (kiai-home)))
-                 (lock (kiai-local--run-file "llama-server.starting")))
+                 (lock (kiai-local--run-file "llama-server.starting"))
+                 (silent-since nil))
              (cl-labels ((poll ()
                            (kiai-local--health
-                            s (lambda (ok)
+                            s (lambda (ok answered)
+                                ;; Since when the server kiAI started has stopped
+                                ;; and nothing answers on its port.  Something
+                                ;; that answers is a server still loading,
+                                ;; perhaps one started by someone else.
+                                (setq silent-since (and (not answered) (not (kiai-local--server-alive-p))
+                                                        (or silent-since (float-time))))
                                 (cond (ok (ignore-errors (delete-file lock))
                                           (kiai-local--touch)
                                           (funcall callback nil))
-                                      ((not (kiai-local--server-alive-p))
+                                      ((and silent-since (> (- (float-time) silent-since) kiai-local-grace))
                                        (ignore-errors (delete-file lock))
                                        (funcall callback
                                                 (kiai-t "llama-server stopped while it was starting. The end of %s:\n\n%s"
@@ -189,6 +198,9 @@
                                                         (abbreviate-file-name log))))
                                       (t (run-at-time 1 nil #'poll)))))))
                (run-at-time 1 nil #'poll)))))))))
+
+(defvar kiai-local-grace 5
+  "Seconds to wait after the server stopped and nothing answers its port.")
 
 (defun kiai-local--starting-p (s)
   "Non-nil if the server of settings S was started a short while ago.
