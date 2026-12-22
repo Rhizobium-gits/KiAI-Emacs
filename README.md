@@ -296,7 +296,10 @@ long as the server runs, up to `:start-wait`, and says if the computer is
 busy. If the server stops while it starts and nothing else answers on its
 port, the task fails within seconds, with the end of the server's log; a
 server that answers is still loading, perhaps one you started, and kiAI
-waits for it. A check whose model cannot run still runs
+waits for it. One server serves every project: while a project's kernel
+waits on it, the kernels of other projects do not stop it as idle, and if
+one stops it anyway, the task fails within half a minute. A check whose
+model cannot run still runs
 the project's tests (`:test`): failing tests fail the check, passing
 tests give no verdict, since no one read the code.
 
