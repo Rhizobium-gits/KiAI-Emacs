@@ -166,7 +166,8 @@ first, and only you can read it."
   (when (file-regular-p socket)
     (with-temp-buffer
       (insert-file-contents socket)
-      (when (looking-at "kiai-tcp \\([0-9]+\\) \\([0-9a-f]+\\)")
+      ;; The whole secret, or a file still being written: then not yet.
+      (when (looking-at "kiai-tcp \\([0-9]+\\) \\([0-9a-f]\\{64\\}\\)$")
         (cons (string-to-number (match-string 1)) (match-string 2))))))
 
 (defun kiai-tcp-secret ()
@@ -179,12 +180,18 @@ first, and only you can read it."
                                       (buffer-string))))))
 
 (defun kiai-write-private-file (file text)
-  "Write TEXT to FILE, which only you may read."
-  (let ((modes (default-file-modes)))
+  "Write TEXT to FILE, which only you may read.
+It is written beside FILE and then renamed, so that no one reads half
+of it."
+  (let ((modes (default-file-modes))
+        (tmp (format "%s.%d.tmp" file (emacs-pid))))
     (unwind-protect
         (progn (set-default-file-modes #o600)
-               (with-temp-file file (insert text)))
-      (set-default-file-modes modes))))
+               (let ((coding-system-for-write 'utf-8-unix))
+                 (with-temp-file tmp (insert text)))
+               (rename-file tmp file t))
+      (set-default-file-modes modes)
+      (when (file-exists-p tmp) (delete-file tmp)))))
 
 (defun kiai-open-connection (socket name &rest props)
   "Connect to the kernel at SOCKET; return the network process NAME.

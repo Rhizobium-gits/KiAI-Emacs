@@ -178,6 +178,20 @@ clients that hang up, asks for permission, and stops its agents."
 
 ;; Where Emacs has no Unix-domain sockets (MS-Windows), the kernel listens
 ;; on TCP; KIAI_TCP=1 makes it do so here too.
+(ert-deftest kiai-kernel-tcp-endpoint-waits-for-the-whole-file ()
+  "A socket file read while the kernel writes it gives no endpoint."
+  (let* ((dir (make-temp-file "kiai-kt-file-" t))
+         (f (expand-file-name "k.sock" dir))
+         (secret (kiai-tcp-secret)))
+    (should (= (length secret) 64))
+    (kiai-write-private-file f (format "kiai-tcp 51234 %s" (substring secret 0 20)))
+    (should-not (kiai--tcp-endpoint f))
+    (kiai-write-private-file f (format "kiai-tcp 51234 %s\n" secret))
+    (should (equal (kiai--tcp-endpoint f) (cons 51234 secret)))
+    (should-not (directory-files dir nil "\\.tmp\\'"))
+    (unless (eq system-type 'windows-nt)
+      (should (= (file-modes f) #o600)))))
+
 (ert-deftest kiai-kernel-tcp-lets-in-only-those-with-the-secret ()
   (let* ((repo (kiai-kernel-test--repo))
          (process-environment (append (list (concat "KIAI_HOME=" (make-temp-file "kiai-kt-home-" t))
