@@ -35,6 +35,7 @@ role kiAI gives it) tries `ls -la`, runs `echo tests-ok` and answers
 "VERDICT: FAIL".  "auto-check" plays an autopilot run: it writes
 hello.txt, and again when told of problems; its verifier passes it only
 once it says "fixed", and its judge says merge only once it says "judged".
+A pull request titled "long-review" gets a review of 450 points.
 "wander-check" writes hello.txt and leaves __pycache__/hello.pyc behind;
 its verifier tries `memory_update`, then looks things up by turns without
 end, and answers "VERDICT: PASS" only when the request allows no tools.
@@ -114,6 +115,12 @@ def answer(messages, choice="auto"):
             return text_answer("Let me run the tests first.")
         command = "ls -a" if tools_done < 6 else "cat hello.txt"
         return tool_call("run", json.dumps({"command": command}), len(messages))
+    if "Role: **pr-reviewer**" in first and "long-review" in first:
+        # A review longer than a task keeps whole: its verdict is first.
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        points = "".join(f"- Point {i}: hello.txt could say who it greets, and why.\n" for i in range(1, 451))
+        return text_answer("REVIEW: CHANGES SUGGESTED\n" + points + "That is all.")
     if "Role: **pr-reviewer**" in first and "silent-review" in first:
         if choice == "none":
             return text_answer("<tool_call>\n<function=read_file>\n<parameter=path>\nhello.txt\n</parameter>\n"

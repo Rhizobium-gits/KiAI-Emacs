@@ -291,7 +291,8 @@ part of its answer."
 FACTS, if given, is what kiAI saw itself (how the tests went); it goes
 first."
   (format "### %s\n\n%s%s\n\n%s\n" heading (if facts (concat facts "\n\n") "")
-          (kiai-kernel--head (string-trim (kiai-autopilot--from-verdict (or (plist-get task :summary) ""))) 6000)
+          ;; The report is already short enough (`kiai-kernel-report-limit').
+          (string-trim (kiai-autopilot--from-verdict (or (plist-get task :summary) "")))
           (kiai-t "By %s in kiAI (task %s)." (plist-get task :agent) (plist-get task :id))))
 
 (defun kiai-autopilot-post-review (dir number text)

@@ -1131,10 +1131,16 @@ Role, task, upstream work, project memory and the working agreement."
                     (kiai-kernel--after-finish id)
                   (kiai-kernel--fail id err))))))))))))
 
+(defconst kiai-kernel-report-limit 20000
+  "The most characters of a final report that a task keeps.
+A longer report keeps its start, where a check, a review or a judge
+gives its verdict, and its end, where it says how the work went.")
+
 (defun kiai-kernel--turn-report (id)
   "The final report of the current turn of task ID: its last agent message.
 Agents narrate between tool calls; the one before is added when the last
-is a one-liner."
+is a one-liner.  A report longer than `kiai-kernel-report-limit' loses
+its middle."
   (let* ((l (gethash id kiai-kernel--live))
          (start (if l (kiai-kernel--live-turn-start l) 0))
          (tr (kiai-kernel--tr id))
@@ -1147,7 +1153,13 @@ is a one-liner."
     (let ((report (or (car (last parts)) "")))
       (when (and (< (length report) 160) (>= (length parts) 2))
         (setq report (concat (nth (- (length parts) 2) parts) "\n\n" report)))
-      (if (> (length report) 6000) (kiai-kernel--tail report 6000) report))))
+      (if (<= (length report) kiai-kernel-report-limit) report
+        ;; Cut at the ends of lines, so that no line is left in halves.
+        (let* ((head (/ kiai-kernel-report-limit 5))
+               (from (- (length report) (- kiai-kernel-report-limit head)))
+               (h (or (string-match-p "\n[^\n]*\\'" (substring report 0 head)) head))
+               (f (let ((i (string-search "\n" report from))) (if i (1+ i) from))))
+          (concat (string-trim-right (substring report 0 h)) "\n\n…\n\n" (substring report f)))))))
 
 (defun kiai-kernel--end-turn (id stop dt tokens)
   (when-let* ((tk (kiai-kernel--task id)))
