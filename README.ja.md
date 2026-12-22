@@ -199,7 +199,7 @@ Command キーの組み合わせ（`s-j` `s-b` `s-i` など）も使いたいと
 | Claude | `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`。ログインは Claude Code のもの |
 | Codex | Codex CLI（ChatGPT.app 同梱のもの、または `npm i -g @openai/codex`）にログイン済みであること。場所は `KIAI_CODEX` でも指定できる |
 | Gemini | Gemini CLI を入れ、ターミナルで一度 `gemini` を起動してログイン |
-| Local | llama.cpp（`brew install llama.cpp`）と、`~/.kiai/models/` に置いた GGUF のモデル。ネットワークは使わない |
+| Local | llama.cpp（macOS は `brew install llama.cpp`、MS-Windows は `winget install llama.cpp`、GNU/Linux は配布物かパッケージ）と、`~/.kiai/models/` に置いた GGUF のモデル。ネットワークは使わない |
 
 ### ローカルモデル
 

@@ -671,8 +671,8 @@
  "The model %s does not exist"
  "模型 %s 不存在"
 
- "Install llama.cpp (`brew install llama.cpp`) for llama-server"
- "请安装 llama.cpp 以使用 llama-server（`brew install llama.cpp`）"
+ "Install llama.cpp (%s) for llama-server"
+ "请安装 llama.cpp 以使用 llama-server（%s）"
 
  "llama-server did not start in %d minutes%s; see %s"
  "llama-server 在 %d 分钟内没有启动%s；请查看 %s"

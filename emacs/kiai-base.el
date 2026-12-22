@@ -241,10 +241,10 @@ hangs up while it writes, instead of getting an error it can handle."
                              (if pid-file (format "; Set-Content -Path %s -Value $p.Id" (funcall q pid-file)) ""))))
         (call-process "powershell.exe" nil nil nil "-NoProfile" "-NonInteractive" "-EncodedCommand"
                       (base64-encode-string (encode-coding-string script 'utf-16le) t)))
-    ;; nohup: it outlives the terminal; &: sh returns at once, and the
-    ;; program is left in a process group of its own.
+    ;; Ignoring SIGHUP, it outlives the terminal; &: sh returns at once.
+    ;; Not nohup: the one of GNU/Linux sets SIGPIPE back to its default.
     (apply #'call-process "/bin/sh" nil nil nil "-c"
-           (format "trap '' HUP PIPE; nohup \"$0\" \"$@\" >>%s 2>&1 </dev/null &%s"
+           (format "trap '' HUP PIPE; \"$0\" \"$@\" >>%s 2>&1 </dev/null &%s"
                    (shell-quote-argument log)
                    (if pid-file (format " echo $! >%s" (shell-quote-argument pid-file)) ""))
            program args)))

@@ -672,8 +672,8 @@
  "The model %s does not exist"
  "Le modèle %s n'existe pas"
 
- "Install llama.cpp (`brew install llama.cpp`) for llama-server"
- "Installez llama.cpp (`brew install llama.cpp`) pour llama-server"
+ "Install llama.cpp (%s) for llama-server"
+ "Installez llama.cpp (%s) pour llama-server"
 
  "llama-server did not start in %d minutes%s; see %s"
  "llama-server n'a pas démarré en %d minutes%s ; voir %s"

@@ -156,18 +156,23 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
                 (and (eq 0 (ignore-errors (call-process "git" nil t nil "--version")))
                      (string-trim (buffer-string)))))
          (running (and root (kiai-socket-live-p (kiai-socket-for root))))
-         (app (kiai-cli--app)))
+         ;; Elsewhere than macOS, `kiai edit' runs this Emacs.
+         (app (if (eq system-type 'darwin) (kiai-cli--app) (kiai-emacs-program))))
     (if (kiai-cli--flag "json")
         (kiai-cli--out "%s" (kiai-json-ascii
                              (list :version kiai-version :emacs (kiai-emacs-program) :lisp kiai-lisp-directory
                                    :git (or git :null) :agents agents :workspace (or root :null)
                                    :kernel_running (if running t :false)
-                                   :config_errors (vconcat (cdr c)) :app (or app :null))))
+                                   :config_errors (vconcat (cdr c)) :app (or app :null)
+                                   :transport (if (kiai-unix-sockets-p) "unix" "tcp"))))
       (let ((mark (lambda (ok) (if ok "ok" "--"))))
         (kiai-cli--out "kiai %s  (GNU Emacs %s, %s)" kiai-version emacs-version (abbreviate-file-name kiai-lisp-directory))
         (kiai-cli--out "  %s  git      %s" (funcall mark git) (or git "not found"))
         (kiai-cli--out "  %s  editor   %s" (funcall mark app)
                        (if app (abbreviate-file-name app) "kiAI Emacs.app not installed (scripts/make-app.sh --install)"))
+        (kiai-cli--out "  ok  kernels  %s" (if (kiai-unix-sockets-p)
+                                               "Unix-domain sockets"
+                                             "TCP on 127.0.0.1, with a secret"))
         (seq-doseq (a agents)
           (let ((note (plist-get a :note)))
             (kiai-cli--out "  %s  %-8s %s%s" (funcall mark (and (eq (plist-get a :available) t) (string-empty-p note)))

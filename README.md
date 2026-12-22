@@ -127,7 +127,7 @@ Its design is guided by these rules:
   + **Codex:** the Codex CLI, logged in (the one bundled with ChatGPT.app, or
     `npm i -g @openai/codex`).
   + **Gemini:** the Gemini CLI; run `gemini` once in a terminal to log in.
-  + **Local:** llama.cpp (`brew install llama.cpp`) and a GGUF model in
+  + **Local:** llama.cpp (`brew install llama.cpp`; `winget install llama.cpp` on MS-Windows; a release or your package manager on GNU/Linux) and a GGUF model in
     `~/.kiai/models/` (see [Local model](#local-model)).
 
 

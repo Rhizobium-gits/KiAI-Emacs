@@ -107,7 +107,11 @@
           ((not (file-exists-p (plist-get s :model)))
            (kiai-t "The model %s does not exist" (abbreviate-file-name (plist-get s :model))))
           ((not (kiai-kernel--which (plist-get s :server)))
-           (kiai-t "Install llama.cpp (`brew install llama.cpp`) for llama-server")))))
+           (kiai-t "Install llama.cpp (%s) for llama-server"
+                   (pcase system-type
+                     ('darwin "`brew install llama.cpp`")
+                     ('windows-nt "`winget install llama.cpp`")
+                     (_ "https://github.com/ggml-org/llama.cpp/releases")))))))
 
 ;;;; The server
 

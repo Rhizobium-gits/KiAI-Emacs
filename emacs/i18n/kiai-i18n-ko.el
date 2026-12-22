@@ -671,8 +671,8 @@
  "The model %s does not exist"
  "모델이 없습니다: %s"
 
- "Install llama.cpp (`brew install llama.cpp`) for llama-server"
- "llama-server를 쓰려면 llama.cpp를 설치하세요 (`brew install llama.cpp`)"
+ "Install llama.cpp (%s) for llama-server"
+ "llama-server를 쓰려면 llama.cpp를 설치하세요 (%s)"
 
  "llama-server did not start in %d minutes%s; see %s"
  "llama-server가 %d분 안에 시작되지 않았습니다%s. %s 를 보세요"
