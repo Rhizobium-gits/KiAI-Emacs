@@ -32,6 +32,7 @@ import sys
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     args = sys.argv[1:]
     log = os.environ.get("FAKE_GH_LOG")
     entry = {"args": args}

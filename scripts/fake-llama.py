@@ -268,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if os.environ.get("FAKE_LLAMA_LOG"):
-            with open(os.environ["FAKE_LLAMA_LOG"], "w") as f:
+            with open(os.environ["FAKE_LLAMA_LOG"], "w", encoding="utf-8") as f:
                 json.dump(req, f)
         choice = req.get("tool_choice", "auto")
         fail = failure(req["messages"], choice)

@@ -277,10 +277,22 @@ KIAI_GH may name another program, with arguments: `python3 fake-gh.py'."
     (kiai-kernel--out r)))
 
 (defun kiai-autopilot-scrub (text)
-  "TEXT without the path of this Mac's home folder, for what kiAI posts.
-Agents report paths of their worktrees, under the home folder."
-  (replace-regexp-in-string (regexp-quote (directory-file-name (expand-file-name "~")))
-                            "~" (or text "") t t))
+  "TEXT without the path of this computer's home folder, for what kiAI posts.
+Agents report paths of their worktrees, under the home folder.  On
+MS-Windows the path may also be written with backslashes, doubled in
+JSON, in any case, and as the profile folder."
+  (let ((case-fold-search (eq system-type 'windows-nt))
+        (text (or text "")))
+    (dolist (home (delete-dups
+                   (delq nil (list (directory-file-name (expand-file-name "~"))
+                                   (and (eq system-type 'windows-nt) (getenv "USERPROFILE")
+                                        (directory-file-name (expand-file-name (getenv "USERPROFILE"))))))))
+      (setq text (replace-regexp-in-string
+                  (if (eq system-type 'windows-nt)
+                      (mapconcat #'regexp-quote (split-string home "/") "\\(?:/\\|\\\\\\\\?\\)")
+                    (regexp-quote home))
+                  "~" text t t)))
+    text))
 
 (defun kiai-autopilot--body-file (text)
   "TEXT in a file, for gh's --body-file, without the home folder."
