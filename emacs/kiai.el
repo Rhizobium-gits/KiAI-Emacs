@@ -159,7 +159,7 @@ Each gets the event plist (:permission PERM).")
 
 (cl-defstruct (kiai--conn (:constructor kiai--conn-create) (:copier nil))
   root name socket process (partial "") (pending (make-hash-table)) (next-id 0)
-  branch tasks perms compares agents roles memory-counts extensions test
+  branch tasks perms compares agents roles memory-counts extensions test claims
   (transcripts (make-hash-table :test #'equal))
   (dirty nil) timer
   ;; Task id -> index of the first transcript entry that changed since the
@@ -374,6 +374,7 @@ Return the result."
         (kiai--conn-roles conn) (plist-get s :roles)
         (kiai--conn-test conn) (plist-get s :test)
         (kiai--conn-extensions conn) (plist-get s :extensions)
+        (kiai--conn-claims conn) (append (plist-get s :claims) nil)
         (kiai--conn-memory-counts conn) (plist-get (plist-get s :memory) :counts))
   (kiai--schedule-refresh conn t))
 
@@ -440,6 +441,9 @@ Return the result."
      (kiai--refresh-memory-buffers conn)
      (kiai--schedule-refresh conn t))
     ("memory.reloaded" (kiai--refresh-memory-buffers conn))
+    ("claims"
+     (setf (kiai--conn-claims conn) (append (plist-get ev :claims) nil))
+     (kiai--schedule-refresh conn t))
     ("notice" (message "kiAI: %s" (plist-get ev :text)))
     ("extension.proposed" (run-at-time 0 nil #'kiai--review-extension conn ev))
     ("hook" (run-at-time 0 nil #'kiai--run-hook conn ev))
@@ -792,7 +796,8 @@ and drawn once."
 (defun kiai--role-label (role)
   (pcase role
     ("general" (kiai-t "General")) ("architect" (kiai-t "Design")) ("implementer" (kiai-t "Implement"))
-    ("researcher" (kiai-t "Research")) ("reviewer" (kiai-t "Review")) ("lead" (kiai-t "Lead")) (_ role)))
+    ("researcher" (kiai-t "Research")) ("reviewer" (kiai-t "Review")) ("lead" (kiai-t "Lead"))
+    ("verifier" (kiai-t "Verify")) (_ role)))
 
 (defun kiai--duration (secs)
   (let ((s (round (or secs 0))))
@@ -917,6 +922,15 @@ field in the compose buffers (Agent, After, Test...)."
     (let ((ext (kiai--conn-extensions conn)))
       (when ext
         (kiai--field "Ext" (mapconcat (lambda (e) (plist-get e :name)) ext "  "))))
+    ;; Claims beyond the tasks on the board: who said they would do what.
+    (let ((claims (cl-remove-if (lambda (c) (equal (plist-get c :id) (plist-get c :task)))
+                                (kiai--conn-claims conn))))
+      (when claims
+        (kiai--field "Claims"
+                     (mapconcat (lambda (c)
+                                  (concat (propertize (plist-get c :id) 'face 'kiai-id) " "
+                                          (kiai--agent (plist-get c :who) 0) " " (plist-get c :what)))
+                                claims "   "))))
     (insert "\n")
     ;; Needs you
     (when perms
@@ -1000,7 +1014,7 @@ field in the compose buffers (Agent, After, Test...)."
          (c-role (+ c-agent 8))
          (c-title (+ c-role (kiai--column-width
                              (mapcar #'kiai--role-label
-                                     '("general" "architect" "implementer" "researcher" "reviewer" "lead"))
+                                     '("general" "architect" "implementer" "researcher" "reviewer" "lead" "verifier"))
                              14)))
          (c-diff (max (+ c-title 32) (- width 26)))
          (c-time (+ c-diff 13))
@@ -1175,6 +1189,15 @@ folded to one line; \\[kiai-toggle-entry] shows them in full.
                                                (when (and usage (plist-get usage :size) (> (plist-get usage :size) 0))
                                                  (format "context %d%%" (/ (* 100 (plist-get usage :used)) (plist-get usage :size))))))
                                " · "))
+        (unless (string-empty-p (or (plist-get task :check) ""))
+          (kiai--field "Check"
+                       (concat (pcase (plist-get task :check)
+                                 ("pass" (propertize (kiai-t "passed") 'face 'kiai-done))
+                                 ("fail" (propertize (kiai-t "found problems") 'face 'kiai-failed))
+                                 ("pending" (propertize (kiai-t "checking") 'face 'kiai-running))
+                                 (_ (propertize (kiai-t "no verdict") 'face 'kiai-label)))
+                               (let ((by (or (plist-get task :checked_by) "")))
+                                 (if (string-empty-p by) "" (concat "   " (kiai--task-ref conn by)))))))
         (unless (string-empty-p (or (plist-get task :note) ""))
           (kiai--field "Note" (propertize (plist-get task :note) 'face 'kiai-running)))
         (when (and (equal (plist-get task :status) "failed") (not (string-empty-p (or (plist-get task :error) ""))))

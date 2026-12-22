@@ -356,6 +356,7 @@
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -367,6 +368,7 @@
  ;; :test \"make check\"     ; exécuté dans chaque worktree lors des comparaisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
+ ;; :verify \"auto\"          ; qui vérifie le travail terminé : auto (le modèle de ce Mac), un agent, ou off
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: vous décidez / allow: toujours
  ;;                   :mode \"acceptEdits\"))   ; mode de session ACP
@@ -680,7 +682,25 @@
  "kiAI: modèle local arrêté"
 
  "kiAI: the local model is not running"
- "kiAI: le modèle local n'est pas lancé")
+ "kiAI: le modèle local n'est pas lancé"
+
+ "Verify"
+ "Vérifier"
+
+ "%s found problems in %s: see %s"
+ "%s a trouvé des problèmes dans %s : voir %s"
+
+ "passed"
+ "validé"
+
+ "found problems"
+ "problèmes trouvés"
+
+ "checking"
+ "vérification"
+
+ "no verdict"
+ "sans verdict")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

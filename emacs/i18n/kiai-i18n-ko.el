@@ -355,6 +355,7 @@
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -366,6 +367,7 @@
  ;; :test \"make check\"     ; 비교할 때 각 worktree에서 실행할 확인 명령
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
+ ;; :verify \"auto\"          ; 끝난 작업을 확인할 주체: auto(이 Mac의 모델), 에이전트 이름, 또는 off
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 직접 결정 / allow: 항상 허용
  ;;                   :mode \"acceptEdits\"))   ; ACP 세션 모드
@@ -679,7 +681,25 @@
  "kiAI: 로컬 모델을 중지했습니다"
 
  "kiAI: the local model is not running"
- "kiAI: 로컬 모델이 실행 중이 아닙니다")
+ "kiAI: 로컬 모델이 실행 중이 아닙니다"
+
+ "Verify"
+ "검증"
+
+ "%s found problems in %s: see %s"
+ "%s이(가) %s에서 문제를 찾았습니다: %s 참고"
+
+ "passed"
+ "통과"
+
+ "found problems"
+ "문제 있음"
+
+ "checking"
+ "확인 중"
+
+ "no verdict"
+ "판정 없음")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

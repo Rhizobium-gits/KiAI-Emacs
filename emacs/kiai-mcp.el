@@ -85,6 +85,12 @@
      (list :name "extension_write"
            :description "Propose an Emacs Lisp extension for this project (.kiai/ext/<name>.el). The human's Emacs shows the code and loads it only if the human accepts (C-c C-c). Write ordinary Emacs Lisp with lexical-binding; define interactive commands named kiai-<name>-..., and/or add functions to hooks that receive one plist argument: kiai-task-created-functions, kiai-task-done-functions, kiai-task-failed-functions, kiai-memory-added-functions, kiai-compare-done-functions, kiai-permission-functions. Helpers: (kiai-root), (kiai-memory-add KIND TITLE BODY), (kiai-create-task PROMPT &key title agent role after), (kiai-tasks) returns task plists."
            :inputSchema (funcall obj (list :name '(:type "string") :source '(:type "string")) '("name" "source")))
+     (list :name "claim"
+           :description "Say that you take on WHAT (beyond your task, or ahead of it), so that no other agent or person does it too. Claims are listed in project_brief and in .kiai/claims.md; yours end with your task."
+           :inputSchema (funcall obj (list :what '(:type "string")) '("what")))
+     (list :name "release"
+           :description "Withdraw a claim you made (by its id, e.g. c3) when you will not do that work after all."
+           :inputSchema (funcall obj (list :id '(:type "string")) '("id")))
      (list :name "notify_human"
            :description "Show a short message to the human in kiAI (use sparingly: decisions only a human can make, or important results)."
            :inputSchema (funcall obj (list :message '(:type "string")) '("message"))))))

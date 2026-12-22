@@ -1,0 +1,199 @@
+;;; kiai-team-tests.el --- Tests for kiai-team.el  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026 Auralune
+
+;; Author: Auralune
+
+;; This file is not part of GNU Emacs.
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;; Run: emacs --batch -L emacs -l emacs/test/kiai-team-tests.el -f ert-run-tests-batch-and-exit
+;; The last test runs a kernel with scripts/fake-llama.py in place of llama-server.
+
+;;; Code:
+
+(require 'ert)
+(require 'kiai-kernel)
+(require 'kiai-team)
+
+(defun kiai-team-test--repo ()
+  "A new git repository with one commit; return its root."
+  (let ((dir (directory-file-name (file-truename (make-temp-file "kiai-tt-" t)))))
+    (dolist (args '(("init" "-q") ("config" "user.name" "t") ("config" "user.email" "t@t")))
+      (apply #'kiai-kernel--git dir args))
+    (with-temp-file (expand-file-name "a.txt" dir) (insert "one\n"))
+    (kiai-kernel--git dir "add" ".")
+    (kiai-kernel--git dir "commit" "-qm" "init")
+    dir))
+
+(defun kiai-team-test--read (file)
+  (with-temp-buffer (insert-file-contents file) (buffer-string)))
+
+(defmacro kiai-team-test--with-kernel (tasks &rest body)
+  "Run BODY as a kernel of a new repository that has TASKS, in this Emacs."
+  (declare (indent 1))
+  `(let* ((kiai-kernel-root (kiai-team-test--repo))
+          (kiai-kernel--run-dir (make-temp-file "kiai-tt-run-" t))
+          (kiai-kernel--tasks (mapcar #'kiai-kernel--task-normalize ,tasks))
+          (kiai-kernel--subscribers nil)
+          (kiai-kernel--memory (make-hash-table :test #'equal))
+          (kiai-team--claims nil)
+          (kiai-team--last-file nil))
+     (make-directory (expand-file-name ".kiai" kiai-kernel-root))
+     ,@body))
+
+(ert-deftest kiai-team-claims ()
+  "Claims are listed for agents and for readers of the project's files,
+and a claim made by a task ends with it."
+  (kiai-team-test--with-kernel
+      (list (list :id "t1" :title "Add login" :role "implementer" :agent "codex" :status "running")
+            (list :id "t2" :title "Old work" :role "general" :agent "claude" :status "done"))
+    (let ((md (expand-file-name ".kiai/claims.md" kiai-kernel-root))
+          (ignore (expand-file-name ".kiai/.gitignore" kiai-kernel-root)))
+      ;; Busy tasks are claims of their agents; finished ones are not.
+      (should (equal (mapcar (lambda (c) (plist-get c :id)) (kiai-team-claims)) '("t1")))
+      (should (equal (plist-get (kiai-team-claim "" "write the docs") :id) "c1"))
+      (should (equal (plist-get (kiai-team-claim "codex" "fix the login test" "t1") :who) "codex"))
+      (should-error (kiai-team-claim "human" "  "))
+      (let ((text (kiai-team-test--read md)))
+        (should (string-search "- c1 · human: write the docs" text))
+        (should (string-search "- c2 · codex (task t1): fix the login test" text))
+        (should (string-search "- t1 · codex: Add login (implementer)" text))
+        (should (string-search "kiai claim" text)))
+      (kiai-team-sync)
+      (should (equal (kiai-team-test--read ignore) "claims.md\n"))
+      ;; Agents see them first in project_brief; MCP claims are tied to the task.
+      (should (string-prefix-p "# Claimed now" (plist-get (kiai-kernel--call-tool "t1" "project_brief" nil) :text)))
+      (should (string-search "Claimed as c3"
+                             (plist-get (kiai-kernel--call-tool "t1" "claim" '(:what "rename the module")) :text)))
+      ;; The next kernel reads them back.
+      (let ((saved (kiai-kernel--read-json-file (kiai-kernel--run-file "claims.json"))))
+        (should (= (length saved) 3)))
+      ;; When t1 ends, so do its claims.
+      (kiai-kernel--update "t1" :status "done")
+      (should (equal (mapcar (lambda (c) (plist-get c :id)) (kiai-team-claims)) '("c1")))
+      (should-not (string-search "fix the login test" (kiai-team-test--read md)))
+      (kiai-kernel--call-tool "" "release" '(:id "c1"))
+      (should-not (kiai-team-claims))
+      (should (string-search "(Nothing is claimed.)" (kiai-team-test--read md)))
+      (should-error (kiai-team-release "c9"))
+      (kiai-team-load)
+      (should-not (kiai-team-claims)))))
+
+(ert-deftest kiai-team-verdicts-and-verifiers ()
+  (should (equal (kiai-team-verdict "VERDICT: PASS\nAll tests pass.") "pass"))
+  (should (equal (kiai-team-verdict "Checked.\n\n**VERDICT: FAIL**\nNo test.") "fail"))
+  (should (equal (kiai-team-verdict "VERDICT: **PASS**") "pass"))
+  (should-not (kiai-team-verdict "Looks fine to me."))
+  (should-not (kiai-team-verdict nil))
+  (let* ((home (make-temp-file "kiai-tt-home-" t))
+         (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
+         (cfg (lambda (over) (if over (kiai-kernel--merge (kiai-kernel-default-config) over) (kiai-kernel-default-config)))))
+    (let ((kiai-kernel--config (funcall cfg nil)))
+      ;; auto: the model on this Mac, and there is none here.
+      (should (equal (plist-get kiai-kernel--config :verify) "auto"))
+      (should-not (kiai-team-verifier)))
+    (let ((kiai-kernel--config (funcall cfg '(:verify "codex"))))
+      (should (equal (kiai-team-verifier) "codex")))
+    (dolist (off '("off" "none" "" :false nil))
+      (let ((kiai-kernel--config (funcall cfg (list :verify off))))
+        (should-not (kiai-team-verifier))))
+    (let ((kiai-kernel--config (funcall cfg '(:verify "nobody"))))
+      (should-not (kiai-team-verifier)))))
+
+(ert-deftest kiai-team-checks-work-end-to-end ()
+  "A task that changes files is checked by another agent on this Mac,
+whose verdict lands on the task; a claim made by a task ends with it."
+  (let* ((repo (kiai-team-test--repo))
+         (home (make-temp-file "kiai-tt-home-" t))
+         (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
+         (port (+ 47300 (random 600)))
+         (log (expand-file-name "request.json" home))
+         (process-environment (append (list (concat "KIAI_HOME=" home) (concat "FAKE_LLAMA_LOG=" log))
+                                      process-environment))
+         (server nil))
+    (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (with-temp-file (expand-file-name "m.gguf" home))
+    (make-directory (expand-file-name ".kiai" repo))
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert (format "(:test \"echo tests-ok\" :verify \"checker\"
+ :local (:port %d :model %S :server \"python3\" :idle 1)
+ :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
+                      port (expand-file-name "m.gguf" home))))
+    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
+                               :noquery t :connection-type 'pipe))
+    (unwind-protect
+        (let* ((up (kiai-ensure-kernel repo))
+               (socket (cdr up))
+               (get (lambda (id) (kiai-rpc socket "task.get" (list :id id))))
+               (wait (lambda (id want)
+                       (with-timeout (30 (error "task %s did not become %s (it is %s)"
+                                                id want (plist-get (funcall get id) :status)))
+                         (while (not (equal (plist-get (funcall get id) :status) want)) (sleep-for 0.1)))))
+               (tools (lambda (id)
+                        (seq-filter (lambda (e) (equal (plist-get e :kind) "tool"))
+                                    (kiai-rpc socket "task.transcript" (list :id id))))))
+          (unwind-protect
+              (let* ((id (plist-get (kiai-rpc socket "task.create"
+                                              (list :prompt "claim-check" :agent "local" :role "implementer"))
+                                    :id))
+                     check)
+                (funcall wait id "done")
+                (should (string-search "Claimed as c1" (plist-get (car (funcall tools id)) :detail)))
+                (should-not (seq-find (lambda (c) (equal (plist-get c :id) "c1")) (kiai-rpc socket "claims.list")))
+                ;; The check: another agent, after the task, on top of its work.
+                (setq check (seq-find (lambda (x) (equal (plist-get x :role) "verifier"))
+                                      (plist-get (kiai-rpc socket "state") :tasks)))
+                (should check)
+                (should (equal (plist-get check :agent) "checker"))
+                (should (equal (plist-get check :parent) id))
+                (should (equal (append (plist-get check :depends_on) nil) (list id)))
+                (should (string-prefix-p "Verify: " (plist-get check :title)))
+                ;; It runs the project's test without asking, and judges.
+                (funcall wait (plist-get check :id) "done")
+                (let ((tk (funcall get id)))
+                  (should (equal (plist-get tk :check) "fail"))
+                  (should (equal (plist-get tk :checked_by) (plist-get check :id))))
+                (should (equal (plist-get (car (funcall tools (plist-get check :id))) :text) "echo tests-ok"))
+                (should (cl-some (lambda (n) (string-search "found problems" (plist-get n :text)))
+                                 (plist-get (kiai-rpc socket "state") :notices)))
+                ;; What the verifier was given: its role, the claims, no tools that write.
+                (let* ((req (with-temp-buffer (insert-file-contents log) (kiai-json-read (buffer-string))))
+                       (names (mapcar (lambda (tl) (plist-get (plist-get tl :function) :name)) (plist-get req :tools)))
+                       (prompt (plist-get (aref (plist-get req :messages) 1) :content)))
+                  (should (member "run" names))
+                  (should (member "claim" names))
+                  (should-not (member "write_file" names))
+                  (should-not (member "edit_file" names))
+                  (should (string-search "Role: **verifier**" prompt))
+                  (should (string-search "## Claimed now" prompt))
+                  (should (string-search "VERDICT: PASS" prompt)))
+                ;; Nothing changed since: no second check.
+                (should (= 1 (cl-count-if (lambda (x) (equal (plist-get x :role) "verifier"))
+                                          (plist-get (kiai-rpc socket "state") :tasks))))
+                ;; People and AIs outside kiAI claim through the kernel too.
+                (let ((c (kiai-rpc socket "claim.add" (list :what "update the README" :who "claude-code"))))
+                  (should (equal (plist-get c :who) "claude-code"))
+                  (should (string-search "claude-code: update the README"
+                                         (kiai-team-test--read (expand-file-name ".kiai/claims.md" repo))))
+                  (kiai-rpc socket "claim.release" (list :id (plist-get c :id))))
+                (should (equal (kiai-team-test--read (expand-file-name ".kiai/.gitignore" repo)) "claims.md\n"))
+                (should (= 0 (length (kiai-rpc socket "claims.list")))))
+            (kiai-rpc socket "shutdown")
+            (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
+      (delete-process server))))
+
+(provide 'kiai-team-tests)
+;;; kiai-team-tests.el ends here

@@ -58,6 +58,7 @@
 (declare-function kiai-kernel--short-id "kiai-kernel")
 (declare-function kiai-kernel--content-text "kiai-kernel")
 (declare-function kiai-kernel--call-tool "kiai-kernel")
+(declare-function kiai-kernel--task "kiai-kernel")
 (declare-function kiai-kernel--conn-handler "kiai-kernel")
 (declare-function kiai-kernel--conn-sessions "kiai-kernel")
 
@@ -242,7 +243,7 @@ Each is (NAME DESCRIPTION PROPERTIES REQUIRED).")
 
 (defconst kiai-local--kiai-tools
   '("project_brief" "memory_search" "memory_get" "memory_add" "memory_update"
-    "task_list" "task_get" "task_create" "notify_human")
+    "task_list" "task_get" "task_create" "claim" "release" "notify_human")
   "The MCP tools of kiAI that the local agent gets too.
 They are the same as the other agents get.")
 
@@ -371,7 +372,12 @@ CALLBACK gets (RESULT ERROR)."
       ("session/new"
        (let ((sid (kiai-kernel--short-id "lc-")))
          (puthash sid (list :cwd (kiai-kernel--str params :cwd) :messages nil
-                            :process nil :cancelled nil :always nil)
+                            :process nil :cancelled nil :always nil
+                            ;; A verifier reads and runs, and changes nothing.
+                            :banned (and (equal (plist-get (kiai-kernel--task (alist-get 'task (kiai-local--conn-meta conn)))
+                                                           :role)
+                                                "verifier")
+                                         (list "write_file" "edit_file")))
                   (kiai-kernel--conn-sessions conn))
          (funcall answer (list :sessionId sid))))
       ("session/prompt" (kiai-local--prompt conn params callback))
@@ -663,6 +669,8 @@ CONN is the local agent, SID the session id, TASK the task id."
                                          :rawInput (if (eq a :bad) nil a)))
       (cond
        ((eq a :bad) (funcall reply nil "The arguments were not valid JSON. Call the tool again with a JSON object."))
+       ((member name (plist-get s :banned))
+        (funcall reply nil (format "Not run: %s is not among your tools for this task." name)))
        ((and (equal (car (car streak)) name) (>= (cdr streak) 5))
         ;; Told and not listening: take the tool away for the rest of the task.
         (plist-put s :banned (cons name (plist-get s :banned)))
@@ -686,12 +694,18 @@ CONN is the local agent, SID the session id, TASK the task id."
                                                       (plist-put (copy-sequence a) :kiai-task (or task ""))))
             (error (funcall reply nil (format "Error: %s" (error-message-string e)))))))))))
 
+(defun kiai-local--test-command-p (command)
+  "Non-nil if COMMAND is the project's `:test' command, which needs no asking.
+The human wrote it in config.eld."
+  (let ((test (string-trim (kiai-kernel--str kiai-kernel--config :test))))
+    (and (not (string-empty-p test)) (equal (string-trim command) test))))
+
 (defun kiai-local--with-permission (conn sid s tool-id title a callback)
   "Ask before running A, then call CALLBACK with t or nil.
 The human answers, or the agent's :permissions does.  CONN, SID and S
 are the local agent, the session id and the session; TOOL-ID and TITLE
 name the tool call."
-  (if (plist-get s :always)
+  (if (or (plist-get s :always) (kiai-local--test-command-p (kiai-kernel--str a :command)))
       (funcall callback t)
     (funcall (kiai-kernel--conn-handler conn) 'request "session/request_permission"
              (list :sessionId sid

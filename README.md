@@ -93,6 +93,11 @@ Its design is guided by these rules:
 - **A model on your Mac.** The `local` agent runs a GGUF model through
   llama.cpp, with no network: same tasks, worktrees, permissions and memory as
   the other agents.
+- **Checks without cloud tokens.** When an agent's task ends with changes, the
+  local model runs the tests and reads the diff in a task of its own, and
+  leaves its verdict on the task.
+- **Claims.** Agents, people and AIs outside kiAI say what they are doing in
+  `.kiai/claims.md`, so no one does it twice.
 
 
 # Prerequisites
@@ -290,6 +295,40 @@ memory over and over until it ran out of steps. kiAI now says when the memory
 is empty, warns a model that calls one tool with the same result three times,
 and takes the tool away after five.
 
+### Checks and claims
+When a task of Claude, Codex or Gemini ends with changes, kiAI starts a check
+of it: a `verifier` task for the local agent, on top of the task's branch. The
+verifier runs the project's `:test` command (without asking: you wrote it),
+reads the diff, records each problem as an `issue` in the memory, and changes
+nothing; it cannot write files. Its verdict shows in the task's `Check:` field,
+and you are told when it found problems. Checking on your Mac spends no cloud
+tokens; who fixes what it found is up to you.
+
+```elisp
+(:test "make check"
+ :verify "auto")   ; auto: the local agent, when it can run; an agent's name; or "off"
+```
+
+Only `implementer` and `general` tasks are checked, once for each state of
+their work: a later turn that changes it is checked again.
+
+A claim says who is doing what. Every queued or running task is a claim of its
+agent. Agents add more with the `claim` tool, and people and AIs outside kiAI
+with `kiai claim`. Claims are listed at the top of `project_brief`, in each
+task's first prompt, on the board, and in `.kiai/claims.md` (kept out of git)
+for anyone who reads the project's files. A claim made by a task ends with it.
+
+```sh
+kiai claim "update the README" --who claude-code
+kiai claims
+kiai release c3
+```
+
+For Claude Code, Codex or another AI that works in the same repository
+outside kiAI, a line in the project's `AGENTS.md` or `CLAUDE.md` is enough:
+*Before you start, read `.kiai/claims.md` and leave claimed work alone; claim
+what you take on with `kiai claim "WHAT" --who NAME`.*
+
 ### Extensions
 `.kiai/ext/*.el` in a project are loaded when you connect to it, if you say
 yes. You are asked once a session, and never for projects in
@@ -335,8 +374,8 @@ declines it. Nothing runs until you accept.
   and model are used as they are.
 - Agents get an MCP server named `kiai` with these tools: `project_brief`,
   `memory_search`, `memory_get`, `memory_add`, `memory_update`, `task_list`,
-  `task_get`, `task_create`, `extension_list`, `extension_write`,
-  `notify_human`.
+  `task_get`, `task_create`, `claim`, `release`, `extension_list`,
+  `extension_write`, `notify_human`.
 - Run-time state (tasks, conversations, worktrees, sockets) lives in
   `~/.kiai/`. What the project knows (memory, extensions, settings) lives in the
   repository's `.kiai/`.
@@ -352,11 +391,13 @@ declines it. Nothing runs until you accept.
 | `emacs/kiai-base.el` | Shared by all of the above |
 | `emacs/kiai-i18n.el`, `emacs/i18n/` | `kiai-t` and one message catalog per language |
 | `emacs/kiai-local.el` | The local agent: the llama.cpp server, the agent loop and its tools |
+| `emacs/kiai-team.el` | Claims, and the checks of finished work |
 | `emacs/lisp/` | `C-c k` and the menu (`kiai-editor.el`), the setup check (`kiai-doctor.el`) |
 | `emacs/test/` | ERT tests |
 | `macos/` | The app's launcher (`launcher.c`) and About text |
 | `scripts/make-app.sh` | Builds kiAI Emacs.app |
 | `scripts/fake-agent.py` | A test agent that speaks ACP without any AI |
+| `scripts/fake-llama.py` | A test stand-in for llama-server, without any model |
 
 Running the tests:
 
@@ -367,6 +408,7 @@ emacs -Q --batch -L . -L lisp -l test/kiai-editor-tests.el -f ert-run-tests-batc
 emacs -Q --batch -L . -L lisp -l test/kiai-flow-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-i18n-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-local-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-team-tests.el -f ert-run-tests-batch-and-exit
 KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
 ```
 
@@ -386,6 +428,7 @@ kiai send ID "TEXT" | start ID | cancel ID | rm ID
 kiai log ID | diff ID | adopt ID
 kiai wait ID [--until finished|done|blocked] [--timeout SECS]
 kiai mem add KIND "TITLE" ["BODY"] | mem search "Q" | mem brief | mem list [KIND]
+kiai claims | claim "WHAT" [--who NAME] | release ID
 kiai watch                          stream the kernel's events
 ```
 
@@ -416,7 +459,6 @@ if the task ended some other way, and 2 on timeout.
 - [ ] Notarization (a Developer ID signature)
 - [ ] Apps for Linux and Windows
 - [ ] Resuming conversations across kernel restarts
-- [ ] An English interface
 - [ ] `kiai.el` on MELPA
 
 

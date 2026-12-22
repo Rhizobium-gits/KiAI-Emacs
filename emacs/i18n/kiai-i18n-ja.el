@@ -355,6 +355,7 @@
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -366,6 +367,7 @@
  ;; :test \"make check\"     ; 比較のときに各 worktree で走らせる確認コマンド
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
+ ;; :verify \"auto\"          ; 終わった仕事を確かめる係: auto（この Mac のモデル）、エージェント名、または off
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 許可は人が決める / allow: 自動で許可
  ;;                   :mode \"acceptEdits\"))   ; ACP のセッションモード
@@ -679,7 +681,25 @@
  "kiAI: ローカルモデルを止めました"
 
  "kiAI: the local model is not running"
- "kiAI: ローカルモデルは動いていません")
+ "kiAI: ローカルモデルは動いていません"
+
+ "Verify"
+ "確認"
+
+ "%s found problems in %s: see %s"
+ "%s が %s に問題を見つけました。%s を見てください"
+
+ "passed"
+ "問題なし"
+
+ "found problems"
+ "問題あり"
+
+ "checking"
+ "確認中"
+
+ "no verdict"
+ "判定なし")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here
