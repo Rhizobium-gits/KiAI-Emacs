@@ -352,7 +352,7 @@
  ";; kiAI settings for this project, merged over ~/.kiai/config.eld.
 ;; An Emacs Lisp plist: remove the ;; in front of what you use.
 (
- ;; :test \"make check\"     ; run in each worktree by comparisons
+ ;; :test \"make check\"     ; the project's tests: run by comparisons, checks, reviews and kiai auto
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
@@ -367,7 +367,7 @@
  ";; 此项目的 kiAI 设置，会叠加在 ~/.kiai/config.eld 之上。
 ;; 内容是 Emacs Lisp 的 plist：去掉要用的项前面的 ;; 即可。
 (
- ;; :test \"make check\"     ; 比较时在每个 worktree 中运行的检查命令
+ ;; :test \"make check\"     ; 项目的测试：比较、检查、审查和 kiai auto 时运行
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; 谁来检查完成的工作：auto（这台计算机上的模型）、某个代理，或 off

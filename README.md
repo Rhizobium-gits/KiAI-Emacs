@@ -373,7 +373,7 @@ Agents, roles and the test command go in `~/.kiai/config.eld`, or in
 the defaults, key by key:
 
 ```elisp
-(:test "python3 -m unittest -q"     ; run in each worktree by comparisons
+(:test "python3 -m unittest -q"     ; the tests: comparisons, checks, reviews, kiai auto
  :max-parallel 4                     ; tasks running at once
  :roles (:architect "claude" :implementer "codex"
          :researcher "gemini" :reviewer "claude")
