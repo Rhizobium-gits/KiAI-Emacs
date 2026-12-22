@@ -88,6 +88,32 @@
     (should-not (string-empty-p (kiai-kernel--git-adopt repo "kiai/t1" "Adopt t1")))
     (should (file-exists-p (expand-file-name "b.txt" repo)))))
 
+(ert-deftest kiai-kernel-commits-leave-out-new-artifacts ()
+  "What tests leave behind stays out of a commit, unless it is tracked."
+  (let* ((repo (kiai-kernel-test--repo))
+         (kiai-kernel--config (kiai-kernel-default-config))
+         (wt (expand-file-name "wt" (make-temp-file "kiai-kt-wt-" t))))
+    (with-temp-file (expand-file-name "kept.pyc" repo) (insert "tracked\n"))
+    (kiai-kernel--git repo "add" "kept.pyc")
+    (kiai-kernel--git repo "commit" "-qm" "track kept.pyc")
+    (kiai-kernel--git-add-worktree repo wt "kiai/t1" (kiai-kernel-git-head repo))
+    (dolist (f '("b.py" "sub/c.py" "sub/__pycache__/c.cpython-314.pyc" "__pycache__/b.pyc"
+                 "top.pyc" "node_modules/x/i.js" ".DS_Store" "kept.pyc"))
+      (make-directory (file-name-directory (expand-file-name f wt)) t)
+      (with-temp-file (expand-file-name f wt) (insert "changed\n")))
+    (let ((s (kiai-kernel--git-diffstat wt "HEAD")))
+      (should (equal (sort (append (plist-get s :paths) nil) #'string<) '("b.py" "kept.pyc" "sub/c.py"))))
+    (should (kiai-kernel--git-auto-commit wt "codex" "t1"))
+    (should (equal (split-string (kiai-kernel--out (kiai-kernel--git wt "show" "--name-only" "--format=" "HEAD")))
+                   '("b.py" "kept.pyc" "sub/c.py")))
+    ;; Only leftovers changed: nothing to commit.
+    (with-temp-file (expand-file-name "more.pyc" wt) (insert "x\n"))
+    (should-not (kiai-kernel--git-auto-commit wt "codex" "t1 again"))
+    ;; :artifacts () adds everything, as before.
+    (let ((kiai-kernel--config (plist-put (copy-sequence kiai-kernel--config) :artifacts nil)))
+      (should (kiai-kernel--git-auto-commit wt "codex" "t1 all"))
+      (should (string-search "more.pyc" (kiai-kernel--out (kiai-kernel--git wt "show" "--name-only" "HEAD")))))))
+
 (ert-deftest kiai-kernel-config-merges-project-settings ()
   (let ((repo (kiai-kernel-test--repo)))
     (make-directory (expand-file-name ".kiai" repo))

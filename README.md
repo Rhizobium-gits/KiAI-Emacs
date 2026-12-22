@@ -70,8 +70,10 @@ Its design is guided by these rules:
 
 # Features
 - **Tasks.** Give one job to one agent. It works in its own worktree on a
-  branch `kiai/<id>-…`, every turn is committed, and the result is adopted into
-  your branch as one squashed commit.
+  branch `kiai/<id>-…`, every turn is committed (without the new files tests
+  and builds leave, such as `__pycache__/` or `node_modules/`; set them with
+  `:artifacts`), and the result is adopted into your branch as one squashed
+  commit.
 - **Plans.** Turn a goal into *design → implement → review* tasks, run in order;
   each task gets the previous branch and final report. Or let a lead agent
   split the work.
@@ -275,6 +277,7 @@ kiai-local-stop` stops it at once. Give a role to it, or pick it in a task's
  :local (:model "~/.kiai/models/NAME.gguf"   ; default: the first .gguf there
          :ctx 65536 :slots 2                 ; context per task, tasks at once
          :thinking nil                       ; t: let the model reason first
+         :steps 60 :check-steps 30           ; steps of a turn, of a check or judgment
          :idle 15))                          ; minutes before the server stops
 ```
 
@@ -306,8 +309,10 @@ When a task of Claude, Codex or Gemini ends with changes, kiAI starts a check
 of it: a `verifier` task for the local agent, on top of the task's branch. The
 verifier runs the project's `:test` command and reads the diff (neither asks:
 you wrote the one, and git commands that only read are safe), records each problem as an `issue` in the memory, and changes
-nothing: it cannot write files, and any other command is refused at once, so
-a check never waits for you. Its verdict shows in the task's `Check:` field,
+nothing: it cannot write files or change records it did not open, and any
+other command is refused at once, so a check never waits for you. When its
+steps (`:check-steps`, 30) run out, it is asked for its verdict with no tools.
+Its verdict shows in the task's `Check:` field,
 and you are told when it found problems. Checking on your Mac spends no cloud
 tokens; who fixes what it found is up to you.
 
