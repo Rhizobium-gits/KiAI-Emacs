@@ -287,8 +287,16 @@ kiai-local-stop` stops it at once. Give a role to it, or pick it in a task's
          :ctx 65536 :slots 2                 ; context per task, tasks at once
          :thinking nil                       ; t: let the model reason first
          :steps 60 :check-steps 30           ; steps of a turn, of a check or judgment
+         :start-wait 15                      ; minutes to wait while it loads the model
          :idle 15))                          ; minutes before the server stops
 ```
+
+A big model on a busy computer can take minutes to load. kiAI waits as
+long as the server runs, up to `:start-wait`, and says if the computer is
+busy; if the server stops while it starts, the task fails at once with
+the end of the server's log. A check whose model cannot run still runs
+the project's tests (`:test`): failing tests fail the check, passing
+tests give no verdict, since no one read the code.
 
 When a task's conversation fills three quarters of `:ctx`, the model is
 asked for its answer with no tools, as when its steps run out. If the

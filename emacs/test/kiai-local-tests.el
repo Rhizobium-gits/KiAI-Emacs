@@ -275,5 +275,54 @@ is shown as the server said it."
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
 
+;; #58: a server that stops while it starts fails the turn at once; a
+;; check whose model cannot run runs the project's tests instead.
+(ert-deftest kiai-local-a-server-that-stops-fails-at-once ()
+  (let* ((repo (kiai-local-test--repo))
+         (home (make-temp-file "kiai-lt-home-" t))
+         (port (+ 47900 (random 90)))
+         (process-environment (cons (concat "KIAI_HOME=" home) process-environment)))
+    (with-temp-file (expand-file-name "m.gguf" home))
+    (make-directory (expand-file-name ".kiai" repo))
+    ;; git stands in for a server that cannot start: it does not know
+    ;; llama-server's options, and stops.  The tests pass once ok.txt is in.
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert (format "(:local (:port %d :model %S :server \"git\" :start-wait 10) :test \"git cat-file -e HEAD:ok.txt\")"
+                      port (expand-file-name "m.gguf" home))))
+    (let* ((up (kiai-ensure-kernel repo))
+           (socket (cdr up))
+           (get (lambda (id) (kiai-rpc socket "task.get" (list :id id))))
+           (finish (lambda (role)
+                     (let ((id (plist-get (kiai-rpc socket "task.create"
+                                                    (list :prompt "check it" :agent "local" :role role))
+                                          :id))
+                           (t0 (float-time)))
+                       (with-timeout (60 (error "task %s did not end" id))
+                         (while (member (plist-get (funcall get id) :status) '("queued" "running"))
+                           (sleep-for 0.2)))
+                       ;; Not the 10 minutes of :start-wait.
+                       (should (< (- (float-time) t0) 30))
+                       (funcall get id)))))
+      (unwind-protect
+          (progn
+            (let ((tk (funcall finish "general")))
+              (should (equal (plist-get tk :status) "failed"))
+              (should (string-search "stopped while it was starting" (plist-get tk :error))))
+            (let ((tk (funcall finish "verifier")))
+              (should (equal (plist-get tk :status) "done"))
+              (should (string-prefix-p "VERDICT: FAIL\n- Tests run by kiAI (`git cat-file -e HEAD:ok.txt`): failed"
+                                       (plist-get tk :summary)))
+              (should (string-search "no one read the code" (plist-get tk :summary))))
+            (with-temp-file (expand-file-name "ok.txt" repo) (insert "ok\n"))
+            (kiai-kernel--git repo "add" "ok.txt")
+            (kiai-kernel--git repo "commit" "-qm" "ok")
+            (let ((tk (funcall finish "verifier")))
+              (should (equal (plist-get tk :status) "done"))
+              (should (string-prefix-p "Tests run by kiAI (`git cat-file -e HEAD:ok.txt`): passed"
+                                       (plist-get tk :summary)))
+              (should-not (string-search "VERDICT" (plist-get tk :summary)))))
+        (kiai-rpc socket "shutdown")
+        (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))))
+
 (provide 'kiai-local-tests)
 ;;; kiai-local-tests.el ends here

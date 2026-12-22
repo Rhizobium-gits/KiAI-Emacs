@@ -674,8 +674,17 @@
  "Install llama.cpp (`brew install llama.cpp`) for llama-server"
  "请安装 llama.cpp 以使用 llama-server（`brew install llama.cpp`）"
 
- "llama-server did not start in 5 minutes; see %s"
- "llama-server 在 5 分钟内未能启动，请查看 %s"
+ "llama-server did not start in %d minutes%s; see %s"
+ "llama-server 在 %d 分钟内没有启动%s；请查看 %s"
+
+ " (the computer is busy: a load of %.0f on %d cores)"
+ "（计算机繁忙：负载 %.0f，%d 个核心）"
+
+ "llama-server stopped while it was starting. The end of %s:\n\n%s"
+ "llama-server 在启动过程中停止了。%s 的末尾：\n\n%s"
+
+ "The local model could not run (%s), so kiAI ran only the project's tests; no one read the code."
+ "本地模型无法运行（%s），因此 kiAI 只运行了项目的测试；没有人阅读代码。"
 
  "Local model: %d steps, read %d new tokens at %.0f/s (%d more from the cache), wrote %d at %.1f/s, %.0f s"
  "本地模型：%d 步，新读取 %d 个词元，%.0f/秒（另有 %d 个来自缓存），生成 %d 个，%.1f/秒，共 %.0f 秒"
