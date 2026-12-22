@@ -100,6 +100,9 @@ def prompt(rid, params):
 
 
 def main():
+    # ACP is UTF-8 with LF, also where the system's code page says otherwise.
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     for line in sys.stdin:
         try:
             msg = json.loads(line)

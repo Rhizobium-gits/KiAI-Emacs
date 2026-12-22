@@ -356,7 +356,7 @@
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
@@ -371,7 +371,7 @@
  ;; :test \"make check\"     ; se ejecuta en cada worktree al comparar
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; quién revisa el trabajo terminado: auto (el modelo de este Mac), un agente u off
+ ;; :verify \"auto\"          ; quién revisa el trabajo terminado: auto (el modelo de este ordenador), un agente u off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: quién decide fusionar (ai o human), rondas de correcciones
  ;; :review (:watch nil :every 10)  ; t: revisar las pull requests nuevas de GitHub cada 10 minutos
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; tus notas, solo lectura, para estos agentes
@@ -672,8 +672,8 @@
  "The model %s does not exist"
  "El modelo %s no existe"
 
- "Install llama.cpp (`brew install llama.cpp`) for llama-server"
- "Instala llama.cpp (`brew install llama.cpp`) para tener llama-server"
+ "Install llama.cpp (%s) for llama-server"
+ "Instala llama.cpp (%s) para tener llama-server"
 
  "llama-server did not start in %d minutes%s; see %s"
  "llama-server no arrancó en %d minutos%s; mira %s"
@@ -720,8 +720,8 @@
  "named in :roles"
  "indicado en :roles"
 
- "runs on this Mac"
- "se ejecuta en este Mac"
+ "runs on this computer"
+ "se ejecuta en este ordenador"
 
  "the least busy that can run"
  "el menos ocupado de los que pueden ejecutarse"

@@ -356,7 +356,7 @@
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
@@ -371,7 +371,7 @@
  ;; :test \"make check\"     ; läuft bei Vergleichen in jedem Worktree
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; wer fertige Arbeit prüft: auto (das Modell auf diesem Mac), ein Agent oder off
+ ;; :verify \"auto\"          ; wer fertige Arbeit prüft: auto (das Modell auf diesem Computer), ein Agent oder off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: wer über das Zusammenführen entscheidet (ai oder human), Korrekturrunden
  ;; :review (:watch nil :every 10)  ; t: neue Pull Requests auf GitHub alle 10 Minuten reviewen
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; deine Notizen, nur lesend, für diese Agenten
@@ -672,8 +672,8 @@
  "The model %s does not exist"
  "Das Modell %s existiert nicht"
 
- "Install llama.cpp (`brew install llama.cpp`) for llama-server"
- "Installieren Sie llama.cpp (`brew install llama.cpp`) für llama-server"
+ "Install llama.cpp (%s) for llama-server"
+ "Installieren Sie llama.cpp (%s) für llama-server"
 
  "llama-server did not start in %d minutes%s; see %s"
  "llama-server ist nicht in %d Minuten gestartet%s; siehe %s"
@@ -720,8 +720,8 @@
  "named in :roles"
  "in :roles angegeben"
 
- "runs on this Mac"
- "läuft auf diesem Mac"
+ "runs on this computer"
+ "läuft auf diesem Computer"
 
  "the least busy that can run"
  "am wenigsten ausgelastet unter den lauffähigen"

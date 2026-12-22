@@ -355,7 +355,7 @@
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
@@ -370,7 +370,7 @@
  ;; :test \"make check\"     ; 比較のときに各 worktree で走らせる確認コマンド
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; 終わった仕事を確かめる係: auto（この Mac のモデル）、エージェント名、または off
+ ;; :verify \"auto\"          ; 終わった仕事を確かめる係: auto（このコンピュータのモデル）、エージェント名、または off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: マージを決めるのは ai か human、直しの回数
  ;; :review (:watch nil :every 10)  ; t: GitHub の新しいプルリクエストを 10 分ごとにレビュー
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 自分のノート（読むだけ）と、それを読めるエージェント
@@ -671,8 +671,8 @@
  "The model %s does not exist"
  "モデル %s がありません"
 
- "Install llama.cpp (`brew install llama.cpp`) for llama-server"
- "llama-server を使うために llama.cpp を入れてください（`brew install llama.cpp`）"
+ "Install llama.cpp (%s) for llama-server"
+ "llama-server を使うために llama.cpp を入れてください（%s）"
 
  "llama-server did not start in %d minutes%s; see %s"
  "llama-server が %d 分たっても起動しませんでした%s。%s を見てください"
@@ -719,8 +719,8 @@
  "named in :roles"
  ":roles で指定"
 
- "runs on this Mac"
- "この Mac で動く"
+ "runs on this computer"
+ "このコンピュータで動く"
 
  "the least busy that can run"
  "動けるうちでいちばん手すき"

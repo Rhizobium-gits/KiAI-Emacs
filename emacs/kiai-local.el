@@ -1,4 +1,4 @@
-;;; kiai-local.el --- A model on this Mac as a kiAI agent  -*- lexical-binding: t; -*-
+;;; kiai-local.el --- A local model as a kiAI agent  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2026 Auralune
 
@@ -22,7 +22,7 @@
 ;;; Commentary:
 
 ;; The `local' agent works without a network: the kernel runs the agent
-;; loop itself, against a llama.cpp server on this Mac (its
+;; loop itself, against a llama.cpp server on this computer (its
 ;; OpenAI-compatible /v1/chat/completions, streamed), and carries out the
 ;; model's tool calls in the task's worktree.
 ;;
@@ -107,7 +107,11 @@
           ((not (file-exists-p (plist-get s :model)))
            (kiai-t "The model %s does not exist" (abbreviate-file-name (plist-get s :model))))
           ((not (kiai-kernel--which (plist-get s :server)))
-           (kiai-t "Install llama.cpp (`brew install llama.cpp`) for llama-server")))))
+           (kiai-t "Install llama.cpp (%s) for llama-server"
+                   (pcase system-type
+                     ('darwin "`brew install llama.cpp`")
+                     ('windows-nt "`winget install llama.cpp`")
+                     (_ "https://github.com/ggml-org/llama.cpp/releases")))))))
 
 ;;;; The server
 
@@ -144,16 +148,18 @@ is still loading its model answers, but is not ready."
   "Start the server of S in the background, apart from this kernel."
   (let ((log (expand-file-name "logs/llama-server.log" (kiai-home)))
         (pid (kiai-local--run-file "llama-server.pid")))
-    (make-directory (file-name-directory log) t)
     (make-directory (file-name-directory pid) t)
     (with-temp-file (kiai-local--run-file "llama-server.starting") (insert (format "%d" (float-time))))
     ;; A start is a use: a kernel of an older kiAI, which knows no
     ;; starting lock, then does not stop the server as it loads.
     (kiai-local--touch)
-    (call-process "/bin/sh" nil 0 nil "-c"
-                  (format "trap '' HUP PIPE; nohup %s >%s 2>&1 </dev/null & echo $! >%s"
-                          (mapconcat #'shell-quote-argument (kiai-local--server-command s) " ")
-                          (shell-quote-argument log) (shell-quote-argument pid)))))
+    ;; The log holds this start only, so that its errors are the ones to read.
+    (ignore-errors (delete-file log))
+    (let ((command (kiai-local--server-command s)))
+      (kiai-spawn-detached (car command) (cdr command) log pid))))
+
+(defvar kiai-local-grace 5
+  "Seconds to wait after the server stopped and nothing answers its port.")
 
 (defun kiai-local-ensure-server (callback)
   "Make sure the server answers; call CALLBACK with nil, or an error text."
@@ -200,9 +206,6 @@ is still loading its model answers, but is not ready."
                                                         (abbreviate-file-name log))))
                                       (t (run-at-time 1 nil #'poll)))))))
                (run-at-time 1 nil #'poll)))))))))
-
-(defvar kiai-local-grace 5
-  "Seconds to wait after the server stopped and nothing answers its port.")
 
 (defun kiai-local--starting-p (s)
   "Non-nil if the server of settings S was started a short while ago.
@@ -363,16 +366,32 @@ They are the same as the other agents get.")
     (let ((default-directory (file-name-as-directory cwd)))
       (list (apply #'call-process "git" nil t nil args) (buffer-string)))))
 
+(defun kiai-local--read (f)
+  "Return (TEXT . CODING): the text of the file F, read as UTF-8, and the
+coding system that writes it back with the line ends it had."
+  (with-temp-buffer
+    (let ((coding-system-for-read 'utf-8))
+      (insert-file-contents f))
+    (cons (buffer-string)
+          (coding-system-change-eol-conversion
+           'utf-8 (let ((eol (coding-system-eol-type last-coding-system-used)))
+                    (if (integerp eol) eol 0))))))
+
+(defun kiai-local--write (f text &optional coding)
+  "Write TEXT to the file F as UTF-8, with the line ends of CODING.
+Without CODING, those the file has, or LF for a new file."
+  (let ((coding-system-for-write (or coding (and (file-exists-p f) (cdr (kiai-local--read f)))
+                                     'utf-8-unix)))
+    (write-region text nil f nil 'silent)))
+
 (defun kiai-local--sync-tool (cwd name a)
   "Run the tool NAME (not `run') with arguments A in CWD; return text."
   (let ((arg (lambda (k) (let ((v (plist-get a k))) (if (stringp v) v "")))))
     (pcase name
       ("read_file"
        (let* ((f (kiai-local--path cwd (funcall arg :path)))
-              (lines (with-temp-buffer
-                       (insert-file-contents f)
-                       ;; A final newline ends the last line; it does not start another.
-                       (split-string (string-remove-suffix "\n" (buffer-string)) "\n")))
+              ;; A final newline ends the last line; it does not start another.
+              (lines (split-string (string-remove-suffix "\n" (car (kiai-local--read f))) "\n"))
               (n (length lines))
               (from (max 1 (or (and (natnump (plist-get a :start_line)) (plist-get a :start_line)) 1)))
               (to (min n (or (and (natnump (plist-get a :end_line)) (plist-get a :end_line)) (+ from 399)))))
@@ -399,24 +418,23 @@ They are the same as the other agents get.")
       ("write_file"
        (let ((f (kiai-local--path cwd (funcall arg :path))))
          (make-directory (file-name-directory f) t)
-         (let ((coding-system-for-write 'utf-8-unix))
-           (write-region (funcall arg :content) nil f nil 'silent))
+         (kiai-local--write f (funcall arg :content))
          (format "Wrote %s (%d lines)." (funcall arg :path)
                  (length (split-string (funcall arg :content) "\n")))))
       ("edit_file"
        (let* ((f (kiai-local--path cwd (funcall arg :path)))
               (old (funcall arg :old_text))
-              (text (with-temp-buffer (insert-file-contents f) (buffer-string)))
+              (read (kiai-local--read f))
+              (text (car read))
               (n (if (string-empty-p old) 0 (cl-loop with i = 0 for j = (string-search old text i)
                                                      while j count t do (setq i (1+ j))))))
          (unless (= n 1)
            (error (if (= n 0) "old_text is not in %s" "old_text occurs %d times in %s; give more context")
                   (if (= n 0) (funcall arg :path) n) (funcall arg :path)))
          (let ((i (string-search old text)))
-           (let ((coding-system-for-write 'utf-8-unix))
-             (write-region (concat (substring text 0 i) (funcall arg :new_text)
-                                   (substring text (+ i (length old))))
-                           nil f nil 'silent)))
+           (kiai-local--write f (concat (substring text 0 i) (funcall arg :new_text)
+                                        (substring text (+ i (length old))))
+                              (cdr read)))
          (format "Edited %s." (funcall arg :path))))
       (_ (plist-get (kiai-kernel--call-tool (plist-get a :kiai-task) name a) :text)))))
 
@@ -428,7 +446,7 @@ They are the same as the other agents get.")
          (default-directory (file-name-as-directory cwd))
          (proc (make-process
                 :name "kiai-local-run" :noquery t :connection-type 'pipe :coding 'utf-8-unix
-                :command (list "/bin/sh" "-c" command)
+                :command (kiai-shell-args command)
                 :filter (lambda (_p x) (when (< (length out) limit) (setq out (concat out x))))
                 :sentinel (lambda (p _e)
                             (unless (process-live-p p)

@@ -26,6 +26,7 @@
 
 (require 'ert)
 (require 'kiai-kernel)
+(require 'kiai-test-lib (expand-file-name "test/kiai-test-lib" kiai-lisp-directory))
 (require 'kiai-local)
 (require 'kiai-mcp)
 
@@ -118,7 +119,7 @@ Return the folder of notes."
 (ert-deftest kiai-brain-is-open-only-to-the-agents-named ()
   (let ((dir (kiai-brain-test--notes))
         (tasks '(("t1" . "local") ("t2" . "claude") ("t3" . "qwen") ("t4" . "codex"))))
-    ;; By default, only the model on this Mac, by name or by :builtin.
+    ;; By default, only the model on this computer, by name or by :builtin.
     (kiai-brain-test--with (list :paths (list dir)) tasks
       (should (kiai-brain-allowed-p "t1"))
       (should-not (kiai-brain-allowed-p "t2"))
@@ -140,31 +141,30 @@ Return the folder of notes."
     (kiai-brain-test--with nil tasks
       (should-not (kiai-brain-allowed-p "t1"))
       (should-error (kiai-brain-list "x" 5))))
-  ;; The model on this Mac is not shown the tools it may not use.
+  ;; The model on this computer is not shown the tools it may not use.
   (let ((names (lambda (specs) (mapcar (lambda (s) (plist-get (plist-get s :function) :name)) specs))))
     (should (member "brain_search" (funcall names (kiai-local--tool-specs nil))))
     (should-not (member "brain_search" (funcall names (kiai-local--tool-specs '("brain_search" "brain_read")))))))
 
 (ert-deftest kiai-brain-end-to-end ()
-  "A kernel lets the model on this Mac search and read the notes, and
+  "A kernel lets the model on this computer search and read the notes, and
 keeps them from an agent in the cloud."
   (let* ((repo (kiai-brain-test--repo))
          (notes (kiai-brain-test--notes))
          (home (make-temp-file "kiai-bt-home-" t))
          (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
-         (port (+ 47300 (random 600)))
+         (port nil)
          (log (expand-file-name "request.json" home))
          (process-environment (append (list (concat "KIAI_HOME=" home) (concat "FAKE_LLAMA_LOG=" log))
                                       process-environment))
          (server nil))
     (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (setq server (kiai-test-fake-llama fake) port (process-get server :port))
     (with-temp-file (expand-file-name "m.gguf" home))
     (make-directory (expand-file-name ".kiai" repo))
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
       (insert (format "(:local (:port %d :model %S :server \"python3\" :idle 1) :brain (:paths (%S)))"
                       port (expand-file-name "m.gguf" home) notes)))
-    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
-                               :noquery t :connection-type 'pipe))
     (unwind-protect
         (let* ((up (kiai-ensure-kernel repo))
                (socket (cdr up))
@@ -190,7 +190,7 @@ keeps them from an agent in the cloud."
                 (let ((req (with-temp-buffer (insert-file-contents log) (kiai-json-read (buffer-string)))))
                   (should (seq-find (lambda (tl) (equal (plist-get (plist-get tl :function) :name) "brain_read"))
                                     (plist-get req :tools))))
-                ;; Who may read: the model on this Mac, not Claude.
+                ;; Who may read: the model on this computer, not Claude.
                 (should (eq t (plist-get (kiai-rpc socket "brain.allowed" (list :task id)) :allowed)))
                 (should-not (plist-get (kiai-rpc socket "brain.allowed" (list :task cloud)) :allowed))
                 (should (member "brain_search" (funcall listed id)))

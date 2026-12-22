@@ -26,6 +26,7 @@
 
 (require 'ert)
 (require 'kiai-kernel)
+(require 'kiai-test-lib (expand-file-name "test/kiai-test-lib" kiai-lisp-directory))
 (require 'kiai-team)
 
 (defun kiai-team-test--repo ()
@@ -102,7 +103,7 @@ and a claim made by a task ends with it."
          (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
          (cfg (lambda (over) (if over (kiai-kernel--merge (kiai-kernel-default-config) over) (kiai-kernel-default-config)))))
     (let ((kiai-kernel--config (funcall cfg nil)))
-      ;; auto: the model on this Mac, and there is none here.
+      ;; auto: the model on this computer, and there is none here.
       (should (equal (plist-get kiai-kernel--config :verify) "auto"))
       (should-not (kiai-team-verifier)))
     (let ((kiai-kernel--config (funcall cfg '(:verify "codex"))))
@@ -146,17 +147,18 @@ unless something else records it."
       (should (= 1 (length (kiai-kernel-memory-list "issue")))))))
 
 (ert-deftest kiai-team-checks-work-end-to-end ()
-  "A task that changes files is checked by another agent on this Mac,
+  "A task that changes files is checked by another agent on this computer,
 whose verdict lands on the task; a claim made by a task ends with it."
   (let* ((repo (kiai-team-test--repo))
          (home (make-temp-file "kiai-tt-home-" t))
          (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
-         (port (+ 47300 (random 600)))
+         (port nil)
          (log (expand-file-name "request.json" home))
          (process-environment (append (list (concat "KIAI_HOME=" home) (concat "FAKE_LLAMA_LOG=" log))
                                       process-environment))
          (server nil))
     (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (setq server (kiai-test-fake-llama fake) port (process-get server :port))
     (with-temp-file (expand-file-name "m.gguf" home))
     (make-directory (expand-file-name ".kiai" repo))
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
@@ -164,8 +166,6 @@ whose verdict lands on the task; a claim made by a task ends with it."
  :local (:port %d :model %S :server \"python3\" :idle 1)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
-    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
-                               :noquery t :connection-type 'pipe))
     (unwind-protect
         (let* ((up (kiai-ensure-kernel repo))
                (socket (cdr up))
@@ -246,12 +246,13 @@ and what a test run leaves behind is not in the work it checks."
   (let* ((repo (kiai-team-test--repo))
          (home (make-temp-file "kiai-tt-home-" t))
          (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
-         (port (+ 47300 (random 600)))
+         (port nil)
          (log (expand-file-name "request.json" home))
          (process-environment (append (list (concat "KIAI_HOME=" home) (concat "FAKE_LLAMA_LOG=" log))
                                       process-environment))
          (server nil))
     (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (setq server (kiai-test-fake-llama fake) port (process-get server :port))
     (with-temp-file (expand-file-name "m.gguf" home))
     (make-directory (expand-file-name ".kiai" repo))
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
@@ -259,8 +260,6 @@ and what a test run leaves behind is not in the work it checks."
  :local (:port %d :model %S :server \"python3\" :idle 1 :check-steps 5)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
-    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
-                               :noquery t :connection-type 'pipe))
     (unwind-protect
         (let* ((up (kiai-ensure-kernel repo))
                (socket (cdr up))

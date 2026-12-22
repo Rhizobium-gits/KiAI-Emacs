@@ -31,10 +31,10 @@
 ;; by a task ends with the task.
 ;;
 ;; Checks: when a task of another agent ends with changes, the agent of
-;; `:verify' (by default `local', the model on this Mac, when it can run)
+;; `:verify' (by default `local', the model on this computer, when it can run)
 ;; verifies it in a task of its own: it runs the tests and reads the
 ;; diff, records problems as issues, and changes nothing.  Its verdict is
-;; set on the task it checked.  Checking on this Mac spends no cloud
+;; set on the task it checked.  Checking on this computer spends no cloud
 ;; tokens.
 
 ;;; Code:

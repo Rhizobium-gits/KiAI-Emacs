@@ -20,6 +20,9 @@
 
     python3 fake-llama.py PORT
 
+With PORT 0, it takes a free port.  It says "fake-llama: listening on
+PORT" once it listens.
+
 It answers GET /health, and POST /v1/chat/completions with a stream like
 llama.cpp's: when the last message is the human's, it calls a tool
 (`run` if the request says "run-check", else `write_file`), split over
@@ -66,6 +69,7 @@ import sys
 import time
 
 STARTED = time.time()
+import socketserver
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -268,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if os.environ.get("FAKE_LLAMA_LOG"):
-            with open(os.environ["FAKE_LLAMA_LOG"], "w") as f:
+            with open(os.environ["FAKE_LLAMA_LOG"], "w", encoding="utf-8") as f:
                 json.dump(req, f)
         choice = req.get("tool_choice", "auto")
         fail = failure(req["messages"], choice)
@@ -292,5 +296,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b"data: [DONE]\n\n")
 
 
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        # Not HTTPServer's: it looks up the host's name, which can take
+        # half a minute where name lookups are slow (GitHub's macOS).
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
+    server = Server(("127.0.0.1", int(sys.argv[1])), Handler)
+    print("fake-llama: listening on %d" % server.server_port, flush=True)
+    server.serve_forever()

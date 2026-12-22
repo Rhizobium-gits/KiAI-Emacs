@@ -26,6 +26,7 @@
 
 (require 'ert)
 (require 'kiai-kernel)
+(require 'kiai-test-lib (expand-file-name "test/kiai-test-lib" kiai-lisp-directory))
 (require 'kiai-review)
 
 (defun kiai-review-test--repo ()
@@ -100,6 +101,8 @@ files past it are named."
   "kiAI runs the project's tests for a review, and says how they went:
 passed, failed with the end of what they printed, or none set."
   (let* ((dir (make-temp-file "kiai-rt-tests-" t))
+         (pass "git --version")
+         (fail (if (eq system-type 'windows-nt) "echo broke& exit 3" "echo broke; exit 3"))
          (got nil)
          (run (lambda (test)
                 (setq got nil)
@@ -108,16 +111,17 @@ passed, failed with the end of what they printed, or none set."
                 (with-timeout (10 (error "the tests did not end"))
                   (while (null got) (accept-process-output nil 0.05)))
                 got)))
-    (should (string-match-p "\\`Tests run by kiAI (`true`): passed in [0-9.]+ s\\.\\'" (funcall run "true")))
-    (let ((text (funcall run "echo broke; exit 3")))
-      (should (string-prefix-p "Tests run by kiAI (`echo broke; exit 3`): failed (exit 3) in " text))
+    (should (string-match-p (format "\\`Tests run by kiAI (`%s`): passed in [0-9.]+ s\\.\\'" (regexp-quote pass))
+                            (funcall run pass)))
+    (let ((text (funcall run fail)))
+      (should (string-prefix-p (format "Tests run by kiAI (`%s`): failed (exit 3) in " fail) text))
       (should (string-suffix-p "\n\n```\nbroke\n```" text)))
     (should (equal (funcall run nil)
                    "No test command is set (`:test` in .kiai/config.eld), so kiAI ran no tests."))))
 
 (ert-deftest kiai-review-reviews-a-pull-request-end-to-end ()
   "Pull request #5 is fetched, reviewed in a worktree of its own by the
-model on this Mac, and the review is posted on it; where GitHub refuses
+model on this computer, and the review is posted on it; where GitHub refuses
 a review, as a comment."
   (let* ((repo (kiai-review-test--repo))
          (origin (make-temp-file "kiai-rt-origin-" t))
@@ -128,9 +132,9 @@ a review, as a comment."
          (prs (expand-file-name "prs.json" home))
          (refuse (expand-file-name "no-review" home))
          (log (expand-file-name "request.json" home))
-         (port (+ 47300 (random 600)))
+         (port nil)
          (process-environment (append (list (concat "KIAI_HOME=" home)
-                                            (concat "KIAI_GH=" (expand-file-name "fake-gh.py" scripts))
+                                            (concat "KIAI_GH=" (combine-and-quote-strings (list "python3" (expand-file-name "fake-gh.py" scripts))))
                                             (concat "FAKE_GH_LOG=" gh-log)
                                             (concat "FAKE_GH_PRS=" prs)
                                             (concat "FAKE_GH_NO_REVIEW=" refuse)
@@ -139,6 +143,7 @@ a review, as a comment."
          (base (kiai-kernel-git-head repo))
          (server nil) head)
     (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (setq server (kiai-test-fake-llama fake) port (process-get server :port))
     (kiai-kernel--git origin "init" "-q" "--bare")
     (kiai-kernel--git repo "remote" "add" "origin" origin)
     (kiai-kernel--git repo "push" "-q" "-u" "origin" "main")
@@ -176,8 +181,6 @@ a review, as a comment."
  :local (:port %d :model %S :server \"python3\" :idle 1 :check-steps 8)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
-    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
-                               :noquery t :connection-type 'pipe))
     (unwind-protect
         (let* ((up (kiai-ensure-kernel repo))
                (socket (cdr up))

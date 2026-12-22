@@ -31,6 +31,51 @@ The numbers in brackets are pull requests on GitHub.
 
 * Changes in kiAI Emacs 0.6 (not released yet)
 
+** Other systems
+
++++
+*** kiAI runs on GNU/Linux and MS-Windows.
+The kernel, the command line, the editor and the local model work there
+as on macOS, and the tests run on all three in GitHub Actions.  There is
+no app on those systems: 'kiai edit' starts Emacs with kiAI's init
+directory.  'bin/kiai.cmd' is the command line on MS-Windows.  [#59]
+
++++
+*** Where Emacs has no Unix-domain sockets, kernels listen on TCP.
+On MS-Windows, a kernel listens on a port of 127.0.0.1 that the system
+picks, and writes the port and a secret into its socket file, which
+only you can read.  A connection that does not give the secret first is
+closed.  'KIAI_TCP=1' does the same on other systems, and 'kiai doctor'
+says which is used.  [#59]
+
++++
+*** Commands run in the shell of the system.
+':test' and the commands of checks and reviews run in a login shell
+(zsh on macOS, bash on GNU/Linux), and in 'shell-file-name' on
+MS-Windows.  [#59]
+
++++
+*** On MS-Windows, kiAI reads and writes UTF-8.
+The kernel, the command line and kiAI Emacs prefer UTF-8 to the system's
+code page.  What kiAI posts leaves out the home folder there too, as
+written with backslashes or in another case.  [#59]
+
+---
+*** The local model's edits keep a file's line ends.
+'edit_file' wrote files back with LF; it keeps CRLF now, and reads and
+writes UTF-8 on every system.  [#59]
+
+---
+*** 'KIAI_GH' may be a command with arguments.
+For example &quot;python3 fake-gh.py&quot;, as the tests use on MS-Windows, where
+a script cannot be run by itself.  [#59]
+
+---
+*** Kernels start without 'nohup'.
+The 'nohup' of GNU/Linux sets SIGPIPE back to its default, so a kernel
+died when a client hung up while it wrote to it.  [#59]
+
+
 ** Compared with other editors
 
 +++
@@ -53,10 +98,29 @@ a server still loading, and kiAI waits for it.  kiAI no longer stops, as
 idle, a server that is starting.  [#60, #62]
 
 +++
+*** Kernels of other projects no longer stop the server in use.
+Every kernel stops the shared server once no one has used it for ':idle'
+minutes, but saw only its own tasks: it could stop the server while
+another project's task waited for the model to load, or to answer.  A
+kernel now marks the server as used each minute while it waits on it.
+A task whose server someone stopped fails within half a minute, not
+after ':start-wait'.  [#64]
+
++++
 *** A check whose model cannot run runs the project's tests.
 When the local model cannot run, a check of finished work runs the
 ':test' command itself.  Failing tests fail the check; passing tests
 give no verdict, since no one read the code.  [#60]
+
+
+** Measuring
+
++++
+*** 'scripts/bench-kernel.el' measures kiAI's own time, with no AI.
+It starts a kernel with the pretend agent and times a call to the
+kernel, 'kiai status', and tasks made one at a time and eight at once.
+The README gives its figures, and those of Claude and Codex on one task
+with the local model checking their work.  [#59]
 
 
 * Changes in kiAI Emacs 0.5

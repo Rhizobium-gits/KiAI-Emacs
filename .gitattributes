@@ -1,0 +1,7 @@
+# Lisp, scripts and docs keep LF everywhere; the MS-Windows launcher needs CRLF.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.pdf binary
+*.png binary
+*.gif binary
+*.icns binary

@@ -356,7 +356,7 @@
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
@@ -371,7 +371,7 @@
  ;; :test \"make check\"     ; exécuté dans chaque worktree lors des comparaisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; qui vérifie le travail terminé : auto (le modèle de ce Mac), un agent, ou off
+ ;; :verify \"auto\"          ; qui vérifie le travail terminé : auto (le modèle de cet ordinateur), un agent, ou off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto : qui décide de fusionner (ai ou human), tours de corrections
  ;; :review (:watch nil :every 10)  ; t : relire les nouvelles pull requests de GitHub toutes les 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; vos notes, en lecture seule, pour ces agents
@@ -672,8 +672,8 @@
  "The model %s does not exist"
  "Le modèle %s n'existe pas"
 
- "Install llama.cpp (`brew install llama.cpp`) for llama-server"
- "Installez llama.cpp (`brew install llama.cpp`) pour llama-server"
+ "Install llama.cpp (%s) for llama-server"
+ "Installez llama.cpp (%s) pour llama-server"
 
  "llama-server did not start in %d minutes%s; see %s"
  "llama-server n'a pas démarré en %d minutes%s ; voir %s"
@@ -720,8 +720,8 @@
  "named in :roles"
  "désigné dans :roles"
 
- "runs on this Mac"
- "s'exécute sur ce Mac"
+ "runs on this computer"
+ "s'exécute sur cet ordinateur"
 
  "the least busy that can run"
  "le moins occupé parmi ceux qui peuvent s'exécuter"

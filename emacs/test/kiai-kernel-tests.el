@@ -147,13 +147,16 @@ clients that hang up, asks for permission, and stops its agents."
            (socket (cdr up))
            (status (lambda (id) (plist-get (kiai-rpc socket "task.get" (list :id id)) :status)))
            (wait (lambda (id want)
-                   (with-timeout (20 (error "task %s did not become %s" id want))
+                   (with-timeout (20 (error "task %s did not become %s: %S" id want
+                                            (let ((tk (kiai-rpc socket "task.get" (list :id id))))
+                                              (list (plist-get tk :status) (plist-get tk :error)
+                                                    (kiai-rpc socket "task.transcript" (list :id id))))))
                      (while (not (equal (funcall status id) want)) (sleep-for 0.1))))))
       (unwind-protect
           (let ((id (plist-get (kiai-rpc socket "task.create" (list :prompt "stream a reply" :agent "fake")) :id)))
             ;; A client that subscribes and hangs up at once must not take the kernel down.
             (dotimes (_ 3)
-              (let ((p (make-network-process :name "kiai-kt" :family 'local :service socket :noquery t)))
+              (let ((p (kiai-open-connection socket "kiai-kt" :noquery t)))
                 (process-send-string p "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"subscribe\"}\n")
                 (delete-process p)))
             (funcall wait id "done")
@@ -169,6 +172,57 @@ clients that hang up, asks for permission, and stops its agents."
                           (list :id (plist-get perm :id)
                                 :option (plist-get (aref (plist-get perm :options) 0) :optionId))))
               (funcall wait id2 "done")))
+        (kiai-rpc socket "shutdown")
+        (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))
+        (should-not (kiai-socket-live-p socket))))))
+
+;; Where Emacs has no Unix-domain sockets (MS-Windows), the kernel listens
+;; on TCP; KIAI_TCP=1 makes it do so here too.
+(ert-deftest kiai-kernel-tcp-endpoint-waits-for-the-whole-file ()
+  "A socket file read while the kernel writes it gives no endpoint."
+  (let* ((dir (make-temp-file "kiai-kt-file-" t))
+         (f (expand-file-name "k.sock" dir))
+         (secret (kiai-tcp-secret)))
+    (should (= (length secret) 64))
+    (kiai-write-private-file f (format "kiai-tcp 51234 %s" (substring secret 0 20)))
+    (should-not (kiai--tcp-endpoint f))
+    (kiai-write-private-file f (format "kiai-tcp 51234 %s\n" secret))
+    (should (equal (kiai--tcp-endpoint f) (cons 51234 secret)))
+    (should-not (directory-files dir nil "\\.tmp\\'"))
+    (unless (eq system-type 'windows-nt)
+      (should (= (file-modes f) #o600)))))
+
+(ert-deftest kiai-kernel-tcp-lets-in-only-those-with-the-secret ()
+  (let* ((repo (kiai-kernel-test--repo))
+         (process-environment (append (list (concat "KIAI_HOME=" (make-temp-file "kiai-kt-home-" t))
+                                            "KIAI_TCP=1")
+                                      process-environment)))
+    (let* ((up (kiai-ensure-kernel repo))
+           (socket (cdr up))
+           (attempt (lambda (first)
+                      ;; Send FIRST, then a request; return the reply, or nil if hung up on.
+                      (let* ((out "")
+                             (p (make-network-process :name "kiai-kt-raw" :family 'ipv4 :host "127.0.0.1"
+                                                      :service (car (kiai--tcp-endpoint socket)) :noquery t
+                                                      :filter (lambda (_p s) (setq out (concat out s))))))
+                        (when first (process-send-string p (concat first "\n")))
+                        (ignore-errors
+                          (process-send-string p "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"state\"}\n"))
+                        (with-timeout (3 nil)
+                          (while (and (process-live-p p) (not (string-search "\n" out)))
+                            (accept-process-output p 0.05)))
+                        (delete-process p)
+                        (and (string-search "\"id\":7" out) out)))))
+      (unwind-protect
+          (let ((ep (kiai--tcp-endpoint socket)))
+            (should (and (integerp (car ep)) (= (length (cdr ep)) 64)))
+            (unless (eq system-type 'windows-nt)
+              (should (= (file-modes socket) #o600)))
+            (should-not (funcall attempt nil))
+            (should-not (funcall attempt "{\"jsonrpc\":\"2.0\",\"method\":\"hello\",\"params\":{\"secret\":\"nope\"}}"))
+            (should (funcall attempt (format "{\"jsonrpc\":\"2.0\",\"method\":\"hello\",\"params\":{\"secret\":%S}}"
+                                             (cdr ep))))
+            (should (plist-get (kiai-rpc socket "state") :tasks)))
         (kiai-rpc socket "shutdown")
         (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))
         (should-not (kiai-socket-live-p socket))))))

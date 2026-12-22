@@ -35,7 +35,7 @@
 ;; to the project memory and the merge is a local squash.
 ;;
 ;; Who does each step is chosen when it starts (`kiai-autopilot-pick'): an
-;; agent that can run now, the least busy one, the model on this Mac for
+;; agent that can run now, the least busy one, the model on this computer for
 ;; checking and judging when it is free (it spends no cloud tokens),
 ;; and, where there is a choice, not the agent whose work is judged.
 ;; Whether to merge is decided by a judge, an agent in a session of its
@@ -192,14 +192,14 @@
                kiai-kernel--tasks))
 
 (defun kiai-autopilot--local-p (agent)
-  "Non-nil if AGENT is a model on this Mac."
+  "Non-nil if AGENT is a model on this computer."
   (equal (kiai-kernel--str (kiai-kernel--agent-spec agent) :builtin) "local"))
 
 (defun kiai-autopilot-pick (job &optional avoid)
   "Choose an agent for JOB: \"implement\", \"check\" or \"judge\".
 Prefer, in this order: an agent that can run now; one that is not
 full; for implementing, the one :roles names; for checking and
-judging, a model on this Mac; not AVOID; the least busy.  Return
+judging, a model on this computer; not AVOID; the least busy.  Return
 \(AGENT . REASON), or nil when no agent can run."
   (let* ((allowed (plist-get (kiai-autopilot-settings) :agents))
          (ready (cl-remove-if-not
@@ -227,7 +227,7 @@ judging, a model on this Mac; not AVOID; the least busy.  Return
              (busy (kiai-autopilot--busy name))
              (why (cond ((and (equal job "implement") (equal name preferred)) (kiai-t "named in :roles"))
                         ((and (not (equal job "implement")) (kiai-autopilot--local-p name))
-                         (kiai-t "runs on this Mac"))
+                         (kiai-t "runs on this computer"))
                         (t (kiai-t "the least busy that can run")))))
         (when (and (equal job "implement") (not (equal name preferred)))
           (setq why (concat why ", " (if (member preferred (mapcar (lambda (a) (plist-get a :name)) ready))
@@ -240,8 +240,17 @@ judging, a model on this Mac; not AVOID; the least busy.  Return
 ;;;; GitHub, or the memory
 
 (defun kiai-autopilot--gh ()
-  "The GitHub CLI, or nil."
-  (or (getenv "KIAI_GH") (kiai-kernel--which "gh")))
+  "The GitHub CLI, as a list of the program and its first arguments; or nil.
+KIAI_GH may name another program, with arguments: `python3 fake-gh.py'."
+  (let ((env (getenv "KIAI_GH")))
+    (if (and env (not (string-blank-p env)))
+        (if (file-exists-p env) (list env) (split-string-shell-command env))
+      (let ((gh (kiai-kernel--which "gh"))) (and gh (list gh))))))
+
+(defun kiai-autopilot--gh-run (dir &rest args)
+  "Run the GitHub CLI with ARGS in DIR; return (CODE STDOUT STDERR)."
+  (let ((gh (kiai-autopilot--gh)))
+    (apply #'kiai-kernel--run dir (car gh) (append (cdr gh) args))))
 
 (defun kiai-autopilot--github-p ()
   "Return non-nil if the autopilot of this project is to use GitHub."
@@ -255,7 +264,7 @@ judging, a model on this Mac; not AVOID; the least busy.  Return
 
 (defun kiai-autopilot--gh-out (dir &rest args)
   "Run gh with ARGS in DIR; return its output, or signal what went wrong."
-  (let ((r (apply #'kiai-kernel--run dir (kiai-autopilot--gh) args)))
+  (let ((r (apply #'kiai-autopilot--gh-run dir args)))
     (unless (kiai-kernel--ok r)
       (error "GitHub CLI, %s: %s" (string-join (seq-take args 2) " ") (kiai-kernel--err r)))
     (kiai-kernel--out r)))
@@ -268,10 +277,22 @@ judging, a model on this Mac; not AVOID; the least busy.  Return
     (kiai-kernel--out r)))
 
 (defun kiai-autopilot-scrub (text)
-  "TEXT without the path of this Mac's home folder, for what kiAI posts.
-Agents report paths of their worktrees, under the home folder."
-  (replace-regexp-in-string (regexp-quote (directory-file-name (expand-file-name "~")))
-                            "~" (or text "") t t))
+  "TEXT without the path of this computer's home folder, for what kiAI posts.
+Agents report paths of their worktrees, under the home folder.  On
+MS-Windows the path may also be written with backslashes, doubled in
+JSON, in any case, and as the profile folder."
+  (let ((case-fold-search (eq system-type 'windows-nt))
+        (text (or text "")))
+    (dolist (home (delete-dups
+                   (delq nil (list (directory-file-name (expand-file-name "~"))
+                                   (and (eq system-type 'windows-nt) (getenv "USERPROFILE")
+                                        (directory-file-name (expand-file-name (getenv "USERPROFILE"))))))))
+      (setq text (replace-regexp-in-string
+                  (if (eq system-type 'windows-nt)
+                      (mapconcat #'regexp-quote (split-string home "/") "\\(?:/\\|\\\\\\\\?\\)")
+                    (regexp-quote home))
+                  "~" text t t)))
+    text))
 
 (defun kiai-autopilot--body-file (text)
   "TEXT in a file, for gh's --body-file, without the home folder."
@@ -300,10 +321,10 @@ first."
 Return nil, or what went wrong."
   (let* ((file (kiai-autopilot--body-file text))
          (n (number-to-string number))
-         (r (kiai-kernel--run dir (kiai-autopilot--gh) "pr" "review" n "--comment" "--body-file" file)))
+         (r (kiai-autopilot--gh-run dir "pr" "review" n "--comment" "--body-file" file)))
     (unless (kiai-kernel--ok r)
       ;; Where a review is refused, a comment still shows.
-      (let ((c (kiai-kernel--run dir (kiai-autopilot--gh) "pr" "comment" n "--body-file" file)))
+      (let ((c (kiai-autopilot--gh-run dir "pr" "comment" n "--body-file" file)))
         (unless (kiai-kernel--ok c)
           (string-trim (concat (kiai-kernel--err r) "\n" (kiai-kernel--err c))))))))
 

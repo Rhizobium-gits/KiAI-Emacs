@@ -40,7 +40,7 @@
 (defconst kiai-cli--help "kiai — the command line of kiAI Emacs, an Emacs for working with AI agents
 
 USAGE
-  kiai edit [PATH...] [-t]            open PATH in kiAI Emacs.app (-t: in this terminal)
+  kiai edit [PATH...] [-t]            open PATH in kiAI Emacs, the app on macOS (-t: in this terminal)
   kiai doctor [--json]                check git, the agents and the editor
   kiai version
   kiai serve [-w DIR] [--init]        run the kernel in the foreground
@@ -136,11 +136,16 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
 ;;;; Commands
 
 (defun kiai-cli--edit ()
-  (let ((app (or (kiai-cli--app)
-                 (kiai-cli--die "kiAI Emacs.app is not installed (scripts/make-app.sh --install), or use `kiai edit -t'")))
-        (paths (mapcar #'expand-file-name (cdr kiai-cli--pos))))
-    (unless (eq 0 (apply #'call-process "open" nil nil nil "-a" app paths))
-      (kiai-cli--die "open -a %s failed" app))))
+  (let ((paths (mapcar #'expand-file-name (cdr kiai-cli--pos))))
+    (if (eq system-type 'darwin)
+        (let ((app (or (kiai-cli--app)
+                       (kiai-cli--die "kiAI Emacs.app is not installed (scripts/make-app.sh --install), or use `kiai edit -t'"))))
+          (unless (eq 0 (apply #'call-process "open" nil nil nil "-a" app paths))
+            (kiai-cli--die "open -a %s failed" app)))
+      ;; Elsewhere kiAI Emacs is this Emacs with kiAI's init directory.
+      ;; With 0 for its output, call-process leaves it running on its own.
+      (apply #'call-process (kiai-emacs-program) nil 0 nil
+             (concat "--init-directory=" (directory-file-name kiai-lisp-directory)) paths))))
 
 (defun kiai-cli--doctor ()
   (require 'kiai-kernel)
@@ -151,18 +156,23 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
                 (and (eq 0 (ignore-errors (call-process "git" nil t nil "--version")))
                      (string-trim (buffer-string)))))
          (running (and root (kiai-socket-live-p (kiai-socket-for root))))
-         (app (kiai-cli--app)))
+         ;; Elsewhere than macOS, `kiai edit' runs this Emacs.
+         (app (if (eq system-type 'darwin) (kiai-cli--app) (kiai-emacs-program))))
     (if (kiai-cli--flag "json")
         (kiai-cli--out "%s" (kiai-json-ascii
                              (list :version kiai-version :emacs (kiai-emacs-program) :lisp kiai-lisp-directory
                                    :git (or git :null) :agents agents :workspace (or root :null)
                                    :kernel_running (if running t :false)
-                                   :config_errors (vconcat (cdr c)) :app (or app :null))))
+                                   :config_errors (vconcat (cdr c)) :app (or app :null)
+                                   :transport (if (kiai-unix-sockets-p) "unix" "tcp"))))
       (let ((mark (lambda (ok) (if ok "ok" "--"))))
         (kiai-cli--out "kiai %s  (GNU Emacs %s, %s)" kiai-version emacs-version (abbreviate-file-name kiai-lisp-directory))
         (kiai-cli--out "  %s  git      %s" (funcall mark git) (or git "not found"))
         (kiai-cli--out "  %s  editor   %s" (funcall mark app)
                        (if app (abbreviate-file-name app) "kiAI Emacs.app not installed (scripts/make-app.sh --install)"))
+        (kiai-cli--out "  ok  kernels  %s" (if (kiai-unix-sockets-p)
+                                               "Unix-domain sockets"
+                                             "TCP on 127.0.0.1, with a secret"))
         (seq-doseq (a agents)
           (let ((note (plist-get a :note)))
             (kiai-cli--out "  %s  %-8s %s%s" (funcall mark (and (eq (plist-get a :available) t) (string-empty-p note)))
@@ -177,8 +187,8 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
 (defun kiai-cli--subscribe (socket on-message)
   "Subscribe to the kernel at SOCKET; call ON-MESSAGE with each message plist."
   (let* ((buf "")
-         (proc (make-network-process
-                :name "kiai-watch" :family 'local :service socket :noquery t :coding 'utf-8-unix
+         (proc (kiai-open-connection
+                socket "kiai-watch" :noquery t :coding 'utf-8-unix
                 :filter (lambda (_p s)
                           (setq buf (concat buf s))
                           (while (string-match "\n" buf)
@@ -375,6 +385,7 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
   (let ((args command-line-args-left))
     (setq command-line-args-left nil)
     (when (equal (car args) "--") (pop args))
+    (kiai-prefer-utf-8)
     (kiai-cli--parse args)
     (condition-case err
         (let ((cmd (kiai-cli--arg 0)))

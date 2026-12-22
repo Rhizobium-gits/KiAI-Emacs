@@ -1,0 +1,73 @@
+# Run kiAI's tests on GNU/Linux, macOS and MS-Windows.
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces a run still going.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Emacs (GNU/Linux, macOS)
+        if: runner.os != 'Windows'
+        uses: purcell/setup-emacs@master
+        with:
+          version: "30.1"
+      - name: Emacs (MS-Windows)
+        if: runner.os == 'Windows'
+        uses: jcs090218/setup-emacs-windows@master
+        with:
+          version: "30.1"
+      - name: python3, as the tests call it (MS-Windows has only python)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command python3 -ErrorAction SilentlyContinue)) {
+            $py = (Get-Command python).Source
+            Copy-Item $py (Join-Path (Split-Path $py) python3.exe)
+          }
+          python3 --version
+      - name: git identity for the test repositories
+        run: |
+          git config --global user.name "kiai test"
+          git config --global user.email "test@example.invalid"
+          git config --global init.defaultBranch main
+      - name: Tests
+        run: emacs -Q --batch -l scripts/test.el
+      - name: Tests over TCP, as on MS-Windows
+        if: runner.os != 'Windows'
+        env:
+          KIAI_TCP: "1"
+        run: emacs -Q --batch -l scripts/test.el
+      - name: The command line
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then k="cmd //c bin\\kiai.cmd"; else k=bin/kiai; fi
+          $k version
+      - name: The kernels' logs, when something failed
+        if: failure()
+        shell: bash
+        run: |
+          for d in "$RUNNER_TEMP" "${TMPDIR:-/tmp}" "${TEMP:-/tmp}" /tmp; do
+            [ -d "$d" ] && find "$d" -maxdepth 4 -path '*kiai-*home*/logs/*' -type f 2>/dev/null
+          done | sort -u | while read -r f; do echo "== $f"; tail -n 60 "$f"; done

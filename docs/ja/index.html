@@ -23,13 +23,13 @@
 <p><a class="button" href="download.html">kiAI Emacs を入れる</a></p>
 <p><a href="../kiai-emacs-commands-ja.pdf">コマンド一覧（PDF）</a></p>
 <p><a href="news.html">変更点</a></p>
-<p class="needs">macOS・GNU Emacs 30・Git が要ります。</p>
+<p class="needs">macOS・GNU/Linux・MS-Windows 用。GNU Emacs 30 と Git が要ります。</p>
 </aside>
 </div>
 <figure><img src="../screenshot.png" alt="kiAI Emacs：プロジェクトのボードと、同じ依頼に対する Claude と Codex の比較"><figcaption>kiAI Emacs：プロジェクトのボードと、同じ依頼に対する Claude と Codex の比較</figcaption></figure>
 <section class="features">
 <h2>できること</h2>
-<table><thead><tr><th>機能</th><th>中身</th></tr></thead><tbody><tr><td>計画</td><td>目標から「設計 → 実装 → レビュー」などのタスクを作り、順につなぐ。前のタスクのブランチと最終報告が次へ渡る。分担そのものを統括役（lead）に任せることもできる</td></tr><tr><td>タスク</td><td>1 つの仕事を 1 体のエージェントへ渡す。タスクごとに worktree とブランチ <code>kiai/&lt;id&gt;-…</code> ができ、1 往復ごとに自動でコミットされる（試験やビルドが新しく残す <code>__pycache__/</code>・<code>node_modules/</code> などは入れない。<code>:artifacts</code> で変えられる）。終わったら今のブランチへ squash で取り込める</td></tr><tr><td>比較</td><td>同じ依頼を複数のエージェントへ。各 worktree で確認コマンド（設定の <code>:test</code>）を走らせ、結果を並べる。比較の結果は「実験」として記憶に残る</td></tr><tr><td>記憶</td><td>判断（理由つき）・課題・実験・調査・メモを、<code>.kiai/memory/&lt;種類&gt;/&lt;ID&gt;.md</code> に 1 件 1 ファイルで保存する。コードと一緒にコミットできる。エージェントは作業中に自分で検索し、記録する</td></tr><tr><td>許可</td><td>エージェントが許可を求めると、印 <code>●</code> と通知で知らせる。<code>y</code> で選択肢（許可・常に許可・拒否）から選ぶ。設定で <code>:permissions &quot;allow&quot;</code> にすると自動で許可</td></tr><tr><td>拡張</td><td><code>.kiai/ext/*.el</code>。エージェントも提案できる（下）</td></tr><tr><td>確認</td><td>エージェントのタスクが変更を出して終わると、この Mac のモデルに別のタスクで試験と差分の確認を頼み、モデルが判定をタスクに付ける。クラウドのトークンを使わない（下）</td></tr><tr><td>宣言</td><td>エージェント・人・kiAI の外の AI が「これをやる」を <code>.kiai/claims.md</code> に残し、同じ仕事を二重にしない（下）</td></tr><tr><td>自動運転</td><td><code>kiai auto &quot;目標&quot;</code> で、issue・作業・確認と直し・コミット・プルリクエスト・判定・squash マージまで。各段は手のあいた向いているエージェントへ（下）</td></tr><tr><td>プルリクエストのレビュー</td><td><code>kiai review 番号</code> で、誰が出したプルリクエストでもエージェントがレビューし、そこにコメントする。自動運転の確認と判定もプルリクエストに載る。新しいものを裏でレビューすることもできる（下）</td></tr><tr><td>自分のノート</td><td><code>:brain</code> に Obsidian の保管庫などのフォルダを書くと、指定したエージェントがそのノートを探して読める（読むだけ）。既定ではこの Mac のモデルだけで、ノートは Mac の外に出ない（下）</td></tr></tbody></table>
+<table><thead><tr><th>機能</th><th>中身</th></tr></thead><tbody><tr><td>計画</td><td>目標から「設計 → 実装 → レビュー」などのタスクを作り、順につなぐ。前のタスクのブランチと最終報告が次へ渡る。分担そのものを統括役（lead）に任せることもできる</td></tr><tr><td>タスク</td><td>1 つの仕事を 1 体のエージェントへ渡す。タスクごとに worktree とブランチ <code>kiai/&lt;id&gt;-…</code> ができ、1 往復ごとに自動でコミットされる（試験やビルドが新しく残す <code>__pycache__/</code>・<code>node_modules/</code> などは入れない。<code>:artifacts</code> で変えられる）。終わったら今のブランチへ squash で取り込める</td></tr><tr><td>比較</td><td>同じ依頼を複数のエージェントへ。各 worktree で確認コマンド（設定の <code>:test</code>）を走らせ、結果を並べる。比較の結果は「実験」として記憶に残る</td></tr><tr><td>記憶</td><td>判断（理由つき）・課題・実験・調査・メモを、<code>.kiai/memory/&lt;種類&gt;/&lt;ID&gt;.md</code> に 1 件 1 ファイルで保存する。コードと一緒にコミットできる。エージェントは作業中に自分で検索し、記録する</td></tr><tr><td>許可</td><td>エージェントが許可を求めると、印 <code>●</code> と通知で知らせる。<code>y</code> で選択肢（許可・常に許可・拒否）から選ぶ。設定で <code>:permissions &quot;allow&quot;</code> にすると自動で許可</td></tr><tr><td>拡張</td><td><code>.kiai/ext/*.el</code>。エージェントも提案できる（下）</td></tr><tr><td>確認</td><td>エージェントのタスクが変更を出して終わると、このコンピュータのモデルに別のタスクで試験と差分の確認を頼み、モデルが判定をタスクに付ける。クラウドのトークンを使わない（下）</td></tr><tr><td>宣言</td><td>エージェント・人・kiAI の外の AI が「これをやる」を <code>.kiai/claims.md</code> に残し、同じ仕事を二重にしない（下）</td></tr><tr><td>自動運転</td><td><code>kiai auto &quot;目標&quot;</code> で、issue・作業・確認と直し・コミット・プルリクエスト・判定・squash マージまで。各段は手のあいた向いているエージェントへ（下）</td></tr><tr><td>プルリクエストのレビュー</td><td><code>kiai review 番号</code> で、誰が出したプルリクエストでもエージェントがレビューし、そこにコメントする。自動運転の確認と判定もプルリクエストに載る。新しいものを裏でレビューすることもできる（下）</td></tr><tr><td>自分のノート</td><td><code>:brain</code> に Obsidian の保管庫などのフォルダを書くと、指定したエージェントがそのノートを探して読める（読むだけ）。既定ではこのコンピュータのモデルだけで、ノートはこのコンピュータの外に出ない（下）</td></tr></tbody></table>
 </section>
 <section class="compared">
 <h2>他のエディタとの比べ</h2>
@@ -42,6 +42,20 @@
 <p>自分の Mac で測るには：</p>
 <pre><code>swiftc -O -o /tmp/bench-editors scripts/bench-editors.swift
 /tmp/bench-editors 5</code></pre>
+</section>
+<section class="compared">
+<h2>本物のエージェントで</h2>
+<p>上の Mac で、2026 年 12 月 22 日に測りました。ほかのプログラムが忙しく動いていて、負荷平均は 300 ほどでした。<code>kiai compare</code> で、Claude と Codex に同じタスクを同時に頼みました。小さな Python のプログラム（<code>wordfreq.py</code>）にコマンドラインを足し、試験も書くタスクです。</p>
+<table><thead><tr><th></th><th>Claude</th><th>Codex</th></tr></thead><tbody><tr><td>タスクを作ってから最初の出来事まで</td><td>9 秒</td><td>13 秒</td></tr><tr><td>タスクを作ってから終わるまで</td><td>121 秒</td><td>102 秒</td></tr><tr><td>トークン</td><td>436,721</td><td>134,310</td></tr><tr><td>エージェントが伝えた費用</td><td>0.60 ドル</td><td>伝えない</td></tr><tr><td>終わったあとの試験（<code>python3 -m unittest</code>）</td><td>29 通る（うち 18 が新しい）</td><td>19 通る（うち 8 が新しい）</td></tr><tr><td>変更</td><td>2 ファイル、+241 −1</td><td>2 ファイル、+120</td></tr></tbody></table>
+<p>そのあと、ローカルモデル（Nemotron-Labs Cascade-3-30B-A3B。設定の節で測ったもの）がそれぞれの作業を確かめました（2 つ同時に）。試験を走らせ、手でもプログラムを動かして、どちらも通しました（<code>VERDICT: PASS</code>）。</p>
+<table><thead><tr><th></th><th>Claude の作業の確認</th><th>Codex の作業の確認</th></tr></thead><tbody><tr><td>タスクを作ってから終わるまで</td><td>301 秒</td><td>287 秒</td></tr><tr><td>ツールの呼び出し</td><td>33 回</td><td>33 回</td></tr><tr><td>使った文脈</td><td>12,941 トークン</td><td>11,836 トークン</td></tr><tr><td>費用</td><td>なし（このコンピュータで動く）</td><td>なし</td></tr></tbody></table>
+<p>確認の最初の 1 分ほどはモデルの読み込みで、負荷平均は 25〜30 でした。1 回目は、読み込み中のサーバーを別のプロジェクトのカーネルが止めてしまいました（<a href="https://github.com/Rhizobium-gits/kiai-emacs/issues/63">#63</a>）。これは直しました。</p>
+<p>kiAI 自身にかかる時間は <code>scripts/bench-kernel.el</code> で測りました。</p>
+<ul><li>エージェントには <code>scripts/fake-agent.py</code> を使います（AI は使いません）。これは自分だけで答えに 4.1 秒かかります。</li><li>数字は 3 回の範囲です。負荷平均は 28〜48（10 コア）でした。</li></ul>
+<table><thead><tr><th>カーネルの起動</th><th>0.24〜0.25 秒</th></tr></thead><tbody><tr><td>Emacs からカーネルへの 1 回の呼び出し</td><td>0.1〜0.2 ms（200 回の中央値。90% は 0.7〜1.4 ms 以内）</td></tr><tr><td>端末からの <code>kiai status</code></td><td>0.23〜0.33 秒（7 回の中央値）</td></tr><tr><td>タスクを作ってから最初の出来事まで</td><td>110〜171 ms（10 回の中央値）</td></tr><tr><td>タスクを作ってから終わるまで（エージェントの 4.1 秒を除く）</td><td>0.23〜0.35 秒（10 回の中央値）：worktree・エージェントの起動・ACP</td></tr><tr><td>8 つ同時に作って、全部終わるまで</td><td>9.3〜9.7 秒</td></tr></tbody></table>
+<p>タスクの時間のほとんどは、エージェント自身のものです。自分のコンピュータで測るには：</p>
+<pre><code>emacs -Q --batch -L emacs -L emacs/lisp -l scripts/bench-kernel.el</code></pre>
+<p>Gemini はまだ測っていません。この Mac で CLI にログインしていなかったためです。</p>
 </section>
 </main>
 <footer><div class="wrap"><p>Copyright © 2026 Auralune. kiAI Emacs はフリーソフトウェアです（GNU GPL 第 3 版以降）。GNU Emacs のディストリビューションで、GNU プロジェクトの一部ではありません。</p><p>このサイトは site/build.el（Emacs Lisp）が書いています。</p></div></footer>

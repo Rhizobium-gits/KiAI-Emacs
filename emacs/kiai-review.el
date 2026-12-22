@@ -26,7 +26,7 @@
 ;; a review comment.  The agent works on the pull request's head commit
 ;; in a worktree of its own, runs the tests, reads the diff against
 ;; where the branch left its base, and changes nothing.  Who reviews is
-;; chosen as for a check (`kiai-autopilot-pick'): the model on this Mac
+;; chosen as for a check (`kiai-autopilot-pick'): the model on this computer
 ;; when it is free, so a review spends no cloud tokens.
 ;;
 ;; With :review (:watch t), the kernel looks at the open pull requests
@@ -184,7 +184,7 @@ as kiAI saw them, not as the reviewer said."
             (buf (generate-new-buffer " *kiai-review-test*"))
             (default-directory (file-name-as-directory dir)))
         (make-process
-         :name "kiai-review-test" :buffer buf :command (list "/bin/zsh" "-lc" test)
+         :name "kiai-review-test" :buffer buf :command (kiai-shell-args test t)
          :connection-type 'pipe :noquery t
          :sentinel (lambda (p _e)
                      (unless (process-live-p p)

@@ -146,15 +146,129 @@ For programs whose output encoding is not known (stdout of batch Emacs)."
   (let ((a (kiai-json-write (vector s))))
     (substring a 1 -1)))
 
+;;;; Other systems
+
+;; kiAI runs on macOS, GNU/Linux and MS-Windows.  What differs between
+;; them is here: how to reach a kernel, how to run a shell command, and
+;; how to start a program that outlives the Emacs that started it.
+
+(defun kiai-unix-sockets-p ()
+  "Non-nil if kernels listen on Unix-domain sockets here.
+Where this Emacs has none (MS-Windows), or KIAI_TCP is set to anything
+but 0, a kernel listens on a TCP port of 127.0.0.1 instead: its socket
+file then holds the port and a secret that every connection must give
+first, and only you can read it."
+  (and (member (getenv "KIAI_TCP") '(nil "" "0"))
+       (featurep 'make-network-process '(:family local))))
+
+(defun kiai--tcp-endpoint (socket)
+  "The (PORT . SECRET) that SOCKET holds, if a kernel listens on TCP."
+  (when (file-regular-p socket)
+    (with-temp-buffer
+      (insert-file-contents socket)
+      ;; The whole secret, or a file still being written: then not yet.
+      (when (looking-at "kiai-tcp \\([0-9]+\\) \\([0-9a-f]\\{64\\}\\)$")
+        (cons (string-to-number (match-string 1)) (match-string 2))))))
+
+(defun kiai-tcp-secret ()
+  "A new secret for a kernel that listens on TCP: 64 hex digits."
+  (secure-hash 'sha256 (format "%s %s %s %s %s" (random t) (random) (float-time) (emacs-pid)
+                               (and (file-readable-p "/dev/urandom")
+                                    (with-temp-buffer
+                                      (set-buffer-multibyte nil)
+                                      (insert-file-contents-literally "/dev/urandom" nil nil 32)
+                                      (buffer-string))))))
+
+(defun kiai-write-private-file (file text)
+  "Write TEXT to FILE, which only you may read.
+It is written beside FILE and then renamed, so that no one reads half
+of it."
+  (let ((modes (default-file-modes))
+        (tmp (format "%s.%d.tmp" file (emacs-pid))))
+    (unwind-protect
+        (progn (set-default-file-modes #o600)
+               (let ((coding-system-for-write 'utf-8-unix))
+                 (with-temp-file tmp (insert text)))
+               (rename-file tmp file t))
+      (set-default-file-modes modes)
+      (when (file-exists-p tmp) (delete-file tmp)))))
+
+(defun kiai-open-connection (socket name &rest props)
+  "Connect to the kernel at SOCKET; return the network process NAME.
+PROPS go to `make-network-process' (:filter, :sentinel, :coding...)."
+  (let ((tcp (kiai--tcp-endpoint socket)))
+    (if (null tcp)
+        (apply #'make-network-process :name name :family 'local :service socket props)
+      (let ((p (apply #'make-network-process :name name :family 'ipv4 :host "127.0.0.1"
+                      :service (car tcp) props)))
+        (process-send-string p (concat (kiai-json-write (list :jsonrpc "2.0" :method "hello"
+                                                              :params (list :secret (cdr tcp))))
+                                       "\n"))
+        p))))
+
+(defun kiai-shell-args (command &optional login)
+  "The program and arguments that run the shell COMMAND.
+With LOGIN, in a login shell, which sets PATH as a terminal does: zsh
+on macOS, bash (or sh) on GNU/Linux.  On MS-Windows, `shell-file-name'."
+  (cond ((eq system-type 'windows-nt) (list shell-file-name shell-command-switch command))
+        ((not login) (list "/bin/sh" "-c" command))
+        (t (list (cond ((and (eq system-type 'darwin) (file-executable-p "/bin/zsh")) "/bin/zsh")
+                       ((executable-find "bash"))
+                       (t "/bin/sh"))
+                 "-lc" command))))
+
+(defun kiai--w32-quote (arg)
+  "ARG quoted for a command line of MS-Windows, as its C runtime reads it."
+  (if (and (not (string-empty-p arg)) (not (string-match-p "[ \t\"]" arg)))
+      arg
+    (concat "\""
+            (replace-regexp-in-string
+             "\\(\\\\*\\)\\(\"\\|\\'\\)"
+             (lambda (m) (let ((bs (match-string 1 m)))
+                           (concat bs bs (if (string-empty-p (match-string 2 m)) "" "\\\""))))
+             arg t t)
+            "\"")))
+
+(defun kiai-spawn-detached (program args log &optional pid-file)
+  "Start PROGRAM with ARGS apart from this Emacs, and return at once.
+It keeps running when this Emacs exits.  Its output goes to the file
+LOG; with PID-FILE, its process id is written there.  SIGPIPE and
+SIGHUP are ignored: a batch Emacs would die of SIGPIPE when a client
+hangs up while it writes, instead of getting an error it can handle."
+  (make-directory (file-name-directory log) t)
+  (if (eq system-type 'windows-nt)
+      ;; Start-Process gives it a console of its own, hidden, so that it
+      ;; outlives the window it was started from.  The script goes in
+      ;; encoded, out of reach of any quoting.
+      (let* ((q (lambda (s) (concat "'" (string-replace "'" "''" s) "'")))
+             (script (format "$p = Start-Process -FilePath %s -ArgumentList %s -WindowStyle Hidden -PassThru -RedirectStandardOutput %s -RedirectStandardError %s%s"
+                             (funcall q (convert-standard-filename program))
+                             (funcall q (mapconcat #'kiai--w32-quote args " "))
+                             (funcall q (concat log ".out")) (funcall q log)
+                             (if pid-file (format "; Set-Content -Path %s -Value $p.Id" (funcall q pid-file)) ""))))
+        (call-process "powershell.exe" nil nil nil "-NoProfile" "-NonInteractive" "-EncodedCommand"
+                      (base64-encode-string (encode-coding-string script 'utf-16le) t)))
+    ;; Ignoring SIGHUP, it outlives the terminal; &: sh returns at once.
+    ;; Not nohup: the one of GNU/Linux sets SIGPIPE back to its default.
+    (apply #'call-process "/bin/sh" nil nil nil "-c"
+           (format "trap '' HUP PIPE; \"$0\" \"$@\" >>%s 2>&1 </dev/null &%s"
+                   (shell-quote-argument log)
+                   (if pid-file (format " echo $! >%s" (shell-quote-argument pid-file)) ""))
+           program args)))
+
+(defun kiai-prefer-utf-8 ()
+  "On MS-Windows, read and write UTF-8 unless told otherwise.
+Elsewhere the system's language already says UTF-8."
+  (when (eq system-type 'windows-nt)
+    (prefer-coding-system 'utf-8)))
+
 ;;;; The kernel
 
 (defun kiai-socket-live-p (socket)
   "Non-nil if a kernel is listening on SOCKET."
   (and (file-exists-p socket)
        (condition-case nil
-           (progn (delete-process (make-network-process
-                                   :name "kiai-probe" :family 'local :service socket
-                                   :noquery t))
+           (progn (delete-process (kiai-open-connection socket "kiai-probe" :noquery t))
                   t)
          (error nil))))
 
@@ -168,17 +282,10 @@ For programs whose output encoding is not known (stdout of batch Emacs)."
 (defun kiai-start-kernel (root)
   "Start the kernel of ROOT in the background, detached from this Emacs.
 It keeps running when this Emacs exits; `kiai stop' or the board stops it."
-  (let ((log (kiai-log-file root)))
-    (make-directory (file-name-directory log) t)
-    ;; nohup: it outlives the terminal; &: sh returns at once, and the
-    ;; kernel is left in a process group of its own.  SIGPIPE is ignored:
-    ;; a batch Emacs would die of it when a client hangs up while the
-    ;; kernel writes to it, instead of getting an error it can handle.
-    ;; The kernel speaks the editor's language (KIAI_LANG).
-    (let ((process-environment (cons (format "KIAI_LANG=%s" (kiai-i18n-current)) process-environment)))
-     (apply #'call-process "/bin/sh" nil nil nil "-c"
-           (format "trap '' PIPE; nohup \"$0\" \"$@\" >>%s 2>&1 </dev/null &" (shell-quote-argument log))
-           (kiai-kernel-command root)))))
+  ;; The kernel speaks the editor's language (KIAI_LANG).
+  (let ((process-environment (cons (format "KIAI_LANG=%s" (kiai-i18n-current)) process-environment))
+        (command (kiai-kernel-command root)))
+    (kiai-spawn-detached (car command) (cdr command) (kiai-log-file root))))
 
 (defun kiai-ensure-kernel (dir &optional init timeout)
   "Return (ROOT . SOCKET) for the project at DIR, starting its kernel if needed.
@@ -199,8 +306,8 @@ Blocks; for the command line and the MCP server.  Signals `error' with the
 kernel's message when the call fails."
   (let* ((buf "") result err done
          (proc (condition-case e
-                   (make-network-process
-                    :name "kiai-rpc" :family 'local :service socket :noquery t
+                   (kiai-open-connection
+                    socket "kiai-rpc" :noquery t
                     :coding 'utf-8-unix
                     :filter (lambda (_p s)
                               (setq buf (concat buf s))

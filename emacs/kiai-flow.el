@@ -202,7 +202,10 @@ oldest first; opening it marks it seen."
       (dolist (d (directory-files dir t "\\`[^.]"))
         (let ((f (expand-file-name "workspace" d)))
           (when (file-readable-p f)
-            (let ((root (kiai--normalize (with-temp-buffer (insert-file-contents f) (string-trim (buffer-string))))))
+            (let ((root (kiai--normalize (with-temp-buffer
+                                                     (let ((coding-system-for-read 'utf-8-unix))
+                                                       (insert-file-contents f))
+                                                     (string-trim (buffer-string))))))
               (when (and (file-directory-p root) (not (assoc root kiai--conns)))
                 (push root out)))))))
     (sort out #'string<)))

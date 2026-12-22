@@ -29,7 +29,7 @@
 ;; in config.eld, the agents named in :agents get two more tools,
 ;; brain_search and brain_read, and you get `kiai-brain-search'.  kiAI
 ;; only reads the notes; it never writes to them.  Unless :agents says
-;; otherwise, only the model on this Mac may read them, so your notes do
+;; otherwise, only the model on this computer may read them, so your notes do
 ;; not leave the Mac until you name an agent in the cloud.
 ;;
 ;; The search needs no index: it reads the notes each time.  A word
@@ -65,7 +65,7 @@
           :limit (let ((n (plist-get b :limit))) (if (and (natnump n) (> n 0)) n 5)))))
 
 (defun kiai-brain--on-this-mac-p (agent)
-  "Non-nil if AGENT is the model on this Mac, by name or by :builtin."
+  "Non-nil if AGENT is the model on this computer, by name or by :builtin."
   (or (equal agent "local")
       (equal (plist-get (plist-get (plist-get kiai-kernel--config :agents) (intern (concat ":" agent))) :builtin)
              "local")))
