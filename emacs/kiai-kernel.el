@@ -223,24 +223,49 @@
       (kiai-kernel--git wt "merge" "--abort")
       (concat (kiai-kernel--err r) (kiai-kernel--out r)))))
 
+(defconst kiai-kernel-artifacts
+  '("__pycache__/" "*.pyc" "*.pyo" ".pytest_cache/" ".mypy_cache/" ".ruff_cache/"
+    ".venv/" "node_modules/" ".DS_Store" "*.elc")
+  "What tests and builds leave behind; the default of the `:artifacts' setting.
+A name ending in / is a directory, at any depth.")
+
+(defun kiai-kernel--artifact-pathspecs ()
+  "Pathspecs that leave out the new files named in `:artifacts'."
+  (cons "."
+        (mapcar (lambda (name)
+                  (if (string-suffix-p "/" name)
+                      (format ":(exclude,glob)**/%s**" name)
+                    (format ":(exclude,glob)**/%s" name)))
+                (seq-filter #'stringp (plist-get kiai-kernel--config :artifacts)))))
+
+(defun kiai-kernel--git-stage (wt &optional intent)
+  "Stage what changed in WT, leaving out new build artifacts.
+A file the project already tracks is staged even if it is named like
+one.  With INTENT, new files are only noted (git add -N), so that a
+diff shows them."
+  (unless intent (kiai-kernel--git wt "add" "-u"))
+  (apply #'kiai-kernel--git wt "add" "-A" (append (and intent '("-N")) '("--")
+                                                 (kiai-kernel--artifact-pathspecs))))
+
 (defun kiai-kernel--git-auto-commit (wt agent message)
-  "Commit everything the agent changed in WT.  The author names the agent."
+  "Commit everything the agent changed in WT.  The author names the agent.
+New build artifacts are left out (`:artifacts')."
   (unless (string-empty-p (kiai-kernel--out (kiai-kernel--git wt "status" "--porcelain")))
-    (kiai-kernel--git wt "add" "-A")
+    (kiai-kernel--git-stage wt)
     (kiai-kernel--ok (kiai-kernel--git wt "-c" (format "user.name=%s via kiAI" agent)
                                        "-c" "user.email=kiai@localhost"
                                        "commit" "-q" "--no-verify" "-m" message))))
 
 (defun kiai-kernel--git-diff (wt base)
   "Diff from BASE to WT, with uncommitted and untracked files."
-  (kiai-kernel--git wt "add" "-A" "-N")
+  (kiai-kernel--git-stage wt t)
   (nth 1 (kiai-kernel--git wt "diff" "--no-color" "--no-ext-diff" base)))
 
 (defun kiai-kernel--empty-diffstat ()
   (list :files 0 :insertions 0 :deletions 0 :paths []))
 
 (defun kiai-kernel--git-diffstat (wt base)
-  (kiai-kernel--git wt "add" "-A" "-N")
+  (kiai-kernel--git-stage wt t)
   (let ((files 0) (ins 0) (del 0) paths)
     (dolist (line (split-string (nth 1 (kiai-kernel--git wt "diff" "--numstat" base)) "\n" t))
       (let ((f (split-string line "\t")))
@@ -276,6 +301,7 @@
    ;; Who checks the work of the other agents when it ends with changes:
    ;; "auto" is the model on this Mac when it can run (see kiai-team.el).
    :verify "auto"
+   :artifacts kiai-kernel-artifacts
    ;; `kiai auto': a goal to a merged pull request (see kiai-autopilot.el).
    :auto (list :github "auto" :merge "ai" :rounds 3)
    :agents

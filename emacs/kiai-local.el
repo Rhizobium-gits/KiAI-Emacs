@@ -84,6 +84,7 @@
           :thinking (eq (plist-get l :thinking) t)
           :idle (or (plist-get l :idle) 15)
           :steps (or (plist-get l :steps) 60)
+          :check-steps (or (plist-get l :check-steps) 30)
           :temperature (or (plist-get l :temperature) 0.6)
           :args (append (plist-get l :args) nil))))
 
@@ -373,11 +374,10 @@ CALLBACK gets (RESULT ERROR)."
        (let ((sid (kiai-kernel--short-id "lc-")))
          (puthash sid (list :cwd (kiai-kernel--str params :cwd) :messages nil
                             :process nil :cancelled nil :always nil
-                            ;; A verifier or a judge reads and runs, and changes nothing.
-                            :banned (and (member (plist-get (kiai-kernel--task (alist-get 'task (kiai-local--conn-meta conn)))
-                                                            :role)
-                                                 '("verifier" "judge"))
-                                         (list "write_file" "edit_file")))
+                            ;; A verifier or a judge reads and runs, and changes
+                            ;; nothing: no files, and no records it did not open.
+                            :banned (and (kiai-local--checker-p (alist-get 'task (kiai-local--conn-meta conn)))
+                                         (list "write_file" "edit_file" "memory_update")))
                   (kiai-kernel--conn-sessions conn))
          (funcall answer (list :sessionId sid))))
       ("session/prompt" (kiai-local--prompt conn params callback))
@@ -411,6 +411,7 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
         (plist-put s :cancelled nil)
         (plist-put s :stats (list :steps 0 :in 0 :new 0 :out 0 :prefill-ms 0 :gen-ms 0 :start (float-time)))
         (plist-put s :recorded 0)
+        (plist-put s :wrapping nil)
         (cl-incf kiai-local--busy)
         (kiai-local-ensure-server
          (lambda (err)
@@ -442,9 +443,18 @@ CONN is the local agent; this is what an ACP agent would send."
 CONN is the local agent, SID the session id, TASK the task id; DONE is
 called with (RESULT ERROR) when the turn ends."
   (let* ((st (plist-get s :stats))
-         (settings (kiai-local-settings)))
-    (if (>= (plist-get st :steps) (plist-get settings :steps))
-        (kiai-local--finish conn sid s done "max_turn_requests")
+         (settings (kiai-local-settings))
+         (limit (plist-get settings (if (kiai-local--checker-p task) :check-steps :steps))))
+    (cond
+     ((plist-get s :wrapping)
+      (kiai-local--finish conn sid s done "max_turn_requests"))
+     (t
+      (when (>= (plist-get st :steps) limit)
+        ;; Out of steps: one last request, with no tools, for the answer.
+        ;; The tools are still sent, so the prompt cache stays whole.
+        (plist-put s :wrapping t)
+        (plist-put s :messages (append (plist-get s :messages)
+                                       (list (list :role "user" :content (kiai-local--wrap-up-text task limit))))))
       (plist-put st :steps (1+ (plist-get st :steps)))
       (kiai-local--complete
        conn sid s settings
@@ -453,12 +463,28 @@ called with (RESULT ERROR) when the turn ends."
           ((plist-get s :cancelled) (funcall done (list :stopReason "cancelled") nil))
           (err (funcall done nil err))
           (t
-           (plist-put s :messages (append (plist-get s :messages) (list msg)))
            (let ((calls (append (plist-get msg :tool_calls) nil)))
-             (if (null calls)
-                 (kiai-local--finish conn sid s done "end_turn")
-               (kiai-local--do-calls conn sid s task calls
-                                     (lambda () (kiai-local--step conn sid s task done))))))))))))
+             (when (and calls (plist-get s :wrapping))
+               ;; Calls it may no longer make: keep only what it said.
+               (setq msg (list :role "assistant" :content (or (plist-get msg :content) ""))
+                     calls nil))
+             (plist-put s :messages (append (plist-get s :messages) (list msg)))
+             (cond
+              ((and (plist-get s :wrapping)
+                    (string-empty-p (string-trim (or (plist-get msg :content) ""))))
+               (kiai-local--finish conn sid s done "max_turn_requests"))
+              ((null calls) (kiai-local--finish conn sid s done "end_turn"))
+              (t (kiai-local--do-calls conn sid s task calls
+                                       (lambda () (kiai-local--step conn sid s task done))))))))))))))
+
+(defun kiai-local--wrap-up-text (task limit)
+  "Return the request for an answer, to the model of TASK at its limit.
+LIMIT is the number of steps it had."
+  (concat (format "You have used the %d steps of this turn, so no more tools can run. Give your answer now, from what you have found." limit)
+          (pcase (plist-get (kiai-kernel--task task) :role)
+            ("verifier" " Start it with `VERDICT: PASS` or `VERDICT: FAIL`.")
+            ("judge" " Start it with `MERGE: YES` or `MERGE: NO`.")
+            (_ " Say what is done and what is not."))))
 
 (defun kiai-local--finish (conn sid s done reason)
   "End the turn of session S with REASON, noting how fast the model was.
@@ -489,6 +515,7 @@ with (MESSAGE ERROR)."
                 (list :model "local"
                       :messages (vconcat (plist-get s :messages))
                       :tools (vconcat (kiai-local--tool-specs (plist-get s :banned)))
+                      :tool_choice (if (plist-get s :wrapping) "none" "auto")
                       :stream t
                       :stream_options (list :include_usage t)
                       :temperature (plist-get settings :temperature)

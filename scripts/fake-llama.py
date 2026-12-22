@@ -33,6 +33,9 @@ role kiAI gives it) tries `ls -la`, runs `echo tests-ok` and answers
 "VERDICT: FAIL".  "auto-check" plays an autopilot run: it writes
 hello.txt, and again when told of problems; its verifier passes it only
 once it says "fixed", and its judge says merge only once it says "judged".
+"wander-check" writes hello.txt and leaves __pycache__/hello.pyc behind;
+its verifier tries `memory_update`, then looks things up by turns without
+end, and answers "VERDICT: PASS" only when the request allows no tools.
 The last request body is kept in FAKE_LLAMA_LOG, if that is set.
 """
 
@@ -49,11 +52,23 @@ def chunk(delta=None, finish=None, **extra):
     return c
 
 
-def answer(messages):
-    """The chunks that answer MESSAGES."""
+def answer(messages, choice="auto"):
+    """The chunks that answer MESSAGES, with the tool_choice CHOICE."""
     last = messages[-1]
     first = next(m["content"] for m in messages if m["role"] == "user")
     tools_done = sum(1 for m in messages if m["role"] == "tool")
+    if "wander-check" in first and "Role: **verifier**" in first:
+        if choice == "none":
+            return text_answer("VERDICT: PASS\nhello.txt is there.")
+        if tools_done == 0:
+            return tool_call("memory_update", json.dumps({"id": "I1", "status": "resolved"}), len(messages))
+        name = ["memory_search", "task_list", "project_brief"][tools_done % 3]
+        return tool_call(name, json.dumps({"query": "hello"} if name == "memory_search" else {}), len(messages))
+    if "wander-check" in first and last["role"] == "user":
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello\n"}), len(messages))
+    if "wander-check" in first and tools_done == 1:
+        return tool_call("write_file", json.dumps({"path": "__pycache__/hello.pyc", "content": "built\n"}),
+                         len(messages))
     if "Role: **judge**" in first:
         if last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
@@ -149,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        chunks = answer(req["messages"])
+        chunks = answer(req["messages"], req.get("tool_choice", "auto"))
         chunks.append(chunk(usage={"prompt_tokens": 120, "completion_tokens": 12, "total_tokens": 132},
                             timings={"prompt_n": 120, "prompt_ms": 300.0, "predicted_n": 12, "predicted_ms": 400.0}))
         for c in chunks:
