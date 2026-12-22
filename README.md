@@ -27,6 +27,7 @@
 - [Configuration](#configuration)
 - [How it works](#how-it-works)
 - [Compared with other editors](#compared-with-other-editors)
+- [With real agents](#with-real-agents)
 - [Command line](#command-line)
 - [Upgrading from 0.3](#upgrading-from-03)
 - [Known issues](#known-issues)
@@ -663,6 +664,62 @@ swiftc -O -o /tmp/bench-editors scripts/bench-editors.swift
 ```
 
 
+# With real agents
+Measured on the Mac above on 22 December 2026, while other programs kept it
+busy. `kiai compare` gave one task to Claude and Codex at once: to add a
+command line to a small Python program (`wordfreq.py`), with tests. The load
+average was about 300.
+
+| | Claude | Codex |
+|---|---|---|
+| First event after the task was made | 9 s | 13 s |
+| Task made to done | 121 s | 102 s |
+| Tokens | 436,721 | 134,310 |
+| Cost the agent reported | $0.60 | none reported |
+| Tests afterwards (`python3 -m unittest`) | 29 pass, 18 of them new | 19 pass, 8 of them new |
+| Changes | 2 files, +241 −1 | 2 files, +120 |
+
+The local model (Nemotron-Labs Cascade-3-30B-A3B, as measured under
+Configuration) then checked each piece of work, the two checks at once. It ran the tests and the program by hand, and
+passed both (`VERDICT: PASS`):
+
+| | Check of Claude's work | Check of Codex's work |
+|---|---|---|
+| Task made to done | 301 s | 287 s |
+| Tool calls | 33 | 33 |
+| Context used | 12,941 tokens | 11,836 tokens |
+| Cost | none: it ran on this computer | none |
+
+The first minute of the checks was the model loading; the load average was
+25–30. The first time, the server was stopped as it loaded by the kernel
+of another project ([#63]); that is fixed.
+
+kiAI's own share was measured with `scripts/bench-kernel.el`, which uses
+`scripts/fake-agent.py` as the agent: no AI. The pretend agent takes 4.1 s
+to answer by itself. Each figure is the range over three runs, at load
+averages of 28 to 48 on 10 cores:
+
+| | |
+|---|---|
+| A kernel starts | 0.24–0.25 s |
+| A call to the kernel, from Emacs | 0.1–0.2 ms (median of 200; 90% within 0.7–1.4 ms) |
+| `kiai status`, from a terminal | 0.23–0.33 s (median of 7) |
+| Task made to its first event | 110–171 ms (median of 10) |
+| Task made to done, less the agent's 4.1 s | 0.23–0.35 s (median of 10): the worktree, the agent's start, ACP |
+| 8 tasks made at once, to all done | 9.3–9.7 s |
+
+Nearly all the time of a task is the agent's own. To measure on your
+computer:
+
+```sh
+emacs -Q --batch -L emacs -L emacs/lisp -l scripts/bench-kernel.el
+```
+ Gemini has not been
+measured: its CLI was not logged in on this Mac.
+
+[#63]: https://github.com/Rhizobium-gits/kiai-emacs/issues/63
+
+
 # Command line
 ```
 kiai edit [PATH...] [-t]            open in kiAI Emacs, the app on macOS (-t: in this terminal)
@@ -708,10 +765,10 @@ the README and `etc/NEWS`; run `site/build.sh` after changing a command.
 - On GNU/Linux and MS-Windows, kiAI has been run only in GitHub Actions, with
   the stand-ins for the agents, not with real agents. There is no app there:
   `kiai edit` starts Emacs with kiAI's init directory.
-- The kernel has been tested with test agents (`scripts/fake-agent.py`,
-  `scripts/fake-llama.py` and a stand-in for the Codex CLI) and with a real
-  local model (Nemotron-Labs Cascade-3-30B-A3B), not yet with Claude, Codex and
-  Gemini themselves.
+- Claude and Codex have been used for real on macOS, on one task each
+  (see [With real agents](#with-real-agents)); Gemini not yet. The tests use
+  stand-ins (`scripts/fake-agent.py`, `scripts/fake-llama.py` and one for the
+  Codex CLI).
 - A review by the local model can name problems that are not there: check
   what it found before you act on it.
 - A conversation is not resumed after the kernel restarts; a new session starts

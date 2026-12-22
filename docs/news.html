@@ -98,11 +98,29 @@ a server still loading, and kiAI waits for it.  kiAI no longer stops, as
 idle, a server that is starting.  [#60, #62]
 
 +++
+*** Kernels of other projects no longer stop the server in use.
+Every kernel stops the shared server once no one has used it for ':idle'
+minutes, but saw only its own tasks: it could stop the server while
+another project's task waited for the model to load, or to answer.  A
+kernel now marks the server as used each minute while it waits on it.
+A task whose server someone stopped fails within half a minute, not
+after ':start-wait'.  [#64]
+
++++
 *** A check whose model cannot run runs the project's tests.
 When the local model cannot run, a check of finished work runs the
 ':test' command itself.  Failing tests fail the check; passing tests
 give no verdict, since no one read the code.  [#60]
 
+
+** Measuring
+
++++
+*** 'scripts/bench-kernel.el' measures kiAI's own time, with no AI.
+It starts a kernel with the pretend agent and times a call to the
+kernel, 'kiai status', and tasks made one at a time and eight at once.
+The README gives its figures, and those of Claude and Codex on one task
+with the local model checking their work.  [#59]
 
 * Changes in kiAI Emacs 0.5
 

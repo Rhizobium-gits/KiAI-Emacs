@@ -62,6 +62,7 @@
     ("Source" . "ソース")
     ("Introduction" . "はじめに") ("Features" . "できること")
     ("Compared with other editors" . "他のエディタとの比べ")
+    ("With real agents" . "本物のエージェントで")
     ("Version %s" . "版 %s")
     ("Install kiAI Emacs" . "kiAI Emacs を入れる")
     ("Command catalog (PDF)" . "コマンド一覧（PDF）")
@@ -457,7 +458,8 @@ PREFIX goes before each key."
                   (kiai-site--between readme "](docs/screenshot.png)\n" "\n## ")))
          (features (if en (kiai-site--section readme "Features")
                      (kiai-site--section readme "できること")))
-         (compared (kiai-site--section readme (if en "Compared with other editors" "他のエディタとの比べ"))))
+         (compared (kiai-site--section readme (if en "Compared with other editors" "他のエディタとの比べ")))
+         (real (kiai-site--section readme (if en "With real agents" "本物のエージェントで"))))
     (concat
      "<div class=\"lead\">\n<section class=\"intro\">\n"
      (format "<h1>%s</h1>\n" (kiai-site--t "Introduction"))
@@ -479,6 +481,9 @@ PREFIX goes before each key."
      "\n</section>\n"
      (format "<section class=\"compared\">\n<h2>%s</h2>\n" (kiai-site--t "Compared with other editors"))
      (kiai-site--md compared refs)
+     "\n</section>\n"
+     (format "<section class=\"compared\">\n<h2>%s</h2>\n" (kiai-site--t "With real agents"))
+     (kiai-site--md real refs)
      "\n</section>")))
 
 (defun kiai-site--download ()

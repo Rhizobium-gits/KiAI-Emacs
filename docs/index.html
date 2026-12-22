@@ -42,6 +42,21 @@
 <pre><code>swiftc -O -o /tmp/bench-editors scripts/bench-editors.swift
 /tmp/bench-editors 5</code></pre>
 </section>
+<section class="compared">
+<h2>With real agents</h2>
+<p>Measured on the Mac above on 22 December 2026, while other programs kept it busy. <code>kiai compare</code> gave one task to Claude and Codex at once: to add a command line to a small Python program (<code>wordfreq.py</code>), with tests. The load average was about 300.</p>
+<table><thead><tr><th></th><th>Claude</th><th>Codex</th></tr></thead><tbody><tr><td>First event after the task was made</td><td>9 s</td><td>13 s</td></tr><tr><td>Task made to done</td><td>121 s</td><td>102 s</td></tr><tr><td>Tokens</td><td>436,721</td><td>134,310</td></tr><tr><td>Cost the agent reported</td><td>$0.60</td><td>none reported</td></tr><tr><td>Tests afterwards (<code>python3 -m unittest</code>)</td><td>29 pass, 18 of them new</td><td>19 pass, 8 of them new</td></tr><tr><td>Changes</td><td>2 files, +241 −1</td><td>2 files, +120</td></tr></tbody></table>
+<p>The local model (Nemotron-Labs Cascade-3-30B-A3B, as measured under Configuration) then checked each piece of work, the two checks at once. It ran the tests and the program by hand, and passed both (<code>VERDICT: PASS</code>):</p>
+<table><thead><tr><th></th><th>Check of Claude's work</th><th>Check of Codex's work</th></tr></thead><tbody><tr><td>Task made to done</td><td>301 s</td><td>287 s</td></tr><tr><td>Tool calls</td><td>33</td><td>33</td></tr><tr><td>Context used</td><td>12,941 tokens</td><td>11,836 tokens</td></tr><tr><td>Cost</td><td>none: it ran on this computer</td><td>none</td></tr></tbody></table>
+<p>The first minute of the checks was the model loading; the load average was 25–30. The first time, the server was stopped as it loaded by the kernel of another project (<a href="https://github.com/Rhizobium-gits/kiai-emacs/issues/63
+
+">#63</a>); that is fixed.</p>
+<p>kiAI's own share was measured with <code>scripts/bench-kernel.el</code>, which uses <code>scripts/fake-agent.py</code> as the agent: no AI. The pretend agent takes 4.1 s to answer by itself. Each figure is the range over three runs, at load averages of 28 to 48 on 10 cores:</p>
+<table><thead><tr><th>A kernel starts</th><th>0.24–0.25 s</th></tr></thead><tbody><tr><td>A call to the kernel, from Emacs</td><td>0.1–0.2 ms (median of 200; 90% within 0.7–1.4 ms)</td></tr><tr><td><code>kiai status</code>, from a terminal</td><td>0.23–0.33 s (median of 7)</td></tr><tr><td>Task made to its first event</td><td>110–171 ms (median of 10)</td></tr><tr><td>Task made to done, less the agent's 4.1 s</td><td>0.23–0.35 s (median of 10): the worktree, the agent's start, ACP</td></tr><tr><td>8 tasks made at once, to all done</td><td>9.3–9.7 s</td></tr></tbody></table>
+<p>Nearly all the time of a task is the agent's own. To measure on your computer:</p>
+<pre><code>emacs -Q --batch -L emacs -L emacs/lisp -l scripts/bench-kernel.el</code></pre>
+<p>Gemini has not been measured: its CLI was not logged in on this Mac.</p>
+</section>
 </main>
 <footer><div class="wrap"><p>Copyright © 2026 Auralune. kiAI Emacs is free software: GNU GPL, version 3 or later. It is a distribution of GNU Emacs, not part of the GNU Project.</p><p>This site is written by site/build.el, in Emacs Lisp.</p></div></footer>
 </body>
