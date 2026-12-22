@@ -994,7 +994,9 @@
  "Buscar en mis notas..."
 
  "Search your own notes (Obsidian or another folder), read only"
- "Buscar en tus propias notas (Obsidian u otra carpeta), solo lectura")
+ "Buscar en tus propias notas (Obsidian u otra carpeta), solo lectura"
+ "Local model: the reply ran past %d tokens and was cut off"
+ "Modelo local: la respuesta pasó de %d tokens y se cortó")
 
 (provide 'kiai-i18n-es)
 ;;; kiai-i18n-es.el ends here

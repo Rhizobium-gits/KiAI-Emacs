@@ -993,7 +993,9 @@
  "自分のノートを検索..."
 
  "Search your own notes (Obsidian or another folder), read only"
- "自分のノート（Obsidian などのフォルダ）を検索する。読むだけ")
+ "自分のノート（Obsidian などのフォルダ）を検索する。読むだけ"
+ "Local model: the reply ran past %d tokens and was cut off"
+ "ローカルモデル：返事が %d トークンを超えたので打ち切りました")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

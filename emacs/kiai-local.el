@@ -88,6 +88,7 @@
           :start-wait (or (plist-get l :start-wait) 15)
           :steps (or (plist-get l :steps) 60)
           :check-steps (or (plist-get l :check-steps) 30)
+          :max-tokens (or (plist-get l :max-tokens) 8192)
           :temperature (or (plist-get l :temperature) 0.6)
           :args (append (plist-get l :args) nil))))
 
@@ -517,6 +518,7 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
         (plist-put s :wrapping nil)
         (plist-put s :made-room nil)
         (plist-put s :reasked nil)
+        (plist-put s :cut nil)
         (plist-put s :refusals 0)
         (when (kiai-local--nearly-full-p s (kiai-local-settings))
           ;; A new turn in a full conversation: what the tools said in
@@ -632,13 +634,35 @@ the turn ends."
        (kiai-local--ask conn sid s task settings done))
       (err (funcall done nil err))
       (t
-       (let ((calls (append (plist-get msg :tool_calls) nil)))
+       (let* ((calls (append (plist-get msg :tool_calls) nil))
+              ;; A reply that ran on to :max-tokens and was cut off.
+              (cut (and (null calls) (equal (plist-get s :finish) "length"))))
          (when (and calls (plist-get s :wrapping))
            ;; Calls it may no longer make: keep only what it said.
            (setq msg (list :role "assistant" :content (or (plist-get msg :content) ""))
                  calls nil))
+         (when cut
+           ;; Its beginning is enough to go on from, and keeps the context small.
+           (setq msg (list :role "assistant" :content (kiai-kernel--head (or (plist-get msg :content) "") 4000)))
+           (kiai-local--update conn sid
+                               (list :sessionUpdate "agent_thought_chunk"
+                                     :content (list :type "text"
+                                                    :text (concat "\n" (kiai-t "Local model: the reply ran past %d tokens and was cut off"
+                                                                               (plist-get settings :max-tokens))
+                                                                  "\n")))))
          (plist-put s :messages (append (plist-get s :messages) (list msg)))
          (cond
+          ((and cut (plist-get s :cut))
+           ;; Cut off twice: the turn ends with what it has.
+           (kiai-local--finish conn sid s done "max_tokens"))
+          (cut
+           ;; Once: ask for the answer, briefly and with no tools.
+           (plist-put s :cut t)
+           (plist-put s :wrapping t)
+           (plist-put s :messages (append (plist-get s :messages)
+                                          (list (list :role "user"
+                                                      :content (kiai-local--cut-text task (plist-get settings :max-tokens))))))
+           (kiai-local--ask conn sid s task settings done))
           ((and (null calls) (not (plist-get s :reasked))
                 (kiai-local--verdict-missing-p task (plist-get msg :content)))
            ;; An answer with no verdict (a plan, say): ask once more.
@@ -728,6 +752,13 @@ is nearly full instead."
           (let ((lines (kiai-local--verdict-lines task)))
             (if lines (format " Start it with %s." lines) " Say what is done and what is not."))))
 
+(defun kiai-local--cut-text (task limit)
+  "Return the request for TASK's answer, after a reply cut off at LIMIT tokens."
+  (concat (format "Your reply ran past %d tokens and was cut off. Stop thinking aloud, and run no more tools: give your answer now, in a few lines."
+                  limit)
+          (let ((lines (kiai-local--verdict-lines task)))
+            (if lines (format " Start it with %s." lines) " Say what is done and what is not."))))
+
 (defun kiai-local--reask-text (task wrapping)
   "Return the request for TASK's verdict, after an answer with none.
 WRAPPING is non-nil when no more tools can run."
@@ -769,6 +800,8 @@ with (MESSAGE ERROR)."
                       :tool_choice (if (plist-get s :wrapping) "none" "auto")
                       :stream t
                       :stream_options (list :include_usage t)
+                      ;; A reply that runs on stops here (#80).
+                      :max_tokens (plist-get settings :max-tokens)
                       :temperature (plist-get settings :temperature)
                       :top_p 0.95
                       :cache_prompt t
@@ -901,6 +934,7 @@ with (MESSAGE ERROR)."
                   (funcall flush t)
                   (setq content (string-trim (substring content (min start (length content)))))
                   (unless (string-empty-p content) (plist-put s :said t))
+                  (plist-put s :finish finish)
                   (cond
                    ((plist-get s :cancelled) (funcall callback nil nil))
                    (failure
