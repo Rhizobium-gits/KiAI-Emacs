@@ -6,7 +6,7 @@
 
 [Install](#install) • [Getting started](#getting-started) • [Configuration](#configuration) • [How it works](#how-it-works) • [日本語](README.ja.md)
 
-![Version 0.5.0](https://img.shields.io/badge/version-0.5.0-58839b.svg?style=flat-square)
+![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-58839b.svg?style=flat-square)
 [![License GPL 3](https://img.shields.io/badge/license-GPL_3-blue.svg?style=flat-square)](COPYING)
 ![GNU Emacs 30](https://img.shields.io/badge/GNU_Emacs-30-blueviolet.svg?style=flat-square&logo=GNU%20Emacs&logoColor=white)
 ![Written in Emacs Lisp](https://img.shields.io/badge/written_in-Emacs_Lisp-7f5ab6.svg?style=flat-square)

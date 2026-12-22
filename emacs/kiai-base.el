@@ -40,7 +40,7 @@
 (require 'subr-x)
 (require 'kiai-i18n)
 
-(defconst kiai-version "0.5.0"
+(defconst kiai-version "0.6.0"
   "Version of kiAI.")
 
 (defvar kiai-lisp-directory

@@ -4,7 +4,7 @@
 
 ;; Author: Auralune
 ;; URL: https://github.com/Rhizobium-gits/kiai-emacs
-;; Version: 0.5.0
+;; Version: 0.6.0
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: tools, processes, convenience
 
