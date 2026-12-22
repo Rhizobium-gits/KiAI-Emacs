@@ -147,6 +147,9 @@ is still loading its model answers, but is not ready."
     (make-directory (file-name-directory log) t)
     (make-directory (file-name-directory pid) t)
     (with-temp-file (kiai-local--run-file "llama-server.starting") (insert (format "%d" (float-time))))
+    ;; A start is a use: a kernel of an older kiAI, which knows no
+    ;; starting lock, then does not stop the server as it loads.
+    (kiai-local--touch)
     (call-process "/bin/sh" nil 0 nil "-c"
                   (format "trap '' HUP PIPE; nohup %s >%s 2>&1 </dev/null & echo $! >%s"
                           (mapconcat #'shell-quote-argument (kiai-local--server-command s) " ")
