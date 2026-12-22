@@ -26,6 +26,7 @@
 
 (require 'ert)
 (require 'kiai-kernel)
+(require 'kiai-test-lib (expand-file-name "test/kiai-test-lib" kiai-lisp-directory))
 (require 'kiai-review)
 
 (defun kiai-review-test--repo ()
@@ -131,7 +132,7 @@ a review, as a comment."
          (prs (expand-file-name "prs.json" home))
          (refuse (expand-file-name "no-review" home))
          (log (expand-file-name "request.json" home))
-         (port (+ 47300 (random 600)))
+         (port nil)
          (process-environment (append (list (concat "KIAI_HOME=" home)
                                             (concat "KIAI_GH=" (combine-and-quote-strings (list "python3" (expand-file-name "fake-gh.py" scripts))))
                                             (concat "FAKE_GH_LOG=" gh-log)
@@ -142,6 +143,7 @@ a review, as a comment."
          (base (kiai-kernel-git-head repo))
          (server nil) head)
     (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (setq server (kiai-test-fake-llama fake) port (process-get server :port))
     (kiai-kernel--git origin "init" "-q" "--bare")
     (kiai-kernel--git repo "remote" "add" "origin" origin)
     (kiai-kernel--git repo "push" "-q" "-u" "origin" "main")
@@ -179,8 +181,6 @@ a review, as a comment."
  :local (:port %d :model %S :server \"python3\" :idle 1 :check-steps 8)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
-    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
-                               :noquery t :connection-type 'pipe))
     (unwind-protect
         (let* ((up (kiai-ensure-kernel repo))
                (socket (cdr up))

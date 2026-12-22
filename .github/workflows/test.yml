@@ -52,17 +52,6 @@ jobs:
           git config --global user.name "kiai test"
           git config --global user.email "test@example.invalid"
           git config --global init.defaultBranch main
-      - name: Diagnose fake-llama (temporary)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          which -a python3 curl; python3 -V; curl --version | head -1
-          env | grep -i proxy || true
-          python3 -u scripts/fake-llama.py 47999 > fl.out 2>&1 &
-          for i in 1 2 3 4 5 6; do sleep 1; curl -sv -m 2 http://127.0.0.1:47999/health && break; done
-          echo; echo "--- fake-llama output"; cat fl.out; ps -o pid,stat,etime,command -p $! || true
-          lsof -nP -iTCP:47999 || true
-          emacs -Q --batch --eval '(let ((p (make-process :name "f" :buffer "*f*" :command (list "python3" "-u" "scripts/fake-llama.py" "47998") :connection-type (quote pipe)))) (sleep-for 3) (princ (format "status %s exit %s curl %s\n%s\n" (process-status p) (process-exit-status p) (call-process "curl" nil nil nil "-s" "-m" "2" "http://127.0.0.1:47998/health") (with-current-buffer "*f*" (buffer-string)))))'
       - name: Tests
         run: emacs -Q --batch -l scripts/test.el
       - name: Tests over TCP, as on MS-Windows

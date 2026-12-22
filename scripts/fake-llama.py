@@ -20,6 +20,9 @@
 
     python3 fake-llama.py PORT
 
+With PORT 0, it takes a free port.  It says "fake-llama: listening on
+PORT" once it listens.
+
 It answers GET /health, and POST /v1/chat/completions with a stream like
 llama.cpp's: when the last message is the human's, it calls a tool
 (`run` if the request says "run-check", else `write_file`), split over
@@ -302,4 +305,6 @@ class Server(ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
-    Server(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
+    server = Server(("127.0.0.1", int(sys.argv[1])), Handler)
+    print("fake-llama: listening on %d" % server.server_port, flush=True)
+    server.serve_forever()

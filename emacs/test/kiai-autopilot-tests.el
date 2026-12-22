@@ -28,6 +28,7 @@
 
 (require 'ert)
 (require 'kiai-kernel)
+(require 'kiai-test-lib (expand-file-name "test/kiai-test-lib" kiai-lisp-directory))
 (require 'kiai-autopilot)
 
 (defun kiai-autopilot-test--repo ()
@@ -107,13 +108,14 @@ yes, and a squash merge that deletes the branch."
          (scripts (expand-file-name "../scripts/" (directory-file-name kiai-lisp-directory)))
          (fake (expand-file-name "fake-llama.py" scripts))
          (gh-log (expand-file-name "gh.jsonl" home))
-         (port (+ 47300 (random 600)))
+         (port nil)
          (process-environment (append (list (concat "KIAI_HOME=" home)
                                             (concat "KIAI_GH=" (combine-and-quote-strings (list "python3" (expand-file-name "fake-gh.py" scripts))))
                                             (concat "FAKE_GH_LOG=" gh-log))
                                       process-environment))
          (server nil))
     (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (setq server (kiai-test-fake-llama fake) port (process-get server :port))
     (kiai-kernel--git origin "init" "-q" "--bare")
     (kiai-kernel--git repo "remote" "add" "origin" origin)
     (kiai-kernel--git repo "push" "-q" "-u" "origin" "main")
@@ -127,8 +129,6 @@ yes, and a squash merge that deletes the branch."
  :local (:port %d :model %S :server \"python3\" :idle 1)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
-    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
-                               :noquery t :connection-type 'pipe))
     (unwind-protect
         (let* ((up (kiai-ensure-kernel repo))
                (socket (cdr up))
@@ -212,10 +212,11 @@ autopilot records the problems."
   (let* ((repo (kiai-autopilot-test--repo))
          (home (make-temp-file "kiai-at-home-" t))
          (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
-         (port (+ 47300 (random 600)))
+         (port nil)
          (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
          (server nil))
     (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (setq server (kiai-test-fake-llama fake) port (process-get server :port))
     (with-temp-file (expand-file-name "m.gguf" home))
     (make-directory (expand-file-name ".kiai" repo))
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
@@ -225,8 +226,6 @@ autopilot records the problems."
  :local (:port %d :model %S :server \"python3\" :idle 1)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
-    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
-                               :noquery t :connection-type 'pipe))
     (unwind-protect
         (let* ((up (kiai-ensure-kernel repo))
                (socket (cdr up))

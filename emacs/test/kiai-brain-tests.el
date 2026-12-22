@@ -26,6 +26,7 @@
 
 (require 'ert)
 (require 'kiai-kernel)
+(require 'kiai-test-lib (expand-file-name "test/kiai-test-lib" kiai-lisp-directory))
 (require 'kiai-local)
 (require 'kiai-mcp)
 
@@ -152,19 +153,18 @@ keeps them from an agent in the cloud."
          (notes (kiai-brain-test--notes))
          (home (make-temp-file "kiai-bt-home-" t))
          (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
-         (port (+ 47300 (random 600)))
+         (port nil)
          (log (expand-file-name "request.json" home))
          (process-environment (append (list (concat "KIAI_HOME=" home) (concat "FAKE_LLAMA_LOG=" log))
                                       process-environment))
          (server nil))
     (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (setq server (kiai-test-fake-llama fake) port (process-get server :port))
     (with-temp-file (expand-file-name "m.gguf" home))
     (make-directory (expand-file-name ".kiai" repo))
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
       (insert (format "(:local (:port %d :model %S :server \"python3\" :idle 1) :brain (:paths (%S)))"
                       port (expand-file-name "m.gguf" home) notes)))
-    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
-                               :noquery t :connection-type 'pipe))
     (unwind-protect
         (let* ((up (kiai-ensure-kernel repo))
                (socket (cdr up))
