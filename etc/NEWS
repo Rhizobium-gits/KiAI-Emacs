@@ -24,17 +24,26 @@ The numbers in brackets are pull requests on GitHub.
 commands used most, most with a small picture of what it does, how kiAI
 works, and the settings.  'site/sheet.el' writes it from the Emacs
 Lisp: a key that is not bound, or an option the 'kiai' command does not
-take, stops the build.  The README and the site show its pages.
+take, stops the build.  The README and the site show its pages.  [#69]
 
 +++
 *** The README says what is new about kiAI.
 A section, "What is new", sums up what kiAI adds to Emacs and how,
-with the measurements behind it.
+with the measurements behind it.  [#69]
 
 ---
 *** The repository is now Rhizobium-gits/KiAI-Emacs on GitHub.
 The links in the README, the site and 'kiai.el' point there.  GitHub
-sends the old address on.
+sends the old address on.  [#69]
+
+
+** Command line
+
+---
+*** 'kiai call' shows false and null as the kernel sent them.
+It used to print both as {}, and sent a false in its own parameters as
+{}.  With 'kiai-json-as-is' bound, 'kiai-json-read' keeps them as
+:false and :null.  [#70]
 
 
 * Changes in kiAI Emacs 0.6
