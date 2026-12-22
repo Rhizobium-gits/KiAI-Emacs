@@ -1,4 +1,19 @@
 #!/bin/bash
+# Copyright (C) 2026 Auralune
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
 # Build kiAI Emacs.app: the GNU Emacs of an installed Emacs.app, started with
 # kiAI's Emacs Lisp as its init directory, under kiAI's name.  Emacs itself
 # is not modified, and keeps its icon.  kiAI is all Emacs Lisp (the kernel
@@ -28,7 +43,7 @@ for a in "$@"; do
     --install) if [ -w /Applications ]; then install=/Applications; else install=$HOME/Applications; fi ;;
     --install=*) install=${a#--install=} ;;
     --dev) dev=1 ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '/^# Build kiAI Emacs.app/,/^set -euo/{/^set -euo/!p;}' "$0"; exit 0 ;;
     *) echo "make-app.sh: unknown option $a" >&2; exit 2 ;;
   esac
 done
