@@ -37,8 +37,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $py = (Get-Command python).Source
-          Copy-Item $py (Join-Path (Split-Path $py) python3.exe)
+          if (-not (Get-Command python3 -ErrorAction SilentlyContinue)) {
+            $py = (Get-Command python).Source
+            Copy-Item $py (Join-Path (Split-Path $py) python3.exe)
+          }
+          python3 --version
       - name: git identity for the test repositories
         run: |
           git config --global user.name "kiai test"
@@ -56,3 +59,10 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Windows ]; then k="cmd //c bin\\kiai.cmd"; else k=bin/kiai; fi
           $k version
+      - name: The kernels' logs, when something failed
+        if: failure()
+        shell: bash
+        run: |
+          for d in "$RUNNER_TEMP" "${TMPDIR:-/tmp}" "${TEMP:-/tmp}" /tmp; do
+            [ -d "$d" ] && find "$d" -maxdepth 4 -path '*kiai-*home*/logs/*' -type f 2>/dev/null
+          done | sort -u | while read -r f; do echo "== $f"; tail -n 60 "$f"; done
