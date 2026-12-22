@@ -137,6 +137,8 @@ Command キーの組み合わせ（`s-j` `s-b` `s-i` など）も使いたいと
 | 記憶 | 判断（理由つき）・課題・実験・調査・メモを、`.kiai/memory/<種類>/<ID>.md` に 1 件 1 ファイルで保存する。コードと一緒にコミットできる。エージェントは作業中に自分で検索し、記録する |
 | 許可 | エージェントが許可を求めると、印 `●` と通知で知らせる。`y` で選択肢（許可・常に許可・拒否）から選ぶ。設定で `:permissions "allow"` にすると自動で許可 |
 | 拡張 | `.kiai/ext/*.el`。エージェントも提案できる（下） |
+| 確認 | エージェントのタスクが変更を出して終わると、この Mac のモデルが別のタスクで試験を走らせ差分を読み、判定をタスクに付ける。クラウドのトークンを使わない（下） |
+| 宣言 | エージェント・人・kiAI の外の AI が「これをやる」を `.kiai/claims.md` に残し、同じ仕事を二重にしない（下） |
 
 ## 拡張（Emacs Lisp）
 
@@ -195,7 +197,7 @@ Command キーの組み合わせ（`s-j` `s-b` `s-i` など）も使いたいと
 
 ### ローカルモデル
 
-`local` エージェントはオフラインで動きます。kiAI 自身がエージェントの手順を回し、この Mac の llama.cpp のサーバーにモデルの答えを流してもらって、ツール（読む・一覧・探す・書く・直す・コマンド、kiAI の記憶とタスク）をタスクの worktree で実行します。書き換えはタスクのブランチの中なので許可を聞きません。コマンドは聞きます（エージェントの `:permissions` が `"allow"` なら聞かない）。
+`local` エージェントはオフラインで動きます。kiAI 自身がエージェントの手順を回し、この Mac の llama.cpp のサーバーにモデルの答えを流してもらって、ツール（読む・一覧・探す・書く・直す・コマンド、kiAI の記憶とタスク）をタスクの worktree で実行します。書き換えはタスクのブランチの中なので許可を聞きません。コマンドは聞きます（エージェントの `:permissions` が `"allow"` なら聞かない。プロジェクトの `:test` のコマンドと、読むだけの git コマンド `diff` `log` `show` `status` は聞かない）。
 
 サーバーは全プロジェクトで 1 つ。最初にローカルのタスクが要るときに kiAI が起こし、15 分使わなければ止めます。すぐ止めるには `M-x kiai-local-stop`。役割に割り当てるか、依頼の `Agent:` 欄で選びます。
 
@@ -221,6 +223,29 @@ Apple M4・メモリ 24 GB、[Nemotron-Labs Cascade-3-30B-A3B](https://huggingfa
 遅いのは長い新しいプロンプトを読むところなので、指示を短くし、手ごとにサーバーのキャッシュを使い回します。この大きさのモデルは 24 GB の Mac のメモリの大半を使います。
 
 このタスクを 3 回走らせたうち 1 回は、モデルが空の記憶を何度も探し続けて手数の上限に達しました。いまは、記憶が空ならそう答え、同じ結果のツールを 3 回続けて呼んだら注意し、5 回でそのツールを取り上げます。
+
+### 確認と宣言
+
+Claude・Codex・Gemini のタスクが変更を出して終わると、kiAI はその確認を始めます。ローカルエージェントの `verifier`（確認）タスクで、元のタスクのブランチの上で動きます。プロジェクトの `:test` のコマンドを走らせ、差分を読み（どちらも許可を聞かない：前者は人が書いたもの、読むだけの git コマンドは安全）、問題を記憶に `issue` として残し、何も変えません（ファイルを書く道具を持たず、ほかのコマンドはすぐ断るので、人を待つことがない）。判定はタスクの `Check:` 欄に出て、問題があれば知らせます。確認はこの Mac で動くので、クラウドのトークンを使いません。見つかった問題を誰が直すかは人が決めます。
+
+```elisp
+(:test "make check"
+ :verify "auto")   ; auto: 動けるならローカルエージェント / エージェント名 / "off"
+```
+
+確認するのは `implementer`（実装）と `general` のタスクだけで、作業の状態ごとに 1 回です（あとの往復で変われば、もう一度確認する）。
+
+上の表と同じモデルと Mac で、同じバグ直しのタスクを実測しました。ローカルエージェントは 5 回ともバグを直しました（50〜127 秒）。その作業の確認は、最初の 4 回で、いまの決まりが扱っていることが出ました。2 回は許可を待って止まり（差分を読む、1 ファイルだけ試験する）、2 回は手数が尽きるまでメモを書き続けました。それらの決まりを入れた 5 回目は、差分を読み、試験を走らせ、正しい理由で「問題なし」と判定しました（102 秒、11 手）。まだ 1 回で、割合ではありません。
+
+宣言（claim）は「誰が何をやっているか」です。待っているか動いているタスクは、そのエージェントの宣言です。エージェントは `claim` の道具で、人や kiAI の外の AI は `kiai claim` で宣言を足します。宣言は `project_brief` の先頭、各タスクの最初の指示、ボード、そしてプロジェクトのファイルを読む誰にでも見える `.kiai/claims.md`（git には入れない）に並びます。タスクがした宣言は、タスクが終わると消えます。
+
+```sh
+kiai claim "README を直す" --who claude-code
+kiai claims
+kiai release c3
+```
+
+kiAI の外で同じリポジトリを触る Claude Code や Codex には、プロジェクトの `AGENTS.md` か `CLAUDE.md` に 1 行書けば足ります: *始める前に `.kiai/claims.md` を読み、宣言済みの仕事には手を出さない。引き受けるものは `kiai claim "内容" --who 名前` で宣言する。*
 
 `M-x kiai-doctor`（`C-c k d`）か `kiai doctor` で、それぞれの準備ができているかを確かめられます。
 
@@ -250,6 +275,7 @@ kiai compare "wordfreq を 2 倍速く" --agents claude,codex --test "python3 -m
 kiai log ID / diff ID / send ID "続き" / adopt ID
 kiai wait ID --until done         成功するまで待つ（0: 成功 1: 失敗か中止 2: 時間切れ）
 kiai mem search "タイブレーク" / mem brief
+kiai claims / claim "内容" --who 名前 / release ID
 kiai watch
 ```
 
@@ -257,7 +283,7 @@ kiai watch
 
 ## エージェントが使える道具（MCP `kiai`）
 
-`project_brief` `memory_search` `memory_get` `memory_add` `memory_update` `task_list` `task_get` `task_create` `extension_list` `extension_write` `notify_human`
+`project_brief` `memory_search` `memory_get` `memory_add` `memory_update` `task_list` `task_get` `task_create` `claim` `release` `extension_list` `extension_write` `notify_human`
 
 ## 構成
 
@@ -269,6 +295,7 @@ kiai watch
 | `emacs/kiai-base.el` | 共通の部品（ソケットの場所・JSON・カーネルの起動） |
 | `emacs/kiai-i18n.el`, `emacs/i18n/` | `kiai-t` と言語ごとの訳（英語が既定） |
 | `emacs/kiai-local.el` | ローカルエージェント（llama.cpp のサーバー・エージェントの手順・ツール） |
+| `emacs/kiai-team.el` | 宣言と、終わった仕事の確認 |
 | `emacs/kiai-kernel.el` | カーネル（タスク・計画・比較・許可・ACP・Codex・記憶・git） |
 | `emacs/kiai-mcp.el` | エージェント向け MCP サーバー |
 | `emacs/kiai-cli.el` `bin/kiai` | `kiai` コマンド |
@@ -277,6 +304,7 @@ kiai watch
 | `macos/` | kiAI Emacs.app の起動プログラム（`launcher.c`）と About の文面 |
 | `scripts/make-app.sh` | kiAI Emacs.app を作る |
 | `scripts/fake-agent.py` | AI を使わずに ACP を話す、試験用のエージェント |
+| `scripts/fake-llama.py` | モデルを使わない、試験用の llama-server の代わり |
 
 試験:
 
@@ -287,6 +315,7 @@ emacs -Q --batch -L . -L lisp -l test/kiai-editor-tests.el -f ert-run-tests-batc
 emacs -Q --batch -L . -L lisp -l test/kiai-flow-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-i18n-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-local-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-team-tests.el -f ert-run-tests-batch-and-exit
 KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
 ```
 

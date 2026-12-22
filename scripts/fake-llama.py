@@ -26,6 +26,11 @@ llama.cpp's: when the last message is the human's, it calls a tool
 several chunks; when the last message is a tool result, it answers in
 text.  "loop-check" makes it call `memory_search` until kiAI refuses;
 "think-check" makes it answer with thinking that ends in </think>.
+"record-check" makes it record a new note with `memory_add` each time,
+until kiAI refuses.
+"claim-check" makes it `claim` work before it writes; a verifier (the
+role kiAI gives it) tries `ls -la`, runs `echo tests-ok` and answers
+"VERDICT: FAIL".
 The last request body is kept in FAKE_LLAMA_LOG, if that is set.
 """
 
@@ -46,17 +51,37 @@ def answer(messages):
     """The chunks that answer MESSAGES."""
     last = messages[-1]
     first = next(m["content"] for m in messages if m["role"] == "user")
+    tools_done = sum(1 for m in messages if m["role"] == "tool")
     if "loop-check" in first and not (last["role"] == "tool" and "Not run" in last["content"]):
         # A model stuck on one tool: kiAI must stop it.
         args = json.dumps({"query": "anything"})
         return [chunk({"role": "assistant", "tool_calls": [{"index": 0, "id": f"call-{len(messages)}", "type": "function",
                                                              "function": {"name": "memory_search", "arguments": args}}]}),
                 chunk(finish="tool_calls")]
+    if "record-check" in first and not (last["role"] == "tool" and "Not run" in last["content"]):
+        # A model that records without end, each time something new, by
+        # turns adding and updating.
+        if tools_done % 2 == 1:
+            return tool_call("memory_update", json.dumps({"id": "N1", "append": f"More at {len(messages)}."}),
+                             len(messages))
+        return tool_call("memory_add", json.dumps({"kind": "note", "title": f"note {len(messages)}",
+                                                    "body": "Something I noticed."}), len(messages))
     if "think-check" in first and last["role"] == "user":
         # Thinking the server did not separate, ended by </think>.
         return [chunk({"role": "assistant", "content": "I should look first."}),
                 chunk({"content": " Then answer.</think>Done: "}), chunk({"content": "the work is finished."}),
                 chunk(finish="stop")]
+    if "Role: **verifier**" in first:
+        if tools_done == 0:
+            return tool_call("run", json.dumps({"command": "ls -la"}), len(messages))
+        if tools_done == 1:
+            return tool_call("run", json.dumps({"command": "echo tests-ok"}), len(messages))
+        return [chunk({"role": "assistant", "content": "VERDICT: FAIL\nhello.txt has no test."}), chunk(finish="stop")]
+    if "claim-check" in first and tools_done == 0:
+        return tool_call("claim", json.dumps({"what": "the docs for hello.txt"}), len(messages))
+    if "claim-check" in first and tools_done == 1:
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello from the local model\n"}),
+                         len(messages))
     if last["role"] == "tool":
         text = "Not allowed, so I stopped." if "not allow" in last["content"] else "Done: the work is finished."
         half = len(text) // 2
@@ -66,8 +91,13 @@ def answer(messages):
         name, args = "run", json.dumps({"command": "echo checked"})
     else:
         name, args = "write_file", json.dumps({"path": "hello.txt", "content": "hello from the local model\n"})
+    return tool_call(name, args, len(messages))
+
+
+def tool_call(name, args, n):
+    """Call N, of the tool NAME with ARGS, split over chunks as llama.cpp does."""
     cut = len(args) // 2
-    return [chunk({"role": "assistant", "tool_calls": [{"index": 0, "id": "call-1", "type": "function",
+    return [chunk({"role": "assistant", "tool_calls": [{"index": 0, "id": f"call-{n}", "type": "function",
                                                          "function": {"name": name, "arguments": args[:cut]}}]}),
             chunk({"tool_calls": [{"index": 0, "function": {"arguments": args[cut:]}}]}),
             chunk(finish="tool_calls")]

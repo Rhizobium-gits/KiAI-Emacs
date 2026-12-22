@@ -48,6 +48,7 @@
 
 (require 'kiai-base)
 (require 'kiai-local)
+(require 'kiai-team)
 
 ;;;; State
 
@@ -271,6 +272,9 @@
   (list
    :max-parallel 4
    :test ""
+   ;; Who checks the work of the other agents when it ends with changes:
+   ;; "auto" is the model on this Mac when it can run (see kiai-team.el).
+   :verify "auto"
    :agents
    (list :claude (list :label "Claude" :command "node"
                        :args (list (kiai-kernel--adapter "@agentclientprotocol/claude-agent-acp/dist/index.js"))
@@ -706,6 +710,7 @@ Emacs loads it only when the human says so."
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -750,7 +755,7 @@ Emacs loads it only when the human says so."
   '(:id "" :title "" :prompt "" :role "" :agent "" :depends_on [] :status "draft" :group ""
     :parent "" :branch "" :worktree "" :base "" :base_label "" :created "" :started ""
     :finished "" :turns 0 :summary "" :error "" :note "" :diffstat nil :usage nil
-    :tokens 0 :elapsed 0.0 :session_id "")
+    :tokens 0 :elapsed 0.0 :session_id "" :check "" :checked_by "")
   "Every field of a task, with its default.")
 
 (defun kiai-kernel--task-normalize (task)
@@ -795,7 +800,8 @@ Emacs loads it only when the human says so."
 (defun kiai-kernel--task-changed (id)
   (when-let* ((tk (kiai-kernel--task id)))
     (kiai-kernel--emit (list :type "task" :task tk)))
-  (kiai-kernel--save-tasks))
+  (kiai-kernel--save-tasks)
+  (kiai-team-sync))
 
 (defun kiai-kernel--update (id &rest props)
   "Set PROPS (keys and values) on task ID and tell the front ends."
@@ -857,6 +863,7 @@ Emacs loads it only when the human says so."
         :tasks (vconcat kiai-kernel--tasks)
         :permissions (kiai-kernel--perms-view)
         :compares (vconcat kiai-kernel--compares)
+        :claims (vconcat (kiai-team-claims))
         :agents (kiai-kernel-agents-view kiai-kernel--config)
         :roles (plist-get kiai-kernel--config :roles)
         :test (kiai-kernel--str kiai-kernel--config :test)
@@ -988,6 +995,7 @@ Role, task, upstream work, project memory and the working agreement."
                 ("architect" (format "You are the architect. Design the solution and write it to `docs/design/%s.md` (problem, constraints, approach, interfaces, alternatives considered, test plan). Record each key decision with `memory_add` (kind=decision, include the rationale). Do not implement." slug))
                 ("implementer" "You are the implementer. Build what the task (and any upstream design) asks for. Add or update tests and run them before you finish.")
                 ("researcher" (format "You are the researcher. Investigate and report facts with sources. Write findings to `docs/research/%s.md` and record them with `memory_add` (kind=research). Do not change application code." slug))
+                ("verifier" (kiai-team-role-text review-base))
                 ("reviewer" (format "You are the reviewer. Review the changes in this worktree against commit `%s` (run `git diff %s`). Look for bugs, missing tests and divergence from the design. Write the review to `REVIEW.md` and record each real problem with `memory_add` (kind=issue). Do not rewrite the implementation." review-base review-base))
                 (_ "You are a developer on this project.")))
              (s (format "# kiAI task %s: %s\n\nYou are working inside kiAI, a development environment where a human and several AI agents (Claude, Codex, Gemini) share one project. Role: **%s**. %s\n\n## Your task\n%s\n"
@@ -1007,7 +1015,8 @@ Role, task, upstream work, project memory and the working agreement."
             (setq s (concat s (format "Note: %s\n" (plist-get tk :note))))))
         (concat s
                 (format "\n## Project memory (kiAI)\n%s\n" (kiai-kernel-memory-brief))
-                (format "\n## Working agreement\n- Your working directory is an isolated git worktree: `%s`. Stay inside it. kiAI commits your changes when your turn ends; do not commit or push yourself.\n- The `kiai` MCP server is connected. Check `memory_search` before deciding something that may already be decided. Record design decisions with rationale (kind=decision), unresolved problems (kind=issue), experiment or benchmark results (kind=experiment) and investigation findings (kind=research) with `memory_add`.\n- If part of the work belongs to another specialist, create a follow-up task with `task_create`.\n- The human works in Emacs. If a reusable command or hook would help this project, you may propose an Emacs Lisp extension with `extension_write`; the human reviews it in Emacs before it loads.\n- End with a short final report: what you did, how to verify it, and what remains.\n"
+                (format "\n## Claimed now\n%s\n" (kiai-team-claims-text))
+                (format "\n## Working agreement\n- Your working directory is an isolated git worktree: `%s`. Stay inside it. kiAI commits your changes when your turn ends; do not commit or push yourself.\n- The `kiai` MCP server is connected. Check `memory_search` before deciding something that may already be decided. Record design decisions with rationale (kind=decision), unresolved problems (kind=issue), experiment or benchmark results (kind=experiment) and investigation findings (kind=research) with `memory_add`.\n- If part of the work belongs to another specialist, create a follow-up task with `task_create`.\n- Do not start work that is claimed (above, and in `project_brief`): it is someone else's. Before taking on more than your task, `claim` it; `release` it if you drop it. Your claims end with your task.\n- The human works in Emacs. If a reusable command or hook would help this project, you may propose an Emacs Lisp extension with `extension_write`; the human reviews it in Emacs before it loads.\n- End with a short final report: what you did, how to verify it, and what remains.\n"
                         (plist-get tk :worktree)))))))
 
 (defun kiai-kernel-send (id text)
@@ -1041,6 +1050,7 @@ Role, task, upstream work, project memory and the working agreement."
   (kiai-kernel--save-transcript id)
   (when-let* ((tk (kiai-kernel--task id)))
     (kiai-kernel--fire-hook "task.failed" (list :task tk)))
+  (kiai-team-check-ended id)
   (kiai-kernel--after-finish id))
 
 (defun kiai-kernel--run-turn (id prompt display)
@@ -1125,6 +1135,8 @@ is a one-liner."
       (kiai-kernel--save-transcript id)
       (kiai-kernel--fire-hook (pcase status ("done" "task.done") ("failed" "task.failed") (_ "task.stopped"))
                               (list :task tk))
+      (kiai-team-check-ended id)
+      (kiai-team-maybe-verify id)
       (kiai-kernel--after-finish id))))
 
 (defun kiai-kernel--after-finish (id)
@@ -1868,7 +1880,8 @@ Call CALLBACK with nil, or with the error."
      :text
      (pcase tool
        ("project_brief"
-        (format "# Project memory\n%s\n\n# Task board (newest first)\n%s\n\nYou are task %s."
+        (format "# Claimed now (do not duplicate)\n%s\n\n# Project memory\n%s\n\n# Task board (newest first)\n%s\n\nYou are task %s."
+                (kiai-team-claims-text)
                 (kiai-kernel-memory-brief)
                 (mapconcat #'kiai-kernel--task-line (seq-take (reverse kiai-kernel--tasks) 30) "\n")
                 (if (string-empty-p task) "(none)" task)))
@@ -1939,6 +1952,14 @@ Call CALLBACK with nil, or with the error."
        ("notify_human"
         (kiai-kernel--notice "agent" (format "%s: %s" author (funcall arg :message)))
         "Shown to the human.")
+       ("claim"
+        (let ((c (kiai-team-claim (or (plist-get (kiai-kernel--task task) :agent) author)
+                                  (funcall arg :what) task)))
+          (format "Claimed as %s: %s. It ends with your task; `release` it sooner if you drop it."
+                  (plist-get c :id) (plist-get c :what))))
+       ("release"
+        (kiai-team-release (funcall arg :id))
+        (format "Released %s." (funcall arg :id)))
        (_ (error "unknown tool %s" tool))))))
 
 ;;;; The socket
@@ -1992,6 +2013,9 @@ Call CALLBACK with nil, or with the error."
     ("compare.create"
      (kiai-kernel-create-compare (kiai-kernel--need p :prompt) (kiai-kernel--str p :title)
                                  (kiai-kernel--strings (plist-get p :agents)) (kiai-kernel--opt p :test)))
+    ("claims.list" (vconcat (kiai-team-claims)))
+    ("claim.add" (kiai-team-claim (kiai-kernel--str p :who) (kiai-kernel--need p :what)))
+    ("claim.release" (kiai-team-release (kiai-kernel--need p :id)) (list :ok t))
     ("memory.add"
      (kiai-kernel-memory-add (if (string-empty-p (kiai-kernel--str p :author)) (plist-put (copy-sequence p) :author "human") p)))
     ("memory.update"
@@ -2093,6 +2117,7 @@ Call CALLBACK with nil, or with the error."
   (kiai-kernel-reload-config)
   (kiai-kernel--memory-reload)
   (kiai-kernel--load-state)
+  (kiai-team-load)
   (kiai-kernel--listen)
   (kiai-kernel--write-file (kiai-kernel--run-file "pid") (number-to-string (emacs-pid)))
   ;; Stopped by `shutdown' or a signal (logout, kill): kill-emacs-hook runs.

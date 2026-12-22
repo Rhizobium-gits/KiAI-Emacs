@@ -58,6 +58,7 @@
 (declare-function kiai-kernel--short-id "kiai-kernel")
 (declare-function kiai-kernel--content-text "kiai-kernel")
 (declare-function kiai-kernel--call-tool "kiai-kernel")
+(declare-function kiai-kernel--task "kiai-kernel")
 (declare-function kiai-kernel--conn-handler "kiai-kernel")
 (declare-function kiai-kernel--conn-sessions "kiai-kernel")
 
@@ -242,7 +243,7 @@ Each is (NAME DESCRIPTION PROPERTIES REQUIRED).")
 
 (defconst kiai-local--kiai-tools
   '("project_brief" "memory_search" "memory_get" "memory_add" "memory_update"
-    "task_list" "task_get" "task_create" "notify_human")
+    "task_list" "task_get" "task_create" "claim" "release" "notify_human")
   "The MCP tools of kiAI that the local agent gets too.
 They are the same as the other agents get.")
 
@@ -371,7 +372,12 @@ CALLBACK gets (RESULT ERROR)."
       ("session/new"
        (let ((sid (kiai-kernel--short-id "lc-")))
          (puthash sid (list :cwd (kiai-kernel--str params :cwd) :messages nil
-                            :process nil :cancelled nil :always nil)
+                            :process nil :cancelled nil :always nil
+                            ;; A verifier reads and runs, and changes nothing.
+                            :banned (and (equal (plist-get (kiai-kernel--task (alist-get 'task (kiai-local--conn-meta conn)))
+                                                           :role)
+                                                "verifier")
+                                         (list "write_file" "edit_file")))
                   (kiai-kernel--conn-sessions conn))
          (funcall answer (list :sessionId sid))))
       ("session/prompt" (kiai-local--prompt conn params callback))
@@ -404,6 +410,7 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
         (plist-put s :messages (append (plist-get s :messages) (list (list :role "user" :content text))))
         (plist-put s :cancelled nil)
         (plist-put s :stats (list :steps 0 :in 0 :new 0 :out 0 :prefill-ms 0 :gen-ms 0 :start (float-time)))
+        (plist-put s :recorded 0)
         (cl-incf kiai-local--busy)
         (kiai-local-ensure-server
          (lambda (err)
@@ -626,6 +633,15 @@ with (MESSAGE ERROR)."
     ((or "read_file" "list_files") "read") ("search" "search")
     ((or "write_file" "edit_file") "edit") ("run" "execute") (_ "other")))
 
+(defconst kiai-local--recording-tools
+  '("memory_add" "memory_update" "task_create" "claim" "notify_human")
+  "Tools that record something.")
+
+(defconst kiai-local-max-records 6
+  "How many records the local agent may make in one turn.
+A small model can keep recording, each time something new, and never
+answer; after this many, the tools that record are taken away.")
+
 (defun kiai-local--do-calls (conn sid s task pending next)
   "Carry out the tool requests in PENDING for session S, then call NEXT.
 CONN is the local agent, SID the session id, TASK the task id."
@@ -641,13 +657,21 @@ CONN is the local agent, SID the session id, TASK the task id."
                 (error :bad)))
            (title (if (eq a :bad) name (kiai-local--title (plist-get s :cwd) name a)))
            (streak (plist-get s :streak))
+           (recording (member name kiai-local--recording-tools))
+           ;; Records made in this turn, this one included.
+           (recorded (+ (or (plist-get s :recorded) 0) (if recording 1 0)))
            (reply (lambda (ok text)
                     ;; Small models can call one tool over and over; say so.
                     (let ((n (if (or (eq ok 'skipped) (equal (car streak) (cons name text))) (1+ (cdr streak)) 1)))
                       (plist-put s :streak (cons (if (eq ok 'skipped) (car streak) (cons name text)) n))
-                      (when (>= n 3)
+                      (plist-put s :recorded recorded)
+                      (cond
+                       ((>= n 3)
                         (setq text (format "%s\n\n(kiAI: this is call %d of %s in a row with the same result. Do not call it again; go on with the task.)"
-                                           text n name))))
+                                           text n name)))
+                       ((and recording (>= recorded 4) (not (eq ok 'skipped)))
+                        (setq text (format "%s\n\n(kiAI: that is %d records in this turn. Record only what matters, then finish the task.)"
+                                           text recorded)))))
                     (kiai-local--update conn sid (list :sessionUpdate "tool_call_update" :toolCallId id
                                                        :status (if (and ok (not (eq ok 'skipped))) "completed" "failed")
                                                        :content (vector (list :type "content"
@@ -663,11 +687,23 @@ CONN is the local agent, SID the session id, TASK the task id."
                                          :rawInput (if (eq a :bad) nil a)))
       (cond
        ((eq a :bad) (funcall reply nil "The arguments were not valid JSON. Call the tool again with a JSON object."))
+       ((and recording (> recorded kiai-local-max-records))
+        ;; Recording without end (a small model can, also by turns
+        ;; between tools): stop it here.
+        (plist-put s :banned (append kiai-local--recording-tools (plist-get s :banned)))
+        (funcall reply 'skipped (format "Not run: that would be record %d in this turn, so the tools that record are no longer among your tools for this task. Finish the task now: give your answer."
+                                   recorded)))
+       ((member name (plist-get s :banned))
+        (funcall reply nil (format "Not run: %s is not among your tools for this task." name)))
        ((and (equal (car (car streak)) name) (>= (cdr streak) 5))
         ;; Told and not listening: take the tool away for the rest of the task.
         (plist-put s :banned (cons name (plist-get s :banned)))
         (funcall reply 'skipped (format "Not run: %s gave the same result %d times in a row, so it is no longer among your tools for this task. Go on with the task."
                                    name (cdr streak))))
+       ((and (equal name "run") (kiai-local--checker-p task)
+             (not (kiai-local--no-asking-p (kiai-kernel--str a :command))))
+        ;; A check never waits for a person: it runs what needs no asking.
+        (funcall reply nil (kiai-local--checker-refusal)))
        ((equal name "run")
         (kiai-local--with-permission
          conn sid s id title a
@@ -686,12 +722,40 @@ CONN is the local agent, SID the session id, TASK the task id."
                                                       (plist-put (copy-sequence a) :kiai-task (or task ""))))
             (error (funcall reply nil (format "Error: %s" (error-message-string e)))))))))))
 
+(defconst kiai-local--reading-git
+  "\\`git \\(?:diff\\|log\\|show\\|status\\)\\(?: [^;&|<>`$()\n\\\\]*\\)?\\'"
+  "Git commands that only read, with no shell syntax.")
+
+(defun kiai-local--no-asking-p (command)
+  "Return non-nil if COMMAND may run without asking.
+That is the project's `:test' command, which the human wrote in
+config.eld, and git commands that only read (diff, log, show, status),
+but not with options that write a file or run a program."
+  (let ((c (string-trim command))
+        (test (string-trim (kiai-kernel--str kiai-kernel--config :test))))
+    (or (and (not (string-empty-p test)) (equal c test))
+        (and (string-match-p kiai-local--reading-git c)
+             (not (string-match-p "--output\\|--ext-diff" c))))))
+
+(defun kiai-local--checker-p (task)
+  "Non-nil if TASK is a check or a judgment, which must not wait for a person."
+  (member (plist-get (kiai-kernel--task task) :role) '("verifier" "judge")))
+
+(defun kiai-local--checker-refusal ()
+  "Return what a check is told when a command would need asking."
+  (let ((test (string-trim (kiai-kernel--str kiai-kernel--config :test))))
+    (concat "Not run: a check runs only "
+            (if (string-empty-p test) "" (format "the project's test command, `%s`, and " test))
+            "git diff, log, show and status, without asking anyone. Use those"
+            (if (string-empty-p test) " and read the files" "")
+            ".")))
+
 (defun kiai-local--with-permission (conn sid s tool-id title a callback)
   "Ask before running A, then call CALLBACK with t or nil.
 The human answers, or the agent's :permissions does.  CONN, SID and S
 are the local agent, the session id and the session; TOOL-ID and TITLE
 name the tool call."
-  (if (plist-get s :always)
+  (if (or (plist-get s :always) (kiai-local--no-asking-p (kiai-kernel--str a :command)))
       (funcall callback t)
     (funcall (kiai-kernel--conn-handler conn) 'request "session/request_permission"
              (list :sessionId sid

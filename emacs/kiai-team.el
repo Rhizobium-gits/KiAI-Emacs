@@ -1,0 +1,243 @@
+;;; kiai-team.el --- How kiAI's agents share work: claims and checks  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026 Auralune
+
+;; Author: Auralune
+
+;; This file is not part of GNU Emacs.
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;; Part of the kernel.
+;;
+;; Claims say who is doing what, so that no one does it twice.  Every
+;; task that is queued or running is a claim of its agent; an agent (with
+;; the MCP tool `claim'), a person or an AI outside kiAI (`kiai claim')
+;; can claim more.  They are listed at the top of `project_brief', and in
+;; .kiai/claims.md for anyone who reads the project's files.  A claim made
+;; by a task ends with the task.
+;;
+;; Checks: when a task of another agent ends with changes, the agent of
+;; `:verify' (by default `local', the model on this Mac, when it can run)
+;; verifies it in a task of its own: it runs the tests and reads the
+;; diff, records problems as issues, and changes nothing.  Its verdict is
+;; set on the task it checked.  Checking on this Mac spends no cloud
+;; tokens.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'seq)
+(require 'subr-x)
+(require 'kiai-base)
+
+(defvar kiai-kernel-root)
+(defvar kiai-kernel--tasks)
+(defvar kiai-kernel--config)
+(declare-function kiai-kernel--task "kiai-kernel")
+(declare-function kiai-kernel--run-file "kiai-kernel")
+(declare-function kiai-kernel--read-json-file "kiai-kernel")
+(declare-function kiai-kernel--write-file "kiai-kernel")
+(declare-function kiai-kernel--emit "kiai-kernel")
+(declare-function kiai-kernel--notice "kiai-kernel")
+(declare-function kiai-kernel--now "kiai-kernel")
+(declare-function kiai-kernel--str "kiai-kernel")
+(declare-function kiai-kernel--num "kiai-kernel")
+(declare-function kiai-kernel--head "kiai-kernel")
+(declare-function kiai-kernel--update "kiai-kernel")
+(declare-function kiai-kernel--agent-spec "kiai-kernel")
+(declare-function kiai-kernel-create-task "kiai-kernel")
+(declare-function kiai-kernel-git-rev "kiai-kernel")
+(declare-function kiai-local-unavailable "kiai-local")
+
+;;;; Claims
+
+(defvar kiai-team--claims nil
+  "Claims made with `claim': plists of :id :who :task :what :since.")
+
+(defconst kiai-team--busy '("queued" "running" "needs_you" "testing")
+  "Task states that hold a claim.")
+
+(defun kiai-team-load ()
+  "Read the claims saved by the last kernel of this project."
+  (setq kiai-team--claims
+        (append (kiai-kernel--read-json-file (kiai-kernel--run-file "claims.json")) nil))
+  (kiai-team-sync))
+
+(defun kiai-team--save ()
+  "Keep the claims for the next kernel, and show them."
+  (kiai-team--store)
+  (kiai-team-sync))
+
+(defun kiai-team--store ()
+  "Save the claims for the next kernel of this project."
+  (kiai-kernel--write-file (kiai-kernel--run-file "claims.json")
+                           (kiai-json-write (vconcat kiai-team--claims))))
+
+(defun kiai-team--ended-p (c)
+  "Non-nil if C was made by a task that is no longer at work."
+  (let ((id (plist-get c :task)))
+    (and (not (string-empty-p id))
+         (not (member (plist-get (kiai-kernel--task id) :status) kiai-team--busy)))))
+
+(defun kiai-team-claims ()
+  "Everything taken on now: busy tasks first, then claims."
+  (append
+   (delq nil
+         (mapcar (lambda (tk)
+                   (when (member (plist-get tk :status) kiai-team--busy)
+                     (list :id (plist-get tk :id) :who (plist-get tk :agent) :task (plist-get tk :id)
+                           :what (format "%s (%s)" (plist-get tk :title) (plist-get tk :role))
+                           :since (let ((s (plist-get tk :started))) (if (string-empty-p s) (plist-get tk :created) s)))))
+                 kiai-kernel--tasks))
+   kiai-team--claims))
+
+(defun kiai-team-claim (who what &optional task)
+  "Record that WHO takes on WHAT (for TASK, if a task's agent); return the claim."
+  (when (string-blank-p what) (error "Say what you take on"))
+  (let* ((n (1+ (apply #'max 0 (mapcar (lambda (c) (string-to-number (substring (plist-get c :id) 1)))
+                                       kiai-team--claims))))
+         (c (list :id (format "c%d" n) :who (if (string-blank-p who) "human" who)
+                  :task (or task "") :what (string-trim what) :since (kiai-kernel--now))))
+    (setq kiai-team--claims (append kiai-team--claims (list c)))
+    (kiai-team--save)
+    c))
+
+(defun kiai-team-release (id)
+  "Remove the claim ID."
+  (unless (cl-find id kiai-team--claims :key (lambda (c) (plist-get c :id)) :test #'equal)
+    (error "No claim %s" id))
+  (setq kiai-team--claims (cl-remove id kiai-team--claims :key (lambda (c) (plist-get c :id)) :test #'equal))
+  (kiai-team--save))
+
+(defun kiai-team-claims-text ()
+  "The claims as Markdown lines, or a line saying there are none."
+  (let ((cs (kiai-team-claims)))
+    (if (null cs) "(Nothing is claimed.)"
+      (mapconcat (lambda (c)
+                   (format "- %s · %s%s: %s (since %s)"
+                           (plist-get c :id) (plist-get c :who)
+                           (let ((tk (plist-get c :task)))
+                             (if (or (string-empty-p tk) (equal tk (plist-get c :id))) "" (format " (task %s)" tk)))
+                           (plist-get c :what)
+                           (let ((s (plist-get c :since))) (if (>= (length s) 16) (substring s 0 16) s))))
+                 cs "\n"))))
+
+(defvar kiai-team--last-file nil "What .kiai/claims.md says now.")
+
+(defun kiai-team-sync ()
+  "Write .kiai/claims.md when the claims changed, and tell the front ends.
+A claim made by a task ends with the task; this is where it is dropped."
+  (when (cl-some #'kiai-team--ended-p kiai-team--claims)
+    (setq kiai-team--claims (cl-remove-if #'kiai-team--ended-p kiai-team--claims))
+    (kiai-team--store))
+  (let ((text (concat "# Claimed now\n\n"
+                      "What agents and people are doing in this project.  Do not start the\n"
+                      "same work: take something else, or ask its owner.  Claim what you take\n"
+                      "on, inside kiAI with the `claim` tool and outside it with\n"
+                      "`kiai claim \"WHAT\" --who NAME`; release it when you drop it\n"
+                      "(`kiai release ID`).  kiAI rewrites this file.\n\n"
+                      (kiai-team-claims-text) "\n")))
+    (unless (or (null kiai-kernel-root) (equal text kiai-team--last-file))
+      (setq kiai-team--last-file text)
+      (let ((dir (expand-file-name ".kiai" kiai-kernel-root)))
+        (when (file-directory-p dir)
+          (kiai-kernel--write-file (expand-file-name "claims.md" dir) text)
+          ;; It changes all the time: keep it out of the history.
+          (let ((ignore (expand-file-name ".gitignore" dir)))
+            (unless (and (file-exists-p ignore)
+                         (with-temp-buffer (insert-file-contents ignore)
+                                           (re-search-forward "^claims\\.md$" nil t)))
+              (with-temp-buffer
+                (when (file-exists-p ignore) (insert-file-contents ignore))
+                (goto-char (point-max))
+                (unless (or (bobp) (bolp)) (insert "\n"))
+                (insert "claims.md\n")
+                (let ((coding-system-for-write 'utf-8-unix))
+                  (write-region nil nil ignore nil 'silent)))))))
+      (kiai-kernel--emit (list :type "claims" :claims (vconcat (kiai-team-claims)))))))
+
+;;;; Checks
+
+(defconst kiai-team--checked-roles '("general" "implementer")
+  "Roles whose work is checked; design, research and reviews are not code.")
+
+(defun kiai-team-verifier ()
+  "Return the agent that is to check finished work, or nil."
+  (let ((v (plist-get kiai-kernel--config :verify)))
+    (cond ((or (null v) (eq v :false) (member v '("off" "none" ""))) nil)
+          ((equal v "auto") (and (kiai-kernel--agent-spec "local") (null (kiai-local-unavailable)) "local"))
+          ((and (stringp v) (kiai-kernel--agent-spec v)) v))))
+
+(defun kiai-team--test-line ()
+  "How the verifier should test the project."
+  (let ((test (kiai-kernel--str kiai-kernel--config :test)))
+    (if (string-empty-p test)
+        "Run the project's tests, if it has any (look for a Makefile, package.json, pyproject.toml, a tests folder...)."
+      (format "Run the project's tests: `%s` (it runs without asking)." test))))
+
+(defun kiai-team-maybe-verify (id)
+  "Start a check of task ID if it should have one; return the new task."
+  (let* ((tk (kiai-kernel--task id))
+         (agent (and tk (kiai-team-verifier)))
+         (head (and agent (file-directory-p (plist-get tk :worktree))
+                    (kiai-kernel-git-rev (plist-get tk :worktree) "HEAD"))))
+    (when (and agent
+               (equal (plist-get tk :status) "done")
+               (member (plist-get tk :role) kiai-team--checked-roles)
+               (> (kiai-kernel--num (plist-get tk :diffstat) :files) 0)
+               (not (equal (plist-get tk :agent) agent))
+               ;; Once per state of the work: a later turn that changes
+               ;; it is checked again.
+               (not (cl-some (lambda (x) (and (equal (plist-get x :role) "verifier")
+                                              (seq-contains-p (plist-get x :depends_on) id)
+                                              (or (member (plist-get x :status) kiai-team--busy)
+                                                  (equal (plist-get x :base) head))))
+                             kiai-kernel--tasks)))
+      (kiai-kernel--update id :check "pending")
+      (kiai-kernel-create-task
+       :title (format "%s: %s" (kiai-t "Verify") (plist-get tk :title))
+       :role "verifier" :agent agent :depends_on (vector id) :parent id
+       :group (plist-get tk :group)
+       :prompt (format "Verify the work of task %s, \"%s\", done by %s. Its request was:\n\n%s\n\n%s"
+                       id (plist-get tk :title) (plist-get tk :agent)
+                       (kiai-kernel--head (plist-get tk :prompt) 1500)
+                       (kiai-team--test-line))
+       :start t))))
+
+(defun kiai-team-role-text (base)
+  "What the verifier is told about its role; BASE is where the work began."
+  (format "You are the verifier. Check the changes in this worktree against commit `%s` (run `git diff %s`): run the tests, read the diff, and look for bugs, missing tests and anything that does not do what was asked. Do not change any file and do not fix anything. Record each real problem (something that is wrong, not something you checked) with `memory_add` (kind=issue), naming the task you checked; if there is none, record nothing. Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`, then give the reasons in a few lines."
+          base base))
+
+(defun kiai-team-verdict (text)
+  "\"pass\" or \"fail\" from the report TEXT of a check, or nil."
+  (when (and (stringp text) (string-match "VERDICT:\\s-*\\*?\\*?\\s-*\\(PASS\\|FAIL\\)" text))
+    (downcase (match-string 1 text))))
+
+(defun kiai-team-check-ended (id)
+  "Set the verdict of the check task ID on the task it checked."
+  (let* ((tk (kiai-kernel--task id))
+         (target (and tk (equal (plist-get tk :role) "verifier") (plist-get tk :parent))))
+    (when (and target (kiai-kernel--task target))
+      (let ((verdict (and (equal (plist-get tk :status) "done") (kiai-team-verdict (plist-get tk :summary)))))
+        (kiai-kernel--update target :check (or verdict "unknown") :checked_by id)
+        (when (equal verdict "fail")
+          (kiai-kernel--notice "info" (kiai-t "%s found problems in %s: see %s"
+                                              (plist-get tk :agent) target id)))))))
+
+(provide 'kiai-team)
+;;; kiai-team.el ends here

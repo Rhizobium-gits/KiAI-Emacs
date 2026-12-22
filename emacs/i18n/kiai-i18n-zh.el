@@ -355,6 +355,7 @@
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -366,6 +367,7 @@
  ;; :test \"make check\"     ; 比较时在每个 worktree 中运行的检查命令
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
+ ;; :verify \"auto\"          ; 谁来检查完成的工作：auto（这台 Mac 上的模型）、某个代理，或 off
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 由你决定 / allow: 总是允许
  ;;                   :mode \"acceptEdits\"))   ; ACP 会话模式
@@ -679,7 +681,25 @@
  "kiAI: 已停止本地模型"
 
  "kiAI: the local model is not running"
- "kiAI: 本地模型未在运行")
+ "kiAI: 本地模型未在运行"
+
+ "Verify"
+ "验证"
+
+ "%s found problems in %s: see %s"
+ "%s 在 %s 中发现了问题：见 %s"
+
+ "passed"
+ "通过"
+
+ "found problems"
+ "发现问题"
+
+ "checking"
+ "检查中"
+
+ "no verdict"
+ "无结论")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

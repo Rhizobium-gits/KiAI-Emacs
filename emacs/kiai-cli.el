@@ -52,6 +52,9 @@ USAGE
   kiai send ID \"TEXT\" | start ID | cancel ID | rm ID
   kiai log ID | diff ID | adopt ID
   kiai mem add KIND \"TITLE\" [\"BODY\"] | mem search \"Q\" | mem brief | mem list [KIND]
+  kiai claims                         who is doing what (also in .kiai/claims.md)
+  kiai claim \"WHAT\" [--who NAME]      say you take WHAT on, so no one does it twice
+  kiai release ID                     withdraw claim ID
   kiai ext list                       project extensions (.kiai/ext/*.el, loaded by Emacs)
   kiai wait ID [--until finished|done|blocked] [--timeout SECS]
                                        wait until task ID finishes (done, failed or
@@ -303,6 +306,15 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
            ("list" (seq-doseq (r (funcall call "memory.list" (list :kind (kiai-cli--arg 2)))) (funcall line r)))
            ("brief" (kiai-cli--out "%s" (plist-get (funcall call "memory.brief") :brief)))
            (_ (kiai-cli--die "usage: kiai mem add|search|list|brief")))))
+      ("claims"
+       (let ((cs (funcall call "claims.list")))
+         (if (= (length cs) 0) (kiai-cli--out "Nothing is claimed.")
+           (seq-doseq (c cs)
+             (kiai-cli--out "%s  %-8s %s" (plist-get c :id) (plist-get c :who) (plist-get c :what))))))
+      ("claim"
+       (let ((c (funcall call "claim.add" (list :what (kiai-cli--arg 1) :who (or (kiai-cli--flag "who") "human")))))
+         (kiai-cli--out "%s %s: %s" (plist-get c :id) (plist-get c :who) (plist-get c :what))))
+      ("release" (funcall call "claim.release" (list :id (kiai-cli--arg 1))))
       ("ext" (kiai-cli--out "%s" (kiai-cli--pretty (funcall call "ext.list"))))
       ("call" (kiai-cli--out "%s" (kiai-cli--pretty
                                    (funcall call (kiai-cli--arg 1)
