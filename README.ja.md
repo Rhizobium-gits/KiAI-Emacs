@@ -11,6 +11,29 @@ kiAI Emacs は GNU Emacs のディストリビューションです（Doom Emacs
 
 エージェントには ACP（Agent Client Protocol）でつなぎます。タスクごとに専用の git worktree を渡し、決めたことや結果を「記憶」に残して、次のエージェントへ引き継ぎます。
 
+## 何が新しいか
+
+kiAI は Emacs にチャットの窓を足すものではありません。プロジェクトごとに、AI エージェントのチームを動かす「カーネル」を置きます。カーネルはエージェントの作業を互いに分け、確かめます。エディタは GNU Emacs のままです。
+
+- **チームが裏で動く。** プロジェクトに 1 つのカーネルが、Claude・Codex・Gemini・このコンピュータのモデルを同時に、それぞれ別のタスクで動かします。カーネルはエディタとは別の Emacs（バッチモード）なので、エディタを閉じてもエージェントは働き続け、開き直すか端末から見れば作業がそこにあります。
+- **別の AI がすべての変更を確かめる。** エージェントのタスクが変更を出して終わると、ほかのタスクが進むあいだに、このコンピュータのモデルが別のタスクで確かめます。試験を走らせ、差分を読み、PASS か FAIL をタスクに付けます。クラウドのトークンを使わないので、すべての変更を確かめられます。`:review (:watch t)` なら、GitHub の新しいプルリクエストも来るたびにレビューします。
+- **Git が作業を分ける。** タスクごとに専用の git worktree とブランチ（`kiai/<id>-…`）があるので、エージェント同士も、あなたのファイルも、ぶつかりません。1 往復ごとにコミットされるので、どの段階も読めて戻せます。残す作業は、まとめた 1 つのコミットとして今のブランチに入ります。
+- **目標からマージまで。** `kiai auto "GOAL"` は issue を立て、1 つのエージェントが作業し、別のエージェントが確かめ（見つかった問題は issue になって、`:rounds` 回まで直しに戻ります）、Conventional Commit 1 つとプルリクエストを作り、確認の結果をそれぞれレビューとして載せ、判定役が認めれば squash でマージします（マージを人に任せることもできます）。各段は、手があいていて向いているエージェントに渡り、投稿する文章からはホームフォルダのパスを消します。
+- **記憶はリポジトリの中。** 決めたこと（理由つき）・課題・実験・調べものは `.kiai/memory/` の Markdown ファイルで、コードと一緒にコミットされます。どのエージェントもそのまとめから始め、分かったことを書き足します。宣言（`.kiai/claims.md`）があるので、エージェント同士や、エージェントとあなたが、同じ仕事をしません。
+- **自分のノートは自分のコンピュータに。** `:brain` を書くと、このコンピュータのモデルが自分のノートを探して読めます。クラウドのエージェントは、名前を書かない限り読めません。
+- **軽い。** kiAI が GNU Emacs に足すメモリは約 3 MB、プロジェクトのカーネルは 18 MB です。タスクのうち kiAI 自身の分は 0.23〜0.35 秒で、残りはエージェントの時間です。4.1 秒で答える試験用のエージェントに 8 つのタスクを同時に出すと、9.3〜9.7 秒ですべて終わりました（[他のエディタとの比べ](#他のエディタとの比べ)・[本物のエージェントで](#本物のエージェントで)）。
+- **すべて Emacs Lisp。** カーネルも `kiai` コマンドも、エージェントが呼ぶ道具も Emacs Lisp です。タスク・計画・記憶はバッファで、どの操作も `M-x` のコマンドなので、kiAI は Emacs のほかの部分と同じように変えられます。
+
+kiAI は、あなた自身の入力を見張りません。エージェントが動くのは、あなたか自動運転が渡したタスクだけで、場所は自分の worktree の中です。許していなければ、動く前に聞きます。
+
+## チートシート
+
+印刷用の 2 ページです。よく使うキーとコマンドを、しくみの図と一緒にまとめました。
+[PDF](docs/kiai-emacs-cheatsheet-ja.pdf)・[英語版](docs/kiai-emacs-cheatsheet.pdf)・[すべてのコマンド](docs/kiai-emacs-commands-ja.pdf)
+
+[![kiAI Emacs チートシート 1 ページ目](docs/kiai-emacs-cheatsheet-ja-1.png)](docs/kiai-emacs-cheatsheet-ja.pdf)
+[![kiAI Emacs チートシート 2 ページ目](docs/kiai-emacs-cheatsheet-ja-2.png)](docs/kiai-emacs-cheatsheet-ja.pdf)
+
 ## 入れ方（macOS）
 
 ```
@@ -48,7 +71,7 @@ scripts/make-app.sh --install     # /Applications/kiAI Emacs.app ができる
 ## 入れ方（GNU/Linux）
 
 ```
-git clone https://github.com/Rhizobium-gits/kiai-emacs ~/kiai-emacs
+git clone https://github.com/Rhizobium-gits/KiAI-Emacs ~/kiai-emacs
 ln -s ~/kiai-emacs/bin/kiai ~/.local/bin/kiai   # PATH の通った場所に
 kiai doctor
 kiai edit FILE       # kiAI Emacs を窓で開く
@@ -62,7 +85,7 @@ kiai edit -t FILE    # この端末の中で開く
 PowerShell で:
 
 ```
-git clone https://github.com/Rhizobium-gits/kiai-emacs $HOME\kiai-emacs
+git clone https://github.com/Rhizobium-gits/KiAI-Emacs $HOME\kiai-emacs
 $env:Path += ";$HOME\kiai-emacs\bin"   # 残すにはシステムの設定で足す
 kiai doctor
 kiai edit FILE
@@ -436,7 +459,7 @@ swiftc -O -o /tmp/bench-editors scripts/bench-editors.swift
 | 使った文脈 | 12,941 トークン | 11,836 トークン |
 | 費用 | なし（このコンピュータで動く） | なし |
 
-確認の最初の 1 分ほどはモデルの読み込みで、負荷平均は 25〜30 でした。1 回目は、読み込み中のサーバーを別のプロジェクトのカーネルが止めてしまいました（[#63](https://github.com/Rhizobium-gits/kiai-emacs/issues/63)）。これは直しました。
+確認の最初の 1 分ほどはモデルの読み込みで、負荷平均は 25〜30 でした。1 回目は、読み込み中のサーバーを別のプロジェクトのカーネルが止めてしまいました（[#63](https://github.com/Rhizobium-gits/KiAI-Emacs/issues/63)）。これは直しました。
 
 kiAI 自身にかかる時間は `scripts/bench-kernel.el` で測りました。
 - エージェントには `scripts/fake-agent.py` を使います（AI は使いません）。これは自分だけで答えに 4.1 秒かかります。
