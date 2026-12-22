@@ -1,0 +1,4 @@
+/dist
+/emacs/elpa/
+*.elc
+.DS_Store
