@@ -752,7 +752,7 @@ Emacs loads it only when the human says so."
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -923,8 +923,9 @@ Emacs loads it only when the human says so."
 (defun kiai-kernel-create-task (&rest new)
   "Create a task from NEW.
 NEW has :title :prompt :role :agent :depends_on :group :parent :start,
-and :from, a commit for the worktree to start from when it depends on
-no task."
+:from, a commit for the worktree to start from when it depends on no
+task, and :base, the commit its work is measured against (by default
+where its worktree starts)."
   (let* ((role (let ((r (kiai-kernel--str new :role))) (if (string-empty-p r) "general" r)))
          (agent (let ((a (kiai-kernel--str new :agent)))
                   (if (string-empty-p a) (kiai-kernel--agent-for-role role) a)))
@@ -949,7 +950,7 @@ no task."
                      :role role :agent agent :depends_on deps
                      :status (if start "queued" "draft")
                      :group (kiai-kernel--str new :group) :parent (kiai-kernel--str new :parent)
-                     :from (kiai-kernel--str new :from)
+                     :from (kiai-kernel--str new :from) :base (kiai-kernel--str new :base)
                      :created (kiai-kernel--now)))))
       (setq kiai-kernel--tasks (append kiai-kernel--tasks (list tk)))
       (kiai-kernel--task-changed (plist-get tk :id))
@@ -1028,7 +1029,9 @@ no task."
                           (plist-get d :branch) (kiai-kernel--head e 200))
                   notes)))
         (apply #'kiai-kernel--update id
-               :worktree path :branch branch :base (or (kiai-kernel-git-rev path "HEAD") "")
+               :worktree path :branch branch
+               :base (if (string-empty-p (plist-get tk :base)) (or (kiai-kernel-git-rev path "HEAD") "")
+                       (plist-get tk :base))
                :base_label base-label
                (and notes (list :note (string-join (nreverse notes) "\n"))))))))
 
@@ -1049,6 +1052,7 @@ Role, task, upstream work, project memory and the working agreement."
                 ("researcher" (format "You are the researcher. Investigate and report facts with sources. Write findings to `docs/research/%s.md` and record them with `memory_add` (kind=research). Do not change application code." slug))
                 ("verifier" (kiai-team-role-text review-base))
                 ("judge" (kiai-autopilot-judge-role-text review-base))
+                ("picker" (kiai-autopilot-picker-role-text review-base))
                 ("pr-reviewer" (kiai-review-role-text))
                 ("reviewer" (format "You are the reviewer. Review the changes in this worktree against commit `%s` (run `git diff %s`). Look for bugs, missing tests and divergence from the design. Write the review to `REVIEW.md` and record each real problem with `memory_add` (kind=issue). Do not rewrite the implementation." review-base review-base))
                 (_ "You are a developer on this project.")))
@@ -1959,7 +1963,7 @@ Call CALLBACK with nil, or with the error."
             (plist-get tk :agent) (plist-get tk :role)
             (if deps (concat " after " (string-join deps ",")) ""))))
 
-(defconst kiai-kernel-checker-roles '("verifier" "judge" "pr-reviewer")
+(defconst kiai-kernel-checker-roles '("verifier" "judge" "picker" "pr-reviewer")
   "Roles that look at work and change nothing: no files and no records.")
 
 (defconst kiai-kernel-recording-tools '("memory_add" "memory_update" "task_create" "claim" "notify_human")

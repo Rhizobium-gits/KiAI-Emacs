@@ -357,7 +357,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -372,7 +372,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; wer fertige Arbeit prüft: auto (das Modell auf diesem Computer), ein Agent oder off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: wer über das Zusammenführen entscheidet (ai oder human), Korrekturrunden
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: wer über das Zusammenführen entscheidet (ai oder human), Korrekturrunden, wer Arbeit remixt, die immer wieder durchfällt (ein Agent, auto oder off)
  ;; :review (:watch nil :every 10)  ; t: neue Pull Requests auf GitHub alle 10 Minuten reviewen
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; deine Notizen, nur lesend, für diese Agenten
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -996,7 +996,51 @@
  "Search your own notes (Obsidian or another folder), read only"
  "Deine eigenen Notizen durchsuchen (Obsidian oder ein anderer Ordner), nur lesend"
  "Local model: the reply ran past %d tokens and was cut off"
- "Lokales Modell: die Antwort ging über %d Tokens hinaus und wurde abgeschnitten")
+ "Lokales Modell: die Antwort ging über %d Tokens hinaus und wurde abgeschnitten"
+ "No other agent can remix the work now"
+ "Kein anderer Agent kann die Arbeit jetzt remixen"
+ "Remix"
+ "Remix"
+ "Remix: %s fixes a copy of the work of %s at the same time (%s)"
+ "Remix: %s korrigiert gleichzeitig eine Kopie der Arbeit von %s (%s)"
+ "%s stopped (%s)"
+ "%s hat angehalten (%s)"
+ "%s changed nothing"
+ "%s hat nichts geändert"
+ "The fix of %s changed nothing"
+ "Die Korrektur von %s hat nichts geändert"
+ "The check of %s: %s (%s)"
+ "Die Prüfung von %s: %s (%s)"
+ "only it passed the check"
+ "nur diese hat die Prüfung bestanden"
+ "Neither attempt passed the check, and %d rounds of fixes are used up"
+ "Kein Versuch hat die Prüfung bestanden, und %d Korrekturrunden sind aufgebraucht"
+ "Neither attempt can go on"
+ "Kein Versuch kann weitergehen"
+ "Neither attempt passed the check; fixing, round %d"
+ "Kein Versuch hat die Prüfung bestanden; Korrektur, Runde %d"
+ "Keeping the work of %s (%s): %s"
+ "Die Arbeit von %s wird behalten (%s): %s"
+ "Both attempts passed, and no agent can compare them now"
+ "Beide Versuche haben bestanden, und kein Agent kann sie jetzt vergleichen"
+ "Pick"
+ "Auswahl"
+ "Both attempts passed the check; comparing them: %s"
+ "Beide Versuche haben die Prüfung bestanden; Vergleich: %s"
+ "%s picked it"
+ "%s hat sie gewählt"
+ "The comparison %s gave no answer"
+ "Der Vergleich %s hat keine Antwort gegeben"
+ "comparing two attempts"
+ "zwei Versuche werden verglichen"
+ "The work keeps falling behind %s"
+ "Die Arbeit fällt immer wieder hinter %s zurück"
+ "Brought %s into the work, which had fallen behind"
+ "%s wurde in die zurückgefallene Arbeit übernommen"
+ "The work conflicts with %s, which moved on; %s resolves it (%s)"
+ "Die Arbeit steht im Konflikt mit %s, das weiter ist; %s löst ihn (%s)"
+ "it passed this work before"
+ "hat diese Arbeit schon geprüft und bestätigt")
 
 (provide 'kiai-i18n-de)
 ;;; kiai-i18n-de.el ends here

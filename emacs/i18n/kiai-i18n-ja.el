@@ -356,7 +356,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -371,7 +371,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; 終わった仕事を確かめる係: auto（このコンピュータのモデル）、エージェント名、または off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: マージを決めるのは ai か human、直しの回数
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: マージを決めるのは ai か human、直しの回数、確認に落ち続ける作業をリミックスするエージェント（名前、auto、off）
  ;; :review (:watch nil :every 10)  ; t: GitHub の新しいプルリクエストを 10 分ごとにレビュー
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 自分のノート（読むだけ）と、それを読めるエージェント
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -995,7 +995,51 @@
  "Search your own notes (Obsidian or another folder), read only"
  "自分のノート（Obsidian などのフォルダ）を検索する。読むだけ"
  "Local model: the reply ran past %d tokens and was cut off"
- "ローカルモデル：返事が %d トークンを超えたので打ち切りました")
+ "ローカルモデル：返事が %d トークンを超えたので打ち切りました"
+ "No other agent can remix the work now"
+ "作業をリミックスできるほかのエージェントがいまはいません"
+ "Remix"
+ "リミックス"
+ "Remix: %s fixes a copy of the work of %s at the same time (%s)"
+ "リミックス：%s が %s の作業の写しを同時に直します（%s）"
+ "%s stopped (%s)"
+ "%s が止まりました（%s）"
+ "%s changed nothing"
+ "%s は何も変えませんでした"
+ "The fix of %s changed nothing"
+ "%s の直しは何も変えませんでした"
+ "The check of %s: %s (%s)"
+ "%s の確認：%s（%s）"
+ "only it passed the check"
+ "確認に通ったのはこちらだけ"
+ "Neither attempt passed the check, and %d rounds of fixes are used up"
+ "どちらも確認に通らず、%d 回の直しを使い切りました"
+ "Neither attempt can go on"
+ "どちらの作業も先へ進めません"
+ "Neither attempt passed the check; fixing, round %d"
+ "どちらも確認に通りませんでした。直し %d 回目"
+ "Keeping the work of %s (%s): %s"
+ "%s の作業を残します（%s）：%s"
+ "Both attempts passed, and no agent can compare them now"
+ "両方とも通りましたが、いま比べられるエージェントがいません"
+ "Pick"
+ "比べる"
+ "Both attempts passed the check; comparing them: %s"
+ "両方とも確認に通りました。比べます：%s"
+ "%s picked it"
+ "%s が選びました"
+ "The comparison %s gave no answer"
+ "比較 %s は答えを出しませんでした"
+ "comparing two attempts"
+ "2 つの作業を比較中"
+ "The work keeps falling behind %s"
+ "作業が %s に何度も追い越されます"
+ "Brought %s into the work, which had fallen behind"
+ "遅れていた作業に %s を取り込みました"
+ "The work conflicts with %s, which moved on; %s resolves it (%s)"
+ "先へ進んだ %s と作業がぶつかりました。%s が解消します（%s）"
+ "it passed this work before"
+ "この作業を前に通したもの")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

@@ -49,6 +49,7 @@
 
 (defvar kiai-kernel--config)
 (defvar kiai-kernel--tasks)
+(defvar kiai-kernel-checker-roles)
 (declare-function kiai-kernel--str "kiai-kernel")
 (declare-function kiai-kernel--num "kiai-kernel")
 (declare-function kiai-kernel--tail "kiai-kernel")
@@ -729,6 +730,7 @@ The model keeps its own messages, so it still knows what it did."
 (defconst kiai-local--verdicts
   '(("verifier" kiai-team-verdict "`VERDICT: PASS` or `VERDICT: FAIL`")
     ("judge" kiai-autopilot-decision "`MERGE: YES` or `MERGE: NO`")
+    ("picker" kiai-autopilot-pick-answer "`PICK: A` or `PICK: B`")
     ("pr-reviewer" kiai-review-verdict "`REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`"))
   "The roles whose answer is a verdict.
 For each: the function that reads the verdict, and its lines.")
@@ -1109,7 +1111,7 @@ of those, joined by `&&'."
 (defun kiai-local--checker-p (task)
   "Non-nil if TASK is a check, a judgment or a review.
 Those must not wait for a person."
-  (member (plist-get (kiai-kernel--task task) :role) '("verifier" "judge" "pr-reviewer")))
+  (member (plist-get (kiai-kernel--task task) :role) kiai-kernel-checker-roles))
 
 (defun kiai-local--checker-refusal ()
   "Return what a check is told when a command would need asking."

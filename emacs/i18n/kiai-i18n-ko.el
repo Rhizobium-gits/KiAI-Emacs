@@ -356,7 +356,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -371,7 +371,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; 끝난 작업을 확인할 주체: auto(이 컴퓨터의 모델), 에이전트 이름, 또는 off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: 병합을 결정하는 쪽(ai 또는 human), 수정 횟수
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: 병합을 결정하는 쪽(ai 또는 human), 수정 횟수, 계속 확인에 떨어지는 작업을 리믹스할 에이전트(이름, auto, off)
  ;; :review (:watch nil :every 10)  ; t: GitHub의 새 풀 리퀘스트를 10분마다 리뷰
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 내 노트(읽기 전용)와 그것을 읽을 수 있는 에이전트
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -995,7 +995,51 @@
  "Search your own notes (Obsidian or another folder), read only"
  "내 노트(Obsidian 또는 다른 폴더)를 검색합니다. 읽기 전용"
  "Local model: the reply ran past %d tokens and was cut off"
- "로컬 모델: 답이 %d 토큰을 넘어 잘랐습니다")
+ "로컬 모델: 답이 %d 토큰을 넘어 잘랐습니다"
+ "No other agent can remix the work now"
+ "지금은 작업을 리믹스할 다른 에이전트가 없습니다"
+ "Remix"
+ "리믹스"
+ "Remix: %s fixes a copy of the work of %s at the same time (%s)"
+ "리믹스: %s가 %s 작업의 사본을 동시에 고칩니다 (%s)"
+ "%s stopped (%s)"
+ "%s가 멈췄습니다 (%s)"
+ "%s changed nothing"
+ "%s는 아무것도 바꾸지 않았습니다"
+ "The fix of %s changed nothing"
+ "%s의 수정은 아무것도 바꾸지 않았습니다"
+ "The check of %s: %s (%s)"
+ "%s의 확인: %s (%s)"
+ "only it passed the check"
+ "이것만 확인을 통과했습니다"
+ "Neither attempt passed the check, and %d rounds of fixes are used up"
+ "어느 쪽도 확인을 통과하지 못했고, %d번의 수정을 다 썼습니다"
+ "Neither attempt can go on"
+ "어느 쪽도 계속할 수 없습니다"
+ "Neither attempt passed the check; fixing, round %d"
+ "어느 쪽도 확인을 통과하지 못했습니다. %d번째 수정"
+ "Keeping the work of %s (%s): %s"
+ "%s의 작업을 남깁니다 (%s): %s"
+ "Both attempts passed, and no agent can compare them now"
+ "둘 다 통과했지만 지금 비교할 에이전트가 없습니다"
+ "Pick"
+ "비교"
+ "Both attempts passed the check; comparing them: %s"
+ "둘 다 확인을 통과했습니다. 비교합니다: %s"
+ "%s picked it"
+ "%s가 골랐습니다"
+ "The comparison %s gave no answer"
+ "비교 %s가 답을 내지 않았습니다"
+ "comparing two attempts"
+ "두 작업을 비교하는 중"
+ "The work keeps falling behind %s"
+ "작업이 계속 %s에 뒤처집니다"
+ "Brought %s into the work, which had fallen behind"
+ "뒤처진 작업에 %s를 가져왔습니다"
+ "The work conflicts with %s, which moved on; %s resolves it (%s)"
+ "앞서 나간 %s와 작업이 충돌합니다. %s가 해결합니다 (%s)"
+ "it passed this work before"
+ "전에 이 작업을 통과시켰음")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here
