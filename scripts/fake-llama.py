@@ -37,7 +37,9 @@ once it says "fixed", and its judge says merge only once it says "judged".
 its verifier tries `memory_update`, then looks things up by turns without
 end, and answers "VERDICT: PASS" only when the request allows no tools.
 A reviewer of a pull request (role pr-reviewer) runs `cat hello.txt`
-and suggests changes, naming a path under the home folder.
+and suggests changes, naming a path under the home folder; for a
+"silent-review" it runs it again and again, and when the request allows
+no tools, writes a tool call as text.
 The last request body is kept in FAKE_LLAMA_LOG, if that is set.
 """
 
@@ -59,6 +61,11 @@ def answer(messages, choice="auto"):
     last = messages[-1]
     first = next(m["content"] for m in messages if m["role"] == "user")
     tools_done = sum(1 for m in messages if m["role"] == "tool")
+    if "Role: **pr-reviewer**" in first and "silent-review" in first:
+        if choice == "none":
+            return text_answer("<tool_call>\n<function=read_file>\n<parameter=path>\nhello.txt\n</parameter>\n"
+                               "</function>\n</tool_call>")
+        return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
     if "Role: **pr-reviewer**" in first:
         if last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))

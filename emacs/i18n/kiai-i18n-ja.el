@@ -909,17 +909,11 @@
  "Give the number of a pull request"
  "プルリクエストの番号を指定してください"
 
- "Review: no verdict"
- "レビュー: 判定なし"
-
  "Review: changes suggested"
  "レビュー: 直したほうがよい点あり"
 
  "Review: looks good"
  "レビュー: 問題なし"
-
- "Judge: no decision"
- "判定: 答えなし"
 
  "Judge: do not merge"
  "判定: マージしない"
@@ -929,9 +923,6 @@
 
  "What each check and the judge found is posted below, as reviews."
  "確認と判定が見つけたことは、この下にレビューとして載せます。"
-
- "Check: no verdict"
- "確認: 判定なし"
 
  "Check: found problems"
  "確認: 問題あり"
@@ -958,7 +949,10 @@
  "プルリクエストをレビュー..."
 
  "Have an agent review a pull request and comment on it"
- "エージェントにプルリクエストをレビューさせ、コメントを載せる")
+ "エージェントにプルリクエストをレビューさせ、コメントを載せる"
+
+ "The review %s gave no verdict, so nothing was posted"
+ "レビュー %s が判定を出さなかったので、何も載せませんでした")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

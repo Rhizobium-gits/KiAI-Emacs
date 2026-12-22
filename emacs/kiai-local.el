@@ -481,6 +481,11 @@ called with (RESULT ERROR) when the turn ends."
               (t (kiai-local--do-calls conn sid s task calls
                                        (lambda () (kiai-local--step conn sid s task done))))))))))))))
 
+(defun kiai-local--before-tool-call (text)
+  "TEXT up to the first tool call written in it as text, if any."
+  (let ((i (string-match "<tool_call>\\|<function=" text)))
+    (if i (substring text 0 i) text)))
+
 (defun kiai-local--wrap-up-text (task limit)
   "Return the request for an answer, to the model of TASK at its limit.
 LIMIT is the number of steps it had."
@@ -541,9 +546,12 @@ with (MESSAGE ERROR)."
                              (kiai-local--update conn sid (list :sessionUpdate "agent_thought_chunk"
                                                                 :content (list :type "text" :text (concat thought "\n"))))))
                          (setq start (+ i (length "</think>")) shown start held nil))
-                      ((or final (> (length content) 400)) (setq held nil)))))
+                      ;; An answer asked for with no tools is held whole: it
+                      ;; may turn out to be a tool call written as text.
+                      ((or final (and (not (plist-get s :wrapping)) (> (length content) 400)))
+                       (setq held nil)))))
             (unless held
-              (let ((x (substring content shown)))
+              (let ((x (substring content (min shown (length content)))))
                 (when (= shown start) (setq x (string-trim-left x)))
                 (unless (string-empty-p x)
                   (kiai-local--update conn sid (list :sessionUpdate "agent_message_chunk"
@@ -613,8 +621,12 @@ with (MESSAGE ERROR)."
                       (kiai-local--update conn sid (list :sessionUpdate "usage_update"
                                                          :used (or (plist-get usage :total_tokens) 0)
                                                          :size (plist-get settings :ctx)))))
+                  (when (plist-get s :wrapping)
+                    ;; Asked for its answer with no tools, a model may still
+                    ;; write a tool call, as text: that is no answer.
+                    (setq content (kiai-local--before-tool-call content)))
                   (funcall flush t)
-                  (setq content (string-trim (substring content start)))
+                  (setq content (string-trim (substring content (min start (length content)))))
                   (unless (string-empty-p content) (plist-put s :said t))
                   (cond
                    ((plist-get s :cancelled) (funcall callback nil nil))

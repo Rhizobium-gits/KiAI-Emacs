@@ -85,7 +85,7 @@
 
 (defun kiai-review-role-text ()
   "What the reviewer of a pull request is told about its role."
-  "You are reviewing a pull request. Its changes are in this worktree; the request says which commit to compare them with. Run the tests, read the diff, and look for: bugs; missing or weak tests; security problems (secrets, unchecked input); changes the description does not mention; and anything that does not do what the description says. Then, apart from those, give at most three suggestions that would make the code easier to read or change. Name the file and line of each point. Do not change any file and do not record anything. Start your final answer with `REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`.")
+  "You are reviewing a pull request. Its changes are in this worktree; the request says which commit to compare them with and lists the changed files. First run the tests. Then read the changes one file at a time with `git diff BASE -- FILE` (BASE is that commit); read more of a file only where you need its context. Look for: bugs; missing or weak tests; security problems (secrets, unchecked input); changes the description does not mention; and anything that does not do what the description says. Then, apart from those, give at most three suggestions that would make the code easier to read or change. Name the file and line of each point. Do not change any file and do not record anything. Start your final answer with `REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`.")
 
 (defun kiai-review-verdict (text)
   "Return the verdict of the review TEXT, or nil.
@@ -95,11 +95,9 @@ The verdict is \"good\" or \"changes\"."
     (if (equal (match-string 1 text) "LOOKS GOOD") "good" "changes")))
 
 (defun kiai-review--heading (verdict)
-  "The heading of a posted review with VERDICT."
-  (pcase verdict
-    ("good" (kiai-t "Review: looks good"))
-    ("changes" (kiai-t "Review: changes suggested"))
-    (_ (kiai-t "Review: no verdict"))))
+  "The heading of a posted review with VERDICT.
+VERDICT is \"good\" or \"changes\"."
+  (if (equal verdict "good") (kiai-t "Review: looks good") (kiai-t "Review: changes suggested")))
 
 (defun kiai-review-start (number &optional agent)
   "Have AGENT, or the agent that fits, review pull request NUMBER.
@@ -117,6 +115,7 @@ Return the review."
     (unless (kiai-kernel-git-rev kiai-kernel-root head)
       (error "%s" (kiai-t "The head of pull request #%d (%s) could not be fetched" number head)))
     (let* ((since (kiai-autopilot--git-out kiai-kernel-root "merge-base" (concat "origin/" base) head))
+           (files (kiai-autopilot--git-out kiai-kernel-root "diff" "--stat=100" since head))
            (pick (if (and agent (not (string-empty-p agent)))
                      (cons agent agent)
                    (kiai-autopilot-pick "check")))
@@ -125,8 +124,9 @@ Return the review."
       (let* ((tk (kiai-kernel-create-task
                   :title (format "%s #%d: %s" (kiai-t "Review") number title)
                   :role "pr-reviewer" :agent (car pick) :from head
-                  :prompt (format "Review pull request #%d, \"%s\", into %s (%s). Its changes are in this worktree; compare them with commit `%s` (run `git diff %s`).\n\nIts description:\n\n%s\n\n%s"
+                  :prompt (format "Review pull request #%d, \"%s\", into %s (%s). Its changes are in this worktree; compare them with commit `%s`: read each file's changes with `git diff %s -- FILE`.\n\nThe changed files:\n\n```\n%s\n```\n\nIts description:\n\n%s\n\n%s"
                                   number title base (kiai-kernel--str pr :url) since since
+                                  (kiai-kernel--head files 4000)
                                   (kiai-kernel--head (string-trim (kiai-kernel--str pr :body)) 3000)
                                   (kiai-team--test-line))))
              (review (list :id (kiai-kernel--short-id "r") :number number :title title
@@ -146,15 +146,18 @@ Return the review."
         (progn (plist-put review :status "failed")
                (plist-put review :note (kiai-t "The review %s did not finish (%s)" id (plist-get tk :status))))
       (let* ((verdict (kiai-review-verdict (plist-get tk :summary)))
-             (err (kiai-autopilot-post-review kiai-kernel-root (plist-get review :number)
-                                              (kiai-autopilot-review-text (kiai-review--heading verdict) tk))))
+             ;; Without a verdict there is no review to post.
+             (err (if (null verdict)
+                      (kiai-t "The review %s gave no verdict, so nothing was posted" id)
+                    (let ((e (kiai-autopilot-post-review kiai-kernel-root (plist-get review :number)
+                                                         (kiai-autopilot-review-text (kiai-review--heading verdict) tk))))
+                      (and e (kiai-t "Could not post the review: %s" e))))))
         (plist-put review :verdict (or verdict ""))
         (plist-put review :status (if err "failed" "posted"))
-        (plist-put review :note (if err (kiai-t "Could not post the review: %s" err) ""))
+        (plist-put review :note (or err ""))
         (kiai-kernel--notice (if err "error" "info")
-                             (if err (plist-get review :note)
-                               (kiai-t "Posted a review on #%d: %s" (plist-get review :number)
-                                       (kiai-review--heading verdict))))))
+                             (or err (kiai-t "Posted a review on #%d: %s" (plist-get review :number)
+                                             (kiai-review--heading verdict))))))
     (kiai-review--changed review)))
 
 ;;;; Looking at the open pull requests

@@ -95,7 +95,7 @@ a review, as a comment."
     (kiai-kernel--git repo "add" "hello.txt")
     (kiai-kernel--git repo "commit" "-qm" "Add hello")
     (setq head (kiai-kernel-git-head repo))
-    (kiai-kernel--git repo "push" "-q" "origin" "feature/hello" "HEAD:refs/pull/5/head")
+    (kiai-kernel--git repo "push" "-q" "origin" "feature/hello" "HEAD:refs/pull/5/head" "HEAD:refs/pull/6/head")
     (kiai-kernel--git repo "switch" "-q" "main")
     (kiai-kernel--git repo "branch" "-q" "-D" "feature/hello")
     (kiai-kernel--git repo "update-ref" "-d" "refs/remotes/origin/feature/hello")
@@ -103,13 +103,16 @@ a review, as a comment."
       (insert (kiai-json-write
                (vector (list :number 5 :title "Add hello" :body "Says hello."
                              :url "https://github.com/example/project/pull/5" :headRefOid head
+                             :baseRefName "main" :headRefName "feature/hello" :isDraft :false)
+                       (list :number 6 :title "silent-review: add hello" :body "The same."
+                             :url "https://github.com/example/project/pull/6" :headRefOid head
                              :baseRefName "main" :headRefName "feature/hello" :isDraft :false)))))
     (with-temp-file (expand-file-name "m.gguf" home))
     (make-directory (expand-file-name ".kiai" repo))
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
       (insert (format "(:test \"cat hello.txt\"
  :auto (:github t :agents (\"checker\"))
- :local (:port %d :model %S :server \"python3\" :idle 1)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-steps 4)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
     (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
@@ -138,6 +141,8 @@ a review, as a comment."
                 (should (equal (plist-get tk :title) "Review #5: Add hello"))
                 (should (string-search (format "compare them with commit `%s`" base) (plist-get tk :prompt)))
                 (should (string-search "Says hello." (plist-get tk :prompt)))
+                ;; It starts from the list of changed files.
+                (should (string-search "hello.txt | 1 +" (plist-get tk :prompt)))
                 (setq done (funcall wait (plist-get r :id)))
                 (setq tk (kiai-rpc socket "task.get" (list :id (plist-get r :task))))
                 (should (equal (plist-get tk :base) head))
@@ -166,10 +171,21 @@ a review, as a comment."
                   (should (equal (mapcar (lambda (c) (string-join (seq-take (append (plist-get c :args) nil) 2) " "))
                                          (last (funcall calls) 2))
                                  '("pr review" "pr comment"))))
+                ;; No verdict (a tool call written as text, when asked for the
+                ;; answer): nothing is posted, and the review failed.
+                (let* ((n (length (funcall calls)))
+                       (silent (funcall wait (plist-get (kiai-rpc socket "review.start" (list :number 6)) :id)))
+                       (tk (kiai-rpc socket "task.get" (list :id (plist-get silent :task)))))
+                  (should (equal (plist-get silent :status) "failed"))
+                  (should (string-search "gave no verdict, so nothing was posted" (plist-get silent :note)))
+                  (should-not (string-search "tool_call" (plist-get tk :summary)))
+                  (should (equal (mapcar (lambda (c) (string-join (seq-take (append (plist-get c :args) nil) 2) " "))
+                                         (nthcdr n (funcall calls)))
+                                 '("pr view"))))
                 (should (string-search "number of a pull request"
                                        (condition-case e (progn (kiai-rpc socket "review.start" (list :number 0)) "")
                                          (error (error-message-string e)))))
-                (should (= 2 (length (kiai-rpc socket "review.list")))))
+                (should (= 3 (length (kiai-rpc socket "review.list")))))
             (kiai-rpc socket "shutdown")
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))

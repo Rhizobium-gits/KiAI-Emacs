@@ -311,11 +311,8 @@ the run goes on."
                                  (kiai-t "Posted on %s: %s" (plist-get run :pr) heading))))))
 
 (defun kiai-autopilot--check-heading (verdict)
-  "The heading of a posted check with VERDICT."
-  (pcase verdict
-    ("pass" (kiai-t "Check: passed"))
-    ("fail" (kiai-t "Check: found problems"))
-    (_ (kiai-t "Check: no verdict"))))
+  "The heading of a posted check with VERDICT, \"pass\" or \"fail\"."
+  (if (equal verdict "pass") (kiai-t "Check: passed") (kiai-t "Check: found problems")))
 
 (defun kiai-autopilot--open-issue (run title body)
   "Open an issue for RUN, with TITLE and BODY; return #N or a memory id."
@@ -475,7 +472,8 @@ the run goes on."
   "The check ID of RUN ended: ship the work, or send it back."
   (let* ((ck (kiai-kernel--task id))
          (verdict (and (equal (plist-get ck :status) "done") (kiai-team-verdict (plist-get ck :summary)))))
-    (kiai-autopilot--post run ck (kiai-autopilot--check-heading verdict))
+    ;; Only a verdict is posted: anything else is no review.
+    (when verdict (kiai-autopilot--post run ck (kiai-autopilot--check-heading verdict)))
     (pcase verdict
       ("pass"
        (kiai-autopilot--log run (kiai-t "The check passed (%s)" id))
@@ -636,10 +634,8 @@ WHAT says who found it."
   "The judge of RUN ended: merge, or send the work back."
   (let* ((jt (kiai-kernel--task (plist-get run :judge)))
          (decision (and (equal (plist-get jt :status) "done") (kiai-autopilot-decision (plist-get jt :summary)))))
-    (kiai-autopilot--post run jt (pcase decision
-                                   ("yes" (kiai-t "Judge: merge"))
-                                   ("no" (kiai-t "Judge: do not merge"))
-                                   (_ (kiai-t "Judge: no decision"))))
+    (when decision
+      (kiai-autopilot--post run jt (if (equal decision "yes") (kiai-t "Judge: merge") (kiai-t "Judge: do not merge"))))
     (pcase decision
       ("yes"
        (kiai-autopilot--log run (kiai-t "The judge said merge (%s)" (plist-get jt :id)))

@@ -910,17 +910,11 @@
  "Give the number of a pull request"
  "Indiquez le numéro d'une pull request"
 
- "Review: no verdict"
- "Relecture : aucun verdict"
-
  "Review: changes suggested"
  "Relecture : changements suggérés"
 
  "Review: looks good"
  "Relecture : rien à redire"
-
- "Judge: no decision"
- "Arbitrage : aucune décision"
 
  "Judge: do not merge"
  "Arbitrage : ne pas fusionner"
@@ -930,9 +924,6 @@
 
  "What each check and the judge found is posted below, as reviews."
  "Ce qu'ont trouvé chaque vérification et l'arbitre est publié ci-dessous, sous forme de relectures."
-
- "Check: no verdict"
- "Vérification : aucun verdict"
 
  "Check: found problems"
  "Vérification : problèmes trouvés"
@@ -959,7 +950,10 @@
  "Relire une pull request..."
 
  "Have an agent review a pull request and comment on it"
- "Faire relire une pull request par un agent, qui la commente")
+ "Faire relire une pull request par un agent, qui la commente"
+
+ "The review %s gave no verdict, so nothing was posted"
+ "La relecture %s n'a rendu aucun verdict, rien n'a donc été publié")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

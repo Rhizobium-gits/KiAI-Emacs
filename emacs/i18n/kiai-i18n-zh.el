@@ -909,17 +909,11 @@
  "Give the number of a pull request"
  "请给出拉取请求的编号"
 
- "Review: no verdict"
- "审查：没有结论"
-
  "Review: changes suggested"
  "审查：建议修改"
 
  "Review: looks good"
  "审查：没有问题"
-
- "Judge: no decision"
- "裁定：没有结论"
 
  "Judge: do not merge"
  "裁定：不合并"
@@ -929,9 +923,6 @@
 
  "What each check and the judge found is posted below, as reviews."
  "每次检查和裁定的结果都作为审查发布在下面。"
-
- "Check: no verdict"
- "检查：没有结论"
 
  "Check: found problems"
  "检查：发现问题"
@@ -958,7 +949,10 @@
  "审查拉取请求..."
 
  "Have an agent review a pull request and comment on it"
- "让智能体审查拉取请求并发表评论")
+ "让智能体审查拉取请求并发表评论"
+
+ "The review %s gave no verdict, so nothing was posted"
+ "审查 %s 没有给出结论，所以没有发布任何内容")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

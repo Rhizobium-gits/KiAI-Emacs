@@ -909,17 +909,11 @@
  "Give the number of a pull request"
  "풀 리퀘스트 번호를 지정하세요"
 
- "Review: no verdict"
- "리뷰: 판정 없음"
-
  "Review: changes suggested"
  "리뷰: 수정 제안 있음"
 
  "Review: looks good"
  "리뷰: 문제 없음"
-
- "Judge: no decision"
- "판정: 결정 없음"
 
  "Judge: do not merge"
  "판정: 병합하지 않음"
@@ -929,9 +923,6 @@
 
  "What each check and the judge found is posted below, as reviews."
  "각 확인과 판정의 결과는 아래에 리뷰로 올립니다."
-
- "Check: no verdict"
- "확인: 판정 없음"
 
  "Check: found problems"
  "확인: 문제 발견"
@@ -958,7 +949,10 @@
  "풀 리퀘스트 리뷰..."
 
  "Have an agent review a pull request and comment on it"
- "에이전트에게 풀 리퀘스트를 리뷰하고 댓글을 달게 합니다")
+ "에이전트에게 풀 리퀘스트를 리뷰하고 댓글을 달게 합니다"
+
+ "The review %s gave no verdict, so nothing was posted"
+ "리뷰 %s이(가) 판정을 내리지 않아 아무것도 올리지 않았습니다")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

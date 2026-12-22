@@ -401,8 +401,9 @@ runs the project's `:test`, reads the diff from where the branch left its base,
 and changes nothing. It looks for bugs, missing tests, security problems,
 changes the description does not mention, and anything that does not do what
 it says; then gives at most three suggestions to make the code easier to read.
-The review starts with `Review: looks good` or `Review: changes suggested`.
-Who reviews is chosen as for a check: the model on this Mac when it is free.
+The review starts with `Review: looks good` or `Review: changes suggested`; a
+review that ends without either is not posted, and you are told. Who reviews
+is chosen as for a check: the model on this Mac when it is free.
 
 ```elisp
 (:review (:watch nil     ; t: review new and updated pull requests by themselves
