@@ -23,7 +23,7 @@ The numbers in brackets are pull requests on GitHub.
 It opens the same file in kiAI Emacs, GNU Emacs and Visual Studio Code,
 each with an empty home folder, and measures the time to the first
 window, the memory 10 seconds later and the size of the app.  The README
-gives what it measured on one Mac.  [#PR]
+gives what it measured on one Mac.  [#56]
 
 
 * Changes in kiAI Emacs 0.5
