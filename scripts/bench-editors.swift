@@ -21,6 +21,10 @@
 // It prints a line per run, then the median and the range of each.  The
 // editor is quit after each run.  BENCH_ONLY="GNU Emacs" measures one editor;
 // BENCH_CHECK=1 also says when the window came on the screen.
+// BENCH_VSCODE_EXTENSION=DIR also measures Visual Studio Code with the one
+// extension in DIR installed (such as the Claude Code extension, from
+// ~/.vscode/extensions): an extension that starts with VS Code is then
+// running when the memory is read.
 //
 // Copyright (C) 2026 Auralune
 // This file is not part of GNU Emacs.  GPL 3 or later: see COPYING.
@@ -35,13 +39,24 @@ struct Editor {
     let args: (_ home: String, _ file: String) -> [String]
 }
 
-let editors = [
+var editors = [
     Editor(name: "kiAI Emacs", app: "/Applications/kiAI Emacs.app", args: { _, f in [f] }),
     Editor(name: "GNU Emacs", app: "/Applications/Emacs.app", args: { _, f in [f] }),
     Editor(name: "Visual Studio Code", app: "/Applications/Visual Studio Code.app",
            args: { h, f in ["--user-data-dir", h + "/vscode-data", "--extensions-dir", h + "/vscode-extensions",
                             "--skip-welcome", "--skip-release-notes", "--disable-workspace-trust", "--new-window", f] }),
 ]
+if let ext = ProcessInfo.processInfo.environment["BENCH_VSCODE_EXTENSION"] {
+    let name = URL(fileURLWithPath: ext).lastPathComponent
+    let label = name.hasPrefix("anthropic.claude-code") ? "Claude Code" : name
+    editors.append(Editor(name: "Visual Studio Code + \(label)", app: "/Applications/Visual Studio Code.app",
+                          args: { h, f in
+        // A new extensions folder that holds only this extension.
+        try? FileManager.default.createDirectory(atPath: h + "/vscode-extensions", withIntermediateDirectories: true)
+        try? FileManager.default.copyItem(atPath: ext, toPath: h + "/vscode-extensions/" + name)
+        return ["--user-data-dir", h + "/vscode-data", "--extensions-dir", h + "/vscode-extensions",
+                "--skip-welcome", "--skip-release-notes", "--disable-workspace-trust", "--new-window", f] }))
+}
 
 let argv = CommandLine.arguments
 let runs = argv.count > 1 ? Int(argv[1]) ?? 5 : 5

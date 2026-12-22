@@ -57,19 +57,18 @@
 ;;;; Text
 
 (defconst kiai-site--ja
-  '(("An Emacs for working with AI agents" . "AI エージェントと働くための Emacs")
-    ("Home" . "ホーム") ("Download" . "入手") ("Commands" . "コマンド") ("News" . "変更点")
+  '(("Home" . "ホーム") ("Download" . "入手") ("Commands" . "コマンド") ("News" . "変更点")
     ("Source" . "ソース")
     ("Introduction" . "はじめに") ("Features" . "できること")
     ("Compared with other editors" . "他のエディタとの比べ")
     ("With real agents" . "本物のエージェントで")
     ("What is new" . "何が新しいか")
+    ("Against VS Code, on six issues" . "VS Code との比べ（6 件の課題）")
     ("Releases" . "リリース")
     ("<em>kiAI Emacs %s is out</em>, get it <a href=\"%s\">here</a>!"
      . "<em>kiAI Emacs %s</em> が出ました。入手は<a href=\"%s\">こちら</a>。")
-    ("GNU Emacs, unchanged, for working with AI agents." . "AI エージェントと働くための、そのままの GNU Emacs。")
-    ("At its core is a kernel written in Emacs Lisp, which runs a team of AI agents on your project, each task in its own git worktree."
-     . "中心にあるのは Emacs Lisp で書いたカーネルです。プロジェクトで AI エージェントのチームを動かし、タスクごとに専用の git worktree を渡します。")
+    ("A new Emacs for the age of AI." . "AI 時代の新しい Emacs。")
+    ("Give it many tasks: it runs the agents, checks their work, and merges it." . "たくさんの仕事を渡せば、エージェントを動かし、確かめて、マージまで進めます。")
     ("With GNU Emacs 30 and Git." . "GNU Emacs 30 と Git が要ります。")
     ("New to kiAI?" . "kiAI は初めて？")
     ("→ Read the cheatsheet!" . "→ チートシートを読む！")
@@ -463,7 +462,7 @@ version, the links, a header, the body in bands, and a dark footer."
     (concat
      "<!DOCTYPE html>\n<html lang=\"" lang "\">\n<head>\n<meta charset=\"utf-8\">\n"
      "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-     (format "<title>%s</title>\n" (kiai-site--esc (if (equal page "index") (concat "kiAI Emacs — " (kiai-site--t "An Emacs for working with AI agents"))
+     (format "<title>%s</title>\n" (kiai-site--esc (if (equal page "index") (concat "kiAI Emacs — " (string-remove-suffix "。" (string-remove-suffix "." (kiai-site--t "A new Emacs for the age of AI."))))
                                                      (concat title " — kiAI Emacs"))))
      (format "<link rel=\"stylesheet\" href=\"%sstyle.css\">\n" up)
      (format "<link rel=\"alternate\" hreflang=\"%s\" href=\"%s%s\">\n" other up (kiai-site--path page other))
@@ -500,8 +499,8 @@ version, the links, a header, the body in bands, and a dark footer."
   (let ((dl (concat up (kiai-site--path "download" kiai-site--lang))))
     (concat
      "<div class=\"logo\"><h1>kiAI Emacs</h1></div>\n"
-     (format "<h2>%s</h2>\n" (kiai-site--t "GNU Emacs, unchanged, for working with AI agents."))
-     (format "<p>%s</p>\n" (kiai-site--t "At its core is a kernel written in Emacs Lisp, which runs a team of AI agents on your project, each task in its own git worktree."))
+     (format "<h2>%s</h2>\n" (kiai-site--t "A new Emacs for the age of AI."))
+     (format "<p>%s</p>\n" (kiai-site--t "Give it many tasks: it runs the agents, checks their work, and merges it."))
      "<div class=\"download-btns\">"
      (mapconcat (lambda (os) (format "<a href=\"%s#%s\">&darr; %s</a>" dl (car os) (cdr os)))
                 '(("macos" . "macOS") ("gnu-linux" . "GNU/Linux") ("ms-windows" . "MS-Windows")) "")
@@ -554,10 +553,12 @@ version, the links, a header, the body in bands, and a dark footer."
          (features (if en (kiai-site--section readme "Features")
                      (kiai-site--section readme "できること")))
          (new (kiai-site--section readme (if en "What is new" "何が新しいか")))
+         (backlog-id (if en "against-vs-code-on-six-issues" "vs-code-との比べ6-件の課題"))
          (compared-id (if en "compared-with-other-editors" "他のエディタとの比べ"))
          (real-id (if en "with-real-agents" "本物のエージェントで"))
          ;; What is new points at the measurements, further down this page.
-         (kiai-site--anchors (list compared-id real-id))
+         (kiai-site--anchors (list backlog-id compared-id real-id))
+         (backlog (kiai-site--section readme (if en "Against VS Code, on six issues" "VS Code との比べ（6 件の課題）")))
          (compared (kiai-site--section readme (if en "Compared with other editors" "他のエディタとの比べ")))
          (real (kiai-site--section readme (if en "With real agents" "本物のエージェントで"))))
     (concat
@@ -572,6 +573,7 @@ version, the links, a header, the body in bands, and a dark footer."
      "<div class=\"content\"><div class=\"container\">\n"
      (format "<section class=\"intro\">\n<h2>%s</h2>\n%s\n</section>\n" (kiai-site--t "Introduction") (kiai-site--md intro refs))
      (format "<section class=\"list\">\n<h2>%s</h2>\n%s\n</section>\n" (kiai-site--t "Features") (kiai-site--md features refs))
+     (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" backlog-id (kiai-site--t "Against VS Code, on six issues") (kiai-site--md backlog refs))
      (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" compared-id (kiai-site--t "Compared with other editors") (kiai-site--md compared refs))
      (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" real-id (kiai-site--t "With real agents") (kiai-site--md real refs))
      "</div></div>\n"

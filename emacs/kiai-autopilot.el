@@ -234,7 +234,7 @@ busy.  Return \(AGENT . REASON), or nil when no agent can run."
                            (if (equal name preferred) 0 20)
                          ;; The :verify agent first, among equals.
                          (+ (if local 0 20) (if (equal name verifier) -1 0)))
-                       ;; Independence outweighs one busy task.
+                       ;; Independence outweighs three busy tasks, not four.
                        (if (equal name avoid) 35 0)
                        (* 10 busy)))))
          (names (sort (mapcar (lambda (a) (plist-get a :name)) ready)

@@ -40,6 +40,29 @@ typefaces (Fira Sans and Fira Mono, under the SIL Open Font License
 1.1) are those of www.gnu.org/software/emacs.  It does not use the
 logos of GNU or of GNU Emacs.  [#74]
 
++++
+*** The README says what was measured against VS Code with Claude Code.
+A section, "Against VS Code, on six issues", gives six issues of one
+project to Visual Studio Code with the Claude Code extension and to
+'kiai auto', with the same AI doing the work, and counts the
+developer's actions, the issues done by hidden tests, the crashes that
+40 probes find, the time, the tokens and the memory, over two runs of
+VS Code and three of kiAI.  "What is new" now begins with what was
+measured, and the README, the site and the page title begin with
+"A new Emacs for the age of AI."  [#85]
+
++++
+*** 'scripts/bench-backlog' runs that comparison on your computer.
+'run.py setup', 'vscode', 'kiai' and 'report', with the project, the
+six issues, the hidden tests, a solution that passes them, and
+'probe.py', written by an agent that was told to read the starting
+project and the issues, not the work on them.  [#85]
+
+---
+*** 'scripts/bench-editors.swift' measures VS Code with one extension.
+With BENCH_VSCODE_EXTENSION=DIR, it also opens Visual Studio Code with
+the extension in DIR installed, such as Claude Code.  [#85]
+
 ---
 *** The repository is now Rhizobium-gits/KiAI-Emacs on GitHub.
 The links in the README, the site and 'kiai.el' point there.  GitHub

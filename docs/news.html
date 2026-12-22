@@ -59,6 +59,29 @@ typefaces (Fira Sans and Fira Mono, under the SIL Open Font License
 1.1) are those of www.gnu.org/software/emacs.  It does not use the
 logos of GNU or of GNU Emacs.  [#74]
 
++++
+*** The README says what was measured against VS Code with Claude Code.
+A section, &quot;Against VS Code, on six issues&quot;, gives six issues of one
+project to Visual Studio Code with the Claude Code extension and to
+'kiai auto', with the same AI doing the work, and counts the
+developer's actions, the issues done by hidden tests, the crashes that
+40 probes find, the time, the tokens and the memory, over two runs of
+VS Code and three of kiAI.  &quot;What is new&quot; now begins with what was
+measured, and the README, the site and the page title begin with
+&quot;A new Emacs for the age of AI.&quot;  [#PRB]
+
++++
+*** 'scripts/bench-backlog' runs that comparison on your computer.
+'run.py setup', 'vscode', 'kiai' and 'report', with the project, the
+six issues, the hidden tests, a solution that passes them, and
+'probe.py', written by an agent that was told to read the starting
+project and the issues, not the work on them.  [#PRB]
+
+---
+*** 'scripts/bench-editors.swift' measures VS Code with one extension.
+With BENCH_VSCODE_EXTENSION=DIR, it also opens Visual Studio Code with
+the extension in DIR installed, such as Claude Code.  [#PRB]
+
 ---
 *** The repository is now Rhizobium-gits/KiAI-Emacs on GitHub.
 The links in the README, the site and 'kiai.el' point there.  GitHub
@@ -77,6 +100,58 @@ reviews and 'kiai auto', not by comparisons only.  [#73]
 It used to print both as {}, and sent a false in its own parameters as
 {}.  With 'kiai-json-as-is' bound, 'kiai-json-read' keeps them as
 :false and :null.  [#70]
+
+
+** Kernel
+
+---
+*** A kernel listens on TCP when the path of its socket is too long.
+A kiAI folder deep in the disk made the path of a kernel's socket longer
+than a Unix-domain socket allows (104 bytes on macOS, 108 on GNU/Linux),
+and the kernel did not start.  It now listens on a TCP port of
+127.0.0.1, with a secret, as it does on MS-Windows.  [#79]
+
+
+** The model on this computer
+
+---
+*** A reply of the local model stops at ':local (:max-tokens N)', 8192.
+kiAI sent no limit, and a check of a real backlog wrote a single reply
+of more than 46,000 tokens, about 35 minutes, going over the same code
+again and again.  A reply cut off at the limit is asked once to give its
+answer in a few lines, with no more tools; when that one is cut off too,
+the turn ends.  [#81]
+
+
+** Autopilot
+
++++
+*** A remix: another agent fixes a copy of work that keeps failing.
+From round ':auto (:remix-after N)' of fixes, 2 by default, another
+agent that is not a model on this computer gets a copy of the work and
+the problems, and fixes its copy while the implementer fixes its own,
+as in a Scratch remix.  Both are checked against the issue; the one
+that passes is kept, and when both pass, a 'picker' task compares them
+(PICK: A or PICK: B).  An attempt that answers the problems without
+changing anything is checked again with its answer, once in a run.
+':auto (:remix &quot;auto&quot;)' names the agent, or &quot;off&quot;.  [#83]
+
+---
+*** A run catches up with work merged while it worked.
+When other work reached the base branch first and conflicts with a
+run's work, at the commit or at the merge, the run stopped.  kiAI now
+merges the base branch into the work, the implementer resolves the
+conflicts, and the work is checked, judged and merged again, 3 times
+at most.  That check is of the merge, what changed since the check that
+passed the work, by the agent that passed it when it can run: checked
+again from scratch by another agent, correct work had been failed.  The
+person's checkout is not left half merged.  [#83]
+
+---
+*** A check is given the issue, not what an earlier check found.
+The check of a remix was given the remix's prompt, which lists what the
+check before had found; the model on this computer then looked for those
+problems, found none, and gave them as its verdict.  [#83]
 
 
 * Changes in kiAI Emacs 0.6

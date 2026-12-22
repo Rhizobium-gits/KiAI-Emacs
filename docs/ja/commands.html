@@ -72,7 +72,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify &quot;auto&quot;          ; 終わった仕事を確かめる係: auto（このコンピュータのモデル）、エージェント名、または off
- ;; :auto (:merge &quot;ai&quot; :rounds 3)  ; kiai auto: マージを決めるのは ai か human、直しの回数
+ ;; :auto (:merge &quot;ai&quot; :rounds 3 :remix &quot;auto&quot;)  ; kiai auto: マージを決めるのは ai か human、直しの回数、確認に落ち続ける作業をリミックスするエージェント（名前、auto、off）
  ;; :review (:watch nil :every 10)  ; t: GitHub の新しいプルリクエストを 10 分ごとにレビュー
  ;; :brain (:paths (&quot;~/Notes&quot;) :agents (&quot;local&quot;))  ; 自分のノート（読むだけ）と、それを読めるエージェント
  ;; :roles (:architect &quot;claude&quot; :implementer &quot;codex&quot; :researcher &quot;gemini&quot; :reviewer &quot;claude&quot;)

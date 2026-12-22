@@ -2,7 +2,7 @@
 
 # kiAI Emacs
 
-**GNU Emacs, unchanged, for working with AI agents.**
+**A new Emacs for the age of AI.** Give it many tasks: it runs the agents, checks their work, and merges it.
 
 [What is new](#what-is-new) • [Cheatsheet](#cheatsheet) • [Install](#install) • [Getting started](#getting-started) • [Configuration](#configuration) • [日本語](README.ja.md)
 
@@ -28,6 +28,7 @@
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
 - [How it works](#how-it-works)
+- [Against VS Code, on six issues](#against-vs-code-on-six-issues)
 - [Compared with other editors](#compared-with-other-editors)
 - [With real agents](#with-real-agents)
 - [Command line](#command-line)
@@ -51,19 +52,18 @@ kiai, anything can be built.
 
 Its design is guided by these rules:
 
-+ **Emacs, unchanged.** It starts, looks and behaves exactly like GNU Emacs:
-  the same splash screen, theme, fonts, toolbar and keys. kiAI adds one prefix
-  key (`C-c k`), one menu (Tools → kiAI) and a status mark in the mode line
-  while agents are connected. Nothing else.
++ **One key and one menu.** kiAI adds a prefix key (`C-c k`), a menu
+  (Tools → kiAI) and a mark in the mode line while agents are connected. The
+  rest is GNU Emacs, with its own look, keys and settings.
 + **Emacs Lisp all the way down.** The kernel that runs the agents, the `kiai`
   command and the MCP server for the agents are Emacs Lisp, run by Emacs in
   batch mode. The only other code is a small C launcher for the macOS app.
 + **Buffers, not panels.** Tasks, plans, comparisons and memory are ordinary
   buffers with their own major modes. Every action is an `M-x` command you can
   rebind.
-+ **You decide.** Claude, Gemini and the local model ask before they act,
-  unless you allow them; Codex works without asking, inside its sandbox. An
-  extension an agent proposes is a file you read, and load yourself with
++ **You decide what agents may do.** Each agent asks before it acts, or works
+  in its sandbox, as its settings say (see [Agents and roles](#agents-and-roles)).
+  An extension an agent proposes is a file you read, and load yourself with
   `C-c C-c`.
 + **Any agent.** Agents connect over ACP. Adding one that speaks it is a few
   lines of settings.
@@ -74,37 +74,54 @@ Its design is guided by these rules:
 
 
 # What is new
-kiAI does not add a chat window to Emacs. It gives each project a kernel
-that runs a team of AI agents, keeps their work apart and checks it, and it
-leaves the editor as GNU Emacs.
+kiAI gives each project a kernel that runs several AI agents at once, each
+on a task of its own, has another AI check each change, and merges it. On
+six issues of one project, with the same AI doing the work, kiAI was
+measured against Visual Studio Code with the Claude Code extension (see
+[Against VS Code, on six issues](#against-vs-code-on-six-issues)):
+
++ **Hand it the work, and come back.** The six issues took 6 to 10 actions
+  of the developer instead of 28. After starting the work, the developer
+  was needed 0 to 2 times, against 8 to 10 times in 5 to 6 minutes in VS
+  Code: kiAI ran the tests, sent failures back, resolved conflicts and
+  merged by itself.
++ **As much done.** By hidden tests that neither side saw, every run of both
+  finished the 6 issues.
++ **It takes longer, and more tokens.** Each change waits for a check and a
+  judgment. With Codex checking, the last issue was merged after 14
+  minutes, against 5 to 6 in VS Code; with the model on this computer
+  also checking, after 63 to 64. Claude used 7.9 to 9.6 M tokens, against 6.0
+  to 6.7 M, and Codex 2.7 to 3.3 M more.
+
+How it does it:
 
 + **A team, in the background.** One kernel per project runs several agents
   at once (Claude, Codex, Gemini, a model on your computer), each on a task of
   its own. The kernel is a separate Emacs in batch mode: close the editor and
   the agents keep working; open it again, or a terminal, and their work is
   there.
-+ **With a model on your computer, a second AI checks each change.** When an
-  implementing task of another agent ends with changes, the model on your
-  computer (a GGUF file run by llama.cpp) checks it in a task of its own while
-  the others go on: it runs your tests, reads the diff and puts PASS or FAIL
-  on the task. It spends no cloud tokens, so each change can be checked. With
-  `:review (:watch t)`, kiAI also looks at GitHub every 10 minutes and reviews
-  new pull requests.
++ **A second AI checks each change.** When an implementing task ends with
+  changes, an agent checks it in a task of its own, as a rule not the one
+  that did the work: it runs your tests,
+  reads the diff and puts PASS or FAIL on the task. A model on your computer
+  (a GGUF file run by llama.cpp) can do it without cloud tokens, more slowly:
+  7 minutes a check above (the median), against 1 for Codex. With `:review (:watch
+  t)`, kiAI also reviews new pull requests on GitHub every 10 minutes.
 + **Git keeps the work apart.** Each task has its own git worktree and branch
   (`kiai/<id>-…`), so agents edit separate copies, not each other's files or
   yours. Each turn that changes files is a commit, so each step can be read
   and undone, and the work you keep comes into your branch as one squashed
   commit.
-+ **From a goal to a merged pull request.** On GitHub, `kiai auto "GOAL"`
-  opens an issue, has an agent do the work and another (when there is one)
-  check it; what a check finds goes back as an issue, for up to `:rounds`
-  fixes. Then it makes one Conventional Commit and a pull request, posts the
-  check that passed it and the judge's verdict on it as reviews, and
-  squash-merges it when the judge agrees, or leaves the merge to you. kiAI
-  picks the agent for the work, each check and the judge among those that can
-  run, by the role it fits and how busy it is, and it takes the path of your
-  home folder out of the text it writes on GitHub. Without GitHub, issues go
-  to the memory and the merge is a squash in your checkout.
++ **From a goal to a merged pull request.** `kiai auto "GOAL"` opens an
+  issue, has an agent do the work and another check it, and sends what a
+  check finds back as an issue, for up to `:rounds` fixes. Work that keeps
+  failing is remixed: another agent fixes a copy of it at the same time, and
+  kiAI keeps the one that passes. Work that conflicts with what was merged
+  meanwhile is brought up to date and checked again. Then kiAI makes one
+  Conventional Commit and a pull request, posts the checks and the judge's
+  verdict on it, and squash-merges it when the judge agrees, or leaves the
+  merge to you. Without GitHub, issues go to the memory and the merge is a
+  squash in your checkout.
 + **Memory in the repository.** Decisions with their reasons, issues,
   experiments and research are Markdown files in `.kiai/memory/`, which you
   commit with the code. Every agent starts from a brief of them, and agents
@@ -114,12 +131,10 @@ leaves the editor as GNU Emacs.
   the tools that search and read your own notes only to the agents you name;
   by default, only to the model on your computer. It does not stop an agent
   that opens the files by other means.
-+ **Light.** kiAI 0.5.0 added about 3 MB of memory to GNU Emacs, and a
-  project's kernel takes 18 MB. kiAI's own share of a task is 0.23–0.35 s; the
-  rest is the agent's. Eight tasks of a pretend agent that answers in 4.1 s,
-  started at once and run four at a time (the default), were all done in
-  9.3–9.7 s (see [Compared with other editors](#compared-with-other-editors)
-  and [With real agents](#with-real-agents)).
++ **Light.** kiAI Emacs takes 42 MB, as GNU Emacs takes 41 MB, and Visual
+  Studio Code 1.1 GB (see [Compared with other editors](#compared-with-other-editors)).
+  On 22 December, with 0.5.0, a project's kernel took 18 MB, and kiAI's own
+  share of a task 0.23–0.35 s; the rest is the agent's.
 + **Emacs Lisp all the way down.** The kernel, the `kiai` command and the
   tools the agents call are Emacs Lisp. Tasks, plans and memory are buffers,
   and the everyday actions are `M-x` commands: you change kiAI as you change
@@ -127,10 +142,9 @@ leaves the editor as GNU Emacs.
 
 kiAI does not watch your own typing. Agents work only on tasks: the ones you
 give, the ones the autopilot, checks and reviews start, and follow-ups that
-other agents add. Each task starts in its own worktree. Claude, Gemini and the
-local model ask before they act unless you allow them; Codex works without
-asking, inside its sandbox. Gemini is supported but has not yet been run with
-a real login (see [Known issues](#known-issues)).
+other agents add. Each task starts in its own worktree. Gemini is supported
+but has not yet been run with a real login (see [Known issues](#known-issues)).
+
 
 # Cheatsheet
 Two pages to print: the keys and commands, with pictures of how kiAI works.
@@ -176,7 +190,8 @@ Two pages to print: the keys and commands, with pictures of how kiAI works.
 - **Autopilot.** `kiai auto "GOAL"` takes a goal to a merged pull request:
   issue, work, checks and fixes, one Conventional Commit, a pull request, and
   a squash merge if a judge agrees. Each step goes to the agent that is free
-  and fits it.
+  and fits it. Work that keeps failing its checks is remixed by another agent
+  at the same time, and the better of the two is kept.
 - **Reviews of pull requests.** `kiai review N` has an agent review any pull
   request and post the review on it; the autopilot posts its checks and its
   judge there too. Optionally, new pull requests are reviewed as they come.
@@ -707,32 +722,133 @@ The last kernel test starts a real kernel on a temporary repository and runs a
 task and a request for permission against `scripts/fake-agent.py`.
 
 
+# Against VS Code, on six issues
+Measured on the Mac below on 23 December 2026, with
+`scripts/bench-backlog/run.py`. The project is a small Python program, a
+household ledger (`ledger/`: 3 modules, 10 tests), with six issues written
+as a person files them: export to CSV, amounts with separators and a yen
+sign, a monthly summary, dates that do not exist, filters by date, and a
+budget (`scripts/bench-backlog/issues/`). Both sides use the same AI for the
+work: the `claude` program of the Claude Code extension for VS Code
+(2.1.353), with the Opus model. On both sides the six issues are worked on
+at once.
+
+- **VS Code with Claude Code**: a session for each issue, each in a git
+  worktree of its own. When a session ends, the developer runs the tests and
+  sends the failures back (3 rounds at most), merges the change as one
+  squashed commit, and asks Claude to resolve conflicts. A script plays the
+  developer: it acts at once and does not read the code.
+- **kiAI**: `kiai auto ISSUE --agent claude` for each issue. kiAI has each
+  change checked and judged by another agent, sends back what a check
+  finds, and merges. When a run stops for a person, the developer merges it
+  as on the other side. kiAI ran twice with the model on this computer
+  among its agents, and once with Claude and Codex only.
+
+Afterwards, 18 hidden tests (`scripts/bench-backlog/hidden/`), which neither
+side saw, say which issues are done, and 40 crash probes
+(`scripts/bench-backlog/probe.py`) try what a user could do wrong.
+
+| | VS Code + Claude Code (2 runs) | kiAI, with the local model (2 runs) | kiAI, Claude and Codex only (1 run) |
+|---|---|---|---|
+| The developer's actions | 28, 28 | 10, 6 | 6 |
+| Times the developer was needed after starting the work | 10, 8 | 2, 0 | 0 |
+| Issues done, by the hidden tests | 6 of 6, 6 of 6 | 6 of 6, 6 of 6 | 6 of 6 |
+| Crashes, of 40 probes | 11, 11 | 0, 10 | 10 |
+| Time until the last issue was merged | 6.0, 5.3 min | 64.2, 62.8 min | 14.3 min |
+| Claude's tokens | 6.7 M, 6.0 M | 8.0 M, 7.9 M | 9.6 M |
+| Codex's tokens | none | 2.7 M, 3.1 M | 3.3 M |
+| The local model's tokens, on this computer | none | 3.4 M, 5.9 M | none |
+| Memory of the agents, at most | 0.95 GB, 1.2 GB | 2.4 GB, and 10–11 GB for the local model | 2.6 GB |
+
+- **Actions.** In VS Code: 6 prompts, 12 test runs, 6 merges and 4 requests
+  to resolve conflicts, in each run. In kiAI: 6 `kiai auto` commands. In
+  its first run, one issue (amounts) used up its 3 rounds and went to the
+  developer, who ran the tests, merged it, asked Claude to resolve a
+  conflict and ran the tests again; in the other two runs, every issue was
+  merged by kiAI. The developer in VS Code is a script that acts at once: a
+  person takes longer for each of the 28 actions, so the VS Code times are
+  those of someone who watches the work all the time.
+- **Crashes.** `probe.py` was written by another agent, which was told to
+  read only the starting project and the six issues, not the work on them.
+  The kinds of case it should try were given to it after the first runs,
+  among them huge amounts, which a check had found crashing in the first
+  run. Its 40 cases
+  (missing, unreadable or Shift_JIS files, odd amounts and dates, missing
+  option values) count Python tracebacks. 3 of them crash the starting
+  project already (a missing or unreadable ledger file), and no issue asks
+  to fix that. In every kiAI run, a check found that an amount of 4,301
+  digits crashed the program, and it was fixed: that is the one crash
+  between 11 and 10. In the first run, Codex also found a missing budget
+  file, and after the fixes no probe crashed the merged code; in the other
+  two, no check asked about missing, unreadable or Shift_JIS files, which
+  are the 10 crashes left.
+- **Time.** On kiAI each change waits for a check and a judgment. A check by
+  Codex took 29–135 s (63 s, the median), by the model on this computer
+  (Nemotron Cascade-3 30B-A3B in a 2-bit file, 2 at a time) 155 s to 40
+  minutes (7 minutes). On the amounts issue, in both runs with the local
+  model, Codex passed the work, but other work had reached main meanwhile;
+  after kiAI merged it in, the local model checked the whole work again and
+  failed it for a problem the code does not have (both were tried). The
+  issue was merged 48 and 50 minutes after that. It is fixed: after
+  catching up, the check is of the merge, by the agent that passed the
+  work when it can run ([#83]). All three runs had the remix and the
+  catching up of [#83]. The first had neither the reply limit of the local
+  model ([#81]) nor the fixes of [#83] to the checks; the second had [#81]
+  and the fix that gives a remix's check the issue, not the check after
+  catching up; the run with Claude and Codex only had all of [#83].
+- **Independence.** kiAI gives a check to an agent other than the one that
+  did the work, unless that one is much busier: once, in the run with
+  Claude and Codex only, Claude checked its own work, in a session of its
+  own, while Codex had 5 tasks at work.
+- **Memory.** The VS Code side counts the six `claude` programs, not VS Code
+  itself (1.1 GB, below); the kiAI side counts the kernel and every agent it
+  started, not kiAI Emacs (42 MB).
+
+To run it on your computer (it uses your Claude Code and Codex logins):
+
+```sh
+cd scripts/bench-backlog
+python3 run.py setup /tmp/bench
+python3 run.py vscode /tmp/bench    # VS Code's Claude Code, as above
+python3 run.py kiai /tmp/bench      # kiAI; BENCH_KIAI_AGENTS=claude,codex for no local model
+python3 run.py report /tmp/bench
+```
+
+[#81]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/81
+[#83]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/83
+
+
 # Compared with other editors
-Measured on one Mac (Apple M4, 24 GB, macOS 27.2.1) on 22 December 2026, with
+Measured on one Mac (Apple M4, 24 GB, macOS 27.2.1) on 23 December 2026, with
 `scripts/bench-editors.swift`. Each editor opened the same file
 (`emacs/kiai-kernel.el`, 120 KB) five times, after one run that was not
 counted, as the Dock opens an app, each time with an empty home folder: no
-settings and no extensions. Other programs were running (a load average of
-about 14), so the times vary from run to run.
+settings, and no extensions but the one named. Other programs were running,
+so the times vary from run to run.
 
 | Editor | First window: median (range) | Memory 10 s later: median (range) | App on disk |
 |---|---|---|---|
-| kiAI Emacs 0.5.0 | 480 ms (462–1,321) | 55 MB (54–55) | 184 MB |
-| GNU Emacs 30.2 | 549 ms (480–1,159) | 52 MB (51–53) | 275 MB |
-| Visual Studio Code 1.147.0 | 727 ms (634–1,046) | 1,082 MB (1,012–1,143) | 1,617 MB |
+| kiAI Emacs 0.6.0 | 307 ms (269–316) | 42 MB (42–43) | 184 MB |
+| GNU Emacs 30.2 | 315 ms (309–326) | 41 MB (41–41) | 275 MB |
+| Visual Studio Code 1.147.0 | 384 ms (352–492) | 1,122 MB (954–1,180) | 1,617 MB |
+| Visual Studio Code 1.147.0 with Claude Code 2.1.353 | 364 ms (345–389) | 1,064 MB (1,032–1,172) | 1,617 MB, and 352 MB for the extension |
 
 - The time runs from asking macOS to open the editor to its first window.
-  The ranges overlap: on this Mac, none of the three is clearly quicker to
-  open.
+  kiAI Emacs and GNU Emacs took about the same time, and less than Visual
+  Studio Code in every run.
 - Memory is the sum, over the editor and every process it started, of what
   Activity Monitor shows in its Memory column. For Visual Studio Code that
-  includes its helper processes (the window, the GPU, the extension host),
-  with no extension installed. kiAI adds about 3 MB to GNU Emacs.
+  includes its helper processes (the window, the GPU, the extension host).
+  kiAI adds about 1 MB to GNU Emacs.
+- With the Claude Code extension, Visual Studio Code took no more memory 10 s
+  after it opened: the extension starts its `claude` program when you open a
+  session. Six of those programs took 0.95 GB and 1.2 GB at most, in the
+  two runs above.
 - kiAI Emacs.app is smaller than the Emacs.app it is made from because it
   keeps only the build for Apple silicon.
-- A project kiAI is connected to has a kernel of its own: 18 MB. A `kiai`
-  command, as an agent in a terminal runs it, answers in 166 ms (the median
-  of 10; 129–227 ms).
+- A project kiAI is connected to has a kernel of its own. On 22 December,
+  with 0.5.0, it took 18 MB, and a `kiai` command, as an agent in a
+  terminal runs it, answered in 166 ms (the median of 10; 129–227 ms).
 
 This does not measure how quick an editor is to work in, or an editor with
 your own settings and extensions. Cursor and Zed were not on this Mac, so
