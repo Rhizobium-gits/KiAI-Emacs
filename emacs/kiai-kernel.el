@@ -2235,11 +2235,12 @@ read the socket file knows the secret."
   (let ((common (list :name "kiai-kernel" :server t :coding 'utf-8-unix :noquery t
                       :filter #'kiai-kernel--client-filter
                       :sentinel #'kiai-kernel--client-sentinel)))
-    (if (kiai-unix-sockets-p)
+    (if (kiai-unix-socket-fits-p kiai-kernel--socket)
         (setq kiai-kernel--server
               (apply #'make-network-process :family 'local :service kiai-kernel--socket common))
-      ;; No Unix-domain sockets here: a port that the system picks, on
-      ;; this computer only.  The socket file says where, and the secret.
+      ;; No Unix-domain sockets here, or a path too long for one: a port
+      ;; that the system picks, on this computer only.  The socket file
+      ;; says where, and the secret.
       (setq kiai-kernel--server
             (apply #'make-network-process :family 'ipv4 :host "127.0.0.1" :service t common)
             kiai-kernel--secret (kiai-tcp-secret))

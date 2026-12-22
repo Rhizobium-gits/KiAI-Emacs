@@ -167,6 +167,18 @@ first, and only you can read it."
   (and (member (getenv "KIAI_TCP") '(nil "" "0"))
        (featurep 'make-network-process '(:family local))))
 
+(defconst kiai-socket-path-max 103
+  "The longest path a Unix-domain socket can have, in bytes.
+104 on macOS and 108 on GNU/Linux, with the final NUL.")
+
+(defun kiai-unix-socket-fits-p (socket)
+  "Non-nil if a kernel can listen at SOCKET on a Unix-domain socket.
+Not where there are none (see `kiai-unix-sockets-p'), nor when the
+path of SOCKET is too long for one, as in a kiAI folder deep in the
+disk: the kernel then listens on TCP, as it does on MS-Windows."
+  (and (kiai-unix-sockets-p)
+       (<= (string-bytes (encode-coding-string (expand-file-name socket) 'utf-8)) kiai-socket-path-max)))
+
 (defun kiai--tcp-endpoint (socket)
   "The (PORT . SECRET) that SOCKET holds, if a kernel listens on TCP."
   (when (file-regular-p socket)
