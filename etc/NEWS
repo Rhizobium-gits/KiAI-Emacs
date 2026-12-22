@@ -44,6 +44,13 @@ fit, the older tool results are removed and the answer is asked for
 once more.  An error from the server is shown as the server gave it.
 [#26] [#37]
 
+---
+*** Thinking that ends late is shown as thinking.
+When the model writes its thinking in the reply and closes it with
+'</think>' only after kiAI began to show the reply as the answer, what
+was shown moves into a thinking entry, and the task's report is the
+answer alone.  [#49]
+
 ** Checks and claims
 
 +++
