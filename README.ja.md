@@ -255,7 +255,11 @@ KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-r
 | 見た目 | kiAI のテーマ・書体・起動画面・アイコンはなくした。GNU Emacs のまま |
 | キー | Command キーの組み合わせは `(kiai-setup-keys)` と書いたときだけ |
 
-## 配布するときの注意
+## ライセンス
+
+kiAI Emacs は GNU Emacs と同じくフリーソフトウェアです。Free Software Foundation が公表した GNU 一般公衆利用許諾書（GPL）の第 3 版、または（お好みで）それ以降の版の条件のもとで、再配布や改変ができます。全文は [COPYING](COPYING) にあります。
+
+Copyright (C) 2026 Auralune
 
 kiAI Emacs.app には GNU Emacs（GPL 3.0 以降）がそのまま入っています。kiAI Emacs.app を人に渡すことは GNU Emacs を配布することになるので、GPL に従ってソースコードを入手できるようにする必要があります。kiAI Emacs.app の About には、GNU Emacs と emacsformacosx.com の出どころを書いています。
 
