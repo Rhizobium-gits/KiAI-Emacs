@@ -355,5 +355,42 @@ is shown as the server said it."
           (should (> (- (float-time) t0) 3)))
       (delete-process server))))
 
+;; #63: kernels of other projects share the server.  One must not stop
+;; it as idle while another waits on it, and one that waits must see soon
+;; that another stopped it.
+(ert-deftest kiai-local-kernels-share-the-server ()
+  (let* ((home (make-temp-file "kiai-lt-home-" t))
+         (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
+         (kiai-kernel--config (list :local (list :model (expand-file-name "m.gguf" home) :idle 1)))
+         (pidf (kiai-local--run-file "llama-server.pid"))
+         (used (kiai-local--run-file "llama-server.used"))
+         (lock (kiai-local--run-file "llama-server.starting"))
+         (age (lambda (f) (- (float-time) (float-time (file-attribute-modification-time (file-attributes f))))))
+         (write (lambda (f text &optional ago)
+                  (with-temp-file f (insert text))
+                  (when ago (set-file-times f (time-subtract nil ago))))))
+    (make-directory (file-name-directory pidf) t)
+    ;; This Emacs stands in for the server: its pid lives, and it is not
+    ;; llama-server, so no one sends it a signal.
+    (funcall write pidf (number-to-string (emacs-pid)))
+    (funcall write used "0" 3600)
+    (let ((kiai-local--busy 1))
+      (kiai-local-stop-idle-server)
+      (should (file-exists-p pidf))
+      (should (< (funcall age used) 60)))
+    (funcall write used "0" 3600)
+    (let ((kiai-local--busy 0))
+      (kiai-local-stop-idle-server)
+      (should-not (file-exists-p pidf)))
+    ;; Without a pid file, the server may run only just after its start.
+    (funcall write lock "0")
+    (should (kiai-local--server-alive-p))
+    (funcall write lock "0" (1+ kiai-local-pid-wait))
+    (should-not (kiai-local--server-alive-p))
+    (delete-file lock)
+    (should-not (kiai-local--server-alive-p))
+    (funcall write pidf (number-to-string (emacs-pid)))
+    (should (kiai-local--server-alive-p))))
+
 (provide 'kiai-local-tests)
 ;;; kiai-local-tests.el ends here

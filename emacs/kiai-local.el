@@ -218,10 +218,21 @@ stopped as idle."
       (let ((pid (string-to-number (with-temp-buffer (insert-file-contents pidf) (buffer-string)))))
         (and (> pid 0) pid)))))
 
+(defvar kiai-local-pid-wait 30
+  "Seconds after a start in which the server may still lack its pid file.")
+
 (defun kiai-local--server-alive-p ()
-  "Nil if the server kiAI started has stopped; t when it runs or is unknown."
-  (let ((pid (kiai-local--server-pid)))
-    (or (null pid) (and (process-attributes pid) t))))
+  "Nil if the server kiAI started has stopped; t when it runs or may run.
+Its pid file is written as it starts and taken away when it is stopped,
+perhaps by another kernel: without one, the server is taken to run only
+in the first `kiai-local-pid-wait' seconds of its start."
+  (let ((pid (kiai-local--server-pid))
+        (lock (kiai-local--run-file "llama-server.starting")))
+    (if pid
+        (and (process-attributes pid) t)
+      (and (file-exists-p lock)
+           (< (- (float-time) (float-time (file-attribute-modification-time (file-attributes lock))))
+              kiai-local-pid-wait)))))
 
 (defun kiai-local--busy-text ()
   "Say that the computer is busy, if it is; or the empty string."
@@ -240,15 +251,20 @@ stopped as idle."
 (defvar kiai-local--busy 0 "Turns of this kernel waiting on the server.")
 
 (defun kiai-local-stop-idle-server ()
-  "Stop the server when no one has used it for `:idle' minutes."
+  "Stop the server when no one has used it for `:idle' minutes.
+Every kernel does this once a minute.  While a turn of this one waits on
+the server, it notes the server as used instead: kernels of other
+projects do not see this one's turns, and must not stop the server as
+it loads or answers."
   (let* ((s (kiai-local-settings))
          (pidf (kiai-local--run-file "llama-server.pid"))
          (used (kiai-local--run-file "llama-server.used")))
-    (when (and (= kiai-local--busy 0) (file-exists-p pidf) (file-exists-p used)
-               (not (kiai-local--starting-p s))
-               (> (- (float-time) (float-time (file-attribute-modification-time (file-attributes used))))
-                  (* 60 (plist-get s :idle))))
-      (kiai-local--kill-server))))
+    (cond ((> kiai-local--busy 0) (kiai-local--touch))
+          ((and (file-exists-p pidf) (file-exists-p used)
+                (not (kiai-local--starting-p s))
+                (> (- (float-time) (float-time (file-attribute-modification-time (file-attributes used))))
+                   (* 60 (plist-get s :idle))))
+           (kiai-local--kill-server)))))
 
 (defun kiai-local--kill-server ()
   "Stop the server kiAI started, if it is running; return non-nil if so."

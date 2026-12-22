@@ -38,6 +38,15 @@ a server still loading, and kiAI waits for it.  kiAI no longer stops, as
 idle, a server that is starting.  [#60, #62]
 
 +++
+*** Kernels of other projects no longer stop the server in use.
+Every kernel stops the shared server once no one has used it for ':idle'
+minutes, but saw only its own tasks: it could stop the server while
+another project's task waited for the model to load, or to answer.  A
+kernel now marks the server as used each minute while it waits on it.
+A task whose server someone stopped fails within half a minute, not
+after ':start-wait'.  [#64]
+
++++
 *** A check whose model cannot run runs the project's tests.
 When the local model cannot run, a check of finished work runs the
 ':test' command itself.  Failing tests fail the check; passing tests
