@@ -1,0 +1,132 @@
+;;; kiai-kernel-tests.el --- Tests for the kiAI kernel  -*- lexical-binding: t; -*-
+
+;; Run: emacs -Q --batch -L . -l test/kiai-kernel-tests.el -f ert-run-tests-batch-and-exit
+;;
+;; The last test starts a real kernel (a batch Emacs) on a temporary
+;; repository, with scripts/fake-agent.py as its agent: no AI is used.
+
+;;; Code:
+
+(require 'ert)
+(require 'kiai-kernel)
+
+(defun kiai-kernel-test--repo ()
+  "A new git repository with one commit; return its root."
+  (let ((dir (directory-file-name (file-truename (make-temp-file "kiai-kt-" t)))))
+    (dolist (args '(("init" "-q") ("config" "user.name" "t") ("config" "user.email" "t@t")))
+      (apply #'kiai-kernel--git dir args))
+    (with-temp-file (expand-file-name "a.txt" dir) (insert "one\n"))
+    (kiai-kernel--git dir "add" ".")
+    (kiai-kernel--git dir "commit" "-qm" "init")
+    dir))
+
+(ert-deftest kiai-kernel-path-hash-is-stable ()
+  ;; FNV-1a (64 bits, low 48 kept), as the kernel has always computed it,
+  ;; so sockets and state carry over between versions.
+  (should (equal (kiai-path-hash "/Users/me/project") "df583e7aabcf"))
+  (should (equal (kiai-slug "Top_Words を追加!") "top-words"))
+  (should (equal (kiai-slug "日本語だけ") "task")))
+
+(ert-deftest kiai-kernel-memory-roundtrip ()
+  (let ((kiai-kernel-root (kiai-kernel-test--repo))
+        (kiai-kernel--memory (make-hash-table :test #'equal)))
+    (let ((d (kiai-kernel-memory-add-record
+              (list :kind "decision" :title "記憶はリポジトリの Markdown に置く"
+                    :body "## Rationale\nGit で差分が見えるから。" :tags ["memory"]))))
+      (should (equal (plist-get d :id) "D1")))
+    (let ((i (kiai-kernel-memory-add-record (list :kind "issue" :title "Search ignores tags"))))
+      (should (equal (plist-get i :id) "I1"))
+      (should (equal (plist-get i :status) "open")))
+    (should (equal (plist-get (cdr (car (kiai-kernel-memory-search "マークダウン Markdown"))) :id) "D1"))
+    (should (equal (plist-get (cdr (car (kiai-kernel-memory-search "tags" "issue"))) :id) "I1"))
+    (kiai-kernel-memory-update-record "I1" "resolved" nil "fixed in t1" "codex")
+    ;; Read back from the files.
+    (kiai-kernel--memory-reload)
+    (should (equal (plist-get (gethash "I1" kiai-kernel--memory) :status) "resolved"))
+    (should (string-search "fixed in t1" (plist-get (gethash "I1" kiai-kernel--memory) :body)))
+    (should (equal (plist-get (gethash "D1" kiai-kernel--memory) :title) "記憶はリポジトリの Markdown に置く"))
+    (should (string-search "[D1]" (kiai-kernel-memory-brief)))
+    (should-error (kiai-kernel-memory-add-record (list :kind "bogus" :title "x")))))
+
+(ert-deftest kiai-kernel-tokens-handle-mixed-text ()
+  (let ((tk (kiai-kernel-memory-tokens "ACP接続の設計 v2")))
+    (should (member "acp" tk))
+    (should (member "接続" tk))
+    (should (member "v2" tk))))
+
+(ert-deftest kiai-kernel-worktree-commit-diff-adopt ()
+  (let* ((repo (kiai-kernel-test--repo))
+         (base (kiai-kernel-git-head repo))
+         (wt (expand-file-name "wt" (make-temp-file "kiai-kt-wt-" t))))
+    (kiai-kernel--git-add-worktree repo wt "kiai/t1" base)
+    (with-temp-file (expand-file-name "a.txt" wt) (insert "one\ntwo\n"))
+    (with-temp-file (expand-file-name "b.txt" wt) (insert "new\n"))
+    (let ((s (kiai-kernel--git-diffstat wt base)))
+      (should (equal (list (plist-get s :files) (plist-get s :insertions)) '(2 2))))
+    (should (string-search "+two" (kiai-kernel--git-diff wt base)))
+    (should (kiai-kernel--git-auto-commit wt "codex" "t1"))
+    (should-not (kiai-kernel--git-auto-commit wt "codex" "t1 again"))
+    (should-not (string-empty-p (kiai-kernel--git-adopt repo "kiai/t1" "Adopt t1")))
+    (should (file-exists-p (expand-file-name "b.txt" repo)))))
+
+(ert-deftest kiai-kernel-config-merges-project-settings ()
+  (let ((repo (kiai-kernel-test--repo)))
+    (make-directory (expand-file-name ".kiai" repo))
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert "(:test \"make check\" :roles (:implementer \"claude\")\n"
+              " :agents (:claude (:permissions \"allow\") :fake (:command \"python3\")))"))
+    (let* ((c (kiai-kernel-load-config repo))
+           (cfg (car c)))
+      (should (null (cdr c)))
+      (should (equal (plist-get cfg :test) "make check"))
+      ;; Merged key by key: the rest of the defaults stay.
+      (should (equal (plist-get (plist-get cfg :roles) :implementer) "claude"))
+      (should (equal (plist-get (plist-get cfg :roles) :researcher) "gemini"))
+      (should (equal (plist-get (plist-get (plist-get cfg :agents) :claude) :permissions) "allow"))
+      (should (equal (plist-get (plist-get (plist-get cfg :agents) :claude) :command) "node"))
+      (should (member "fake" (kiai-kernel-agent-names cfg))))
+    (with-temp-file (expand-file-name ".kiai/config.toml" repo) (insert "test = \"x\"\n"))
+    (should (string-search "config.toml" (car (cdr (kiai-kernel-load-config repo)))))))
+
+(ert-deftest kiai-kernel-serves-a-task-end-to-end ()
+  "A kernel in its own Emacs runs a task with a pretend agent, survives
+clients that hang up, asks for permission, and stops its agents."
+  (let* ((repo (kiai-kernel-test--repo))
+         (agent (expand-file-name "../scripts/fake-agent.py" (directory-file-name kiai-lisp-directory)))
+         (process-environment (cons (concat "KIAI_HOME=" (make-temp-file "kiai-kt-home-" t)) process-environment)))
+    (skip-unless (and (executable-find "python3") (file-exists-p agent)))
+    (make-directory (expand-file-name ".kiai" repo))
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert (format "(:agents (:fake (:command \"python3\" :args (\"-u\" %S) :permissions \"ask\")))" agent)))
+    (let* ((up (kiai-ensure-kernel repo))
+           (socket (cdr up))
+           (status (lambda (id) (plist-get (kiai-rpc socket "task.get" (list :id id)) :status)))
+           (wait (lambda (id want)
+                   (with-timeout (20 (error "task %s did not become %s" id want))
+                     (while (not (equal (funcall status id) want)) (sleep-for 0.1))))))
+      (unwind-protect
+          (let ((id (plist-get (kiai-rpc socket "task.create" (list :prompt "stream a reply" :agent "fake")) :id)))
+            ;; A client that subscribes and hangs up at once must not take the kernel down.
+            (dotimes (_ 3)
+              (let ((p (make-network-process :name "kiai-kt" :family 'local :service socket :noquery t)))
+                (process-send-string p "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"subscribe\"}\n")
+                (delete-process p)))
+            (funcall wait id "done")
+            (let ((kinds (mapcar (lambda (e) (plist-get e :kind)) (kiai-rpc socket "task.transcript" (list :id id)))))
+              (should (equal (car kinds) "user"))
+              (should (member "agent" kinds)))
+            (should (string-prefix-p "kiai/" (plist-get (kiai-rpc socket "task.get" (list :id id)) :branch)))
+            ;; Permission: the agent asks, the human answers.
+            (let* ((id2 (plist-get (kiai-rpc socket "task.create" (list :prompt "please ask first" :agent "fake")) :id)))
+              (funcall wait id2 "needs_you")
+              (let ((perm (aref (plist-get (kiai-rpc socket "state") :permissions) 0)))
+                (kiai-rpc socket "permission.respond"
+                          (list :id (plist-get perm :id)
+                                :option (plist-get (aref (plist-get perm :options) 0) :optionId))))
+              (funcall wait id2 "done")))
+        (kiai-rpc socket "shutdown")
+        (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))
+        (should-not (kiai-socket-live-p socket))))))
+
+(provide 'kiai-kernel-tests)
+;;; kiai-kernel-tests.el ends here
