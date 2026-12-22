@@ -46,6 +46,11 @@
   (should (equal (kiai-autopilot-scrub (concat "In " (expand-file-name "~/.kiai/x") ".")) "In ~/.kiai/x."))
   (let ((text (kiai-autopilot-review-text "Review: looks good" '(:id "t9" :agent "local" :summary " Fine. "))))
     (should (equal text "### Review: looks good\n\nFine.\n\nBy local in kiAI (task t9).\n")))
+  ;; What it said before its verdict is not part of its answer.
+  (should (string-prefix-p "### Review: looks good\n\n**REVIEW: LOOKS GOOD**\nFine."
+                           (kiai-autopilot-review-text "Review: looks good"
+                                                       '(:id "t9" :agent "local"
+                                                         :summary "Let me look.\n\n**REVIEW: LOOKS GOOD**\nFine."))))
   (let ((kiai-autopilot--runs '((:id "a1" :branch "feature/3-x")))
         (kiai-review--reviews '((:number 4 :head "bbb")))
         (prs '((:number 2 :headRefOid "aaa" :headRefName "draft" :isDraft t)
@@ -60,6 +65,29 @@
                               :number)
                    4))
     (should-not (kiai-review-next (seq-take prs 3)))))
+
+(ert-deftest kiai-review-shows-whole-files-of-the-diff ()
+  "The diff a reviewer is shown holds whole files, up to a limit; the
+files past it are named."
+  (let* ((repo (kiai-review-test--repo))
+         (since (kiai-kernel-git-head repo)))
+    (with-temp-file (expand-file-name "a.txt" repo) (insert "one\nmore\n"))
+    (with-temp-file (expand-file-name "b.txt" repo) (insert "two\n"))
+    (kiai-kernel--git repo "add" ".")
+    (kiai-kernel--git repo "commit" "-qm" "Two files")
+    (let ((head (kiai-kernel-git-head repo)))
+      (pcase-let ((`(,text . ,left) (kiai-review--diff repo since head 100000)))
+        (should (string-prefix-p "diff --git a/a.txt b/a.txt\n" text))
+        (should (string-search "\ndiff --git a/b.txt b/b.txt\n" text))
+        (should (string-suffix-p "+two" text))
+        (should-not left))
+      (pcase-let ((`(,text . ,left) (kiai-review--diff repo since head 150)))
+        (should (string-prefix-p "diff --git a/a.txt b/a.txt\n" text))
+        (should-not (string-search "b.txt" text))
+        (should (equal left '("b.txt"))))
+      (pcase-let ((`(,text . ,left) (kiai-review--diff repo since head 10)))
+        (should (equal text ""))
+        (should (equal left '("a.txt" "b.txt")))))))
 
 (ert-deftest kiai-review-reviews-a-pull-request-end-to-end ()
   "Pull request #5 is fetched, reviewed in a worktree of its own by the
@@ -95,7 +123,8 @@ a review, as a comment."
     (kiai-kernel--git repo "add" "hello.txt")
     (kiai-kernel--git repo "commit" "-qm" "Add hello")
     (setq head (kiai-kernel-git-head repo))
-    (kiai-kernel--git repo "push" "-q" "origin" "feature/hello" "HEAD:refs/pull/5/head" "HEAD:refs/pull/6/head")
+    (kiai-kernel--git repo "push" "-q" "origin" "feature/hello" "HEAD:refs/pull/5/head" "HEAD:refs/pull/6/head"
+                        "HEAD:refs/pull/7/head")
     (kiai-kernel--git repo "switch" "-q" "main")
     (kiai-kernel--git repo "branch" "-q" "-D" "feature/hello")
     (kiai-kernel--git repo "update-ref" "-d" "refs/remotes/origin/feature/hello")
@@ -106,13 +135,16 @@ a review, as a comment."
                              :baseRefName "main" :headRefName "feature/hello" :isDraft :false)
                        (list :number 6 :title "silent-review: add hello" :body "The same."
                              :url "https://github.com/example/project/pull/6" :headRefOid head
+                             :baseRefName "main" :headRefName "feature/hello" :isDraft :false)
+                       (list :number 7 :title "plan-review: add hello" :body "The same."
+                             :url "https://github.com/example/project/pull/7" :headRefOid head
                              :baseRefName "main" :headRefName "feature/hello" :isDraft :false)))))
     (with-temp-file (expand-file-name "m.gguf" home))
     (make-directory (expand-file-name ".kiai" repo))
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
       (insert (format "(:test \"cat hello.txt\"
  :auto (:github t :agents (\"checker\"))
- :local (:port %d :model %S :server \"python3\" :idle 1 :check-steps 4)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-steps 8)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
     (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
@@ -141,8 +173,11 @@ a review, as a comment."
                 (should (equal (plist-get tk :title) "Review #5: Add hello"))
                 (should (string-search (format "compare them with commit `%s`" base) (plist-get tk :prompt)))
                 (should (string-search "Says hello." (plist-get tk :prompt)))
-                ;; It starts from the list of changed files.
+                ;; It starts from the list of changed files, and the changes.
                 (should (string-search "hello.txt | 1 +" (plist-get tk :prompt)))
+                (should (string-search "```diff\ndiff --git a/hello.txt b/hello.txt\n" (plist-get tk :prompt)))
+                (should (string-search "\n+hello\n```" (plist-get tk :prompt)))
+                (should-not (string-search "are not shown above" (plist-get tk :prompt)))
                 (setq done (funcall wait (plist-get r :id)))
                 (setq tk (kiai-rpc socket "task.get" (list :id (plist-get r :task))))
                 (should (equal (plist-get tk :base) head))
@@ -182,10 +217,30 @@ a review, as a comment."
                   (should (equal (mapcar (lambda (c) (string-join (seq-take (append (plist-get c :args) nil) 2) " "))
                                          (nthcdr n (funcall calls)))
                                  '("pr view"))))
+                ;; Its commands are refused, and its answer is a plan: it can
+                ;; still run the test, it is asked again, and its verdict is
+                ;; posted without the plan.
+                (delete-file refuse)
+                (let* ((plan (funcall wait (plist-get (kiai-rpc socket "review.start" (list :number 7)) :id)))
+                       (tk (kiai-rpc socket "task.get" (list :id (plist-get plan :task))))
+                       (ran (seq-filter (lambda (e) (equal (plist-get e :kind) "tool"))
+                                        (kiai-rpc socket "task.transcript" (list :id (plist-get plan :task)))))
+                       (post (car (last (funcall calls)))))
+                  (should (equal (plist-get plan :status) "posted"))
+                  (should (equal (plist-get plan :verdict) "good"))
+                  (should (= 8 (length ran)))
+                  (should (string-search "use list_files, read_file and search" (plist-get (nth 0 ran) :detail)))
+                  (should-not (string-search "commands refused" (plist-get (nth 1 ran) :detail)))
+                  (should (string-search "that is 6 commands refused" (plist-get (nth 5 ran) :detail)))
+                  (should (string-search "hello" (plist-get (nth 6 ran) :detail)))
+                  (should-not (string-prefix-p "Not run" (plist-get (nth 7 ran) :detail)))
+                  (should (string-search "Let me run the tests first." (plist-get tk :summary)))
+                  (should (equal (seq-take (append (plist-get post :args) nil) 3) '("pr" "review" "7")))
+                  (should (string-prefix-p "### Review: looks good\n\nREVIEW: LOOKS GOOD\n" (plist-get post :body))))
                 (should (string-search "number of a pull request"
                                        (condition-case e (progn (kiai-rpc socket "review.start" (list :number 0)) "")
                                          (error (error-message-string e)))))
-                (should (= 3 (length (kiai-rpc socket "review.list")))))
+                (should (= 4 (length (kiai-rpc socket "review.list")))))
             (kiai-rpc socket "shutdown")
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))

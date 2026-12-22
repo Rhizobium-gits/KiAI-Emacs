@@ -404,13 +404,17 @@ the judge post plain review comments (or, where a review is refused, comments).
 `kiai review N` (in Emacs `C-c k R`, or `M-x kiai-review-pull-request`) has an
 agent review pull request N, whoever opened it, and posts the review on it as a
 comment. The agent works on the pull request's head in a worktree of its own,
-runs the project's `:test`, reads the diff from where the branch left its base,
-and changes nothing. It looks for bugs, missing tests, security problems,
-changes the description does not mention, and anything that does not do what
-it says; then gives at most three suggestions to make the code easier to read.
-The review starts with `Review: looks good` or `Review: changes suggested`; a
-review that ends without either is not posted, and you are told. Who reviews
-is chosen as for a check: the model on this Mac when it is free.
+runs the project's `:test`, reviews the diff from where the branch left its
+base, and changes nothing. The diff is in its request, whole files up to 24,000
+characters; the files past that are named, for it to read with `git diff`. It
+looks for bugs, missing tests, security problems, changes the description does
+not mention, and anything that does not do what it says; then gives at most
+three suggestions to make the code easier to read. The review starts with
+`Review: looks good` or `Review: changes suggested`. A local model whose answer
+has no verdict (a plan, say) is asked once more; a review that still ends
+without one is not posted, and you are told. What came before the verdict is
+not posted. Who reviews is chosen as for a check: the model on this Mac when
+it is free.
 
 ```elisp
 (:review (:watch nil     ; t: review new and updated pull requests by themselves

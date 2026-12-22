@@ -279,10 +279,17 @@ Agents report paths of their worktrees, under the home folder."
     (kiai-kernel--write-file f (kiai-autopilot-scrub text))
     f))
 
+(defun kiai-autopilot--from-verdict (text)
+  "TEXT from the line of its verdict on, or all of TEXT if it has none.
+What an agent said before its verdict (\"Let me run the tests\") is not
+part of its answer."
+  (let ((i (string-match "^.*\\(?:VERDICT\\|MERGE\\|REVIEW\\):" text)))
+    (if i (substring text i) text)))
+
 (defun kiai-autopilot-review-text (heading task)
   "A review comment: HEADING, then the report of TASK and who wrote it."
   (format "### %s\n\n%s\n\n%s\n" heading
-          (kiai-kernel--head (string-trim (plist-get task :summary)) 6000)
+          (kiai-kernel--head (string-trim (kiai-autopilot--from-verdict (or (plist-get task :summary) ""))) 6000)
           (kiai-t "By %s in kiAI (task %s)." (plist-get task :agent) (plist-get task :id))))
 
 (defun kiai-autopilot-post-review (dir number text)
