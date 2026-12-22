@@ -132,13 +132,13 @@ matched; 'brain_read' reads one, by its name or by an Obsidian
 dot are left out.  By default only the model on this Mac may read them;
 an agent that is not named does not get the tools.  Japanese counts by
 pairs of characters too, so words need no spaces between them.
-[#PR]
+[#52]
 
 +++
 *** New command 'kiai-brain-search' ('C-c k B') searches your notes.
 The notes that match are listed as 'grep' lists what it finds; RET
 opens one at the line that matched.  From a shell: 'kiai brain "QUERY"'.
-[#PR]
+[#52]
 
 
 * Changes in kiAI Emacs 0.4
