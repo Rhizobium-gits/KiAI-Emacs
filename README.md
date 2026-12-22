@@ -6,7 +6,7 @@
 
 [Install](#install) • [Getting started](#getting-started) • [Configuration](#configuration) • [How it works](#how-it-works) • [日本語](README.ja.md)
 
-![Version 0.4.0](https://img.shields.io/badge/version-0.4.0-58839b.svg?style=flat-square)
+![Version 0.5.0](https://img.shields.io/badge/version-0.5.0-58839b.svg?style=flat-square)
 [![License GPL 3](https://img.shields.io/badge/license-GPL_3-blue.svg?style=flat-square)](COPYING)
 ![GNU Emacs 30](https://img.shields.io/badge/GNU_Emacs-30-blueviolet.svg?style=flat-square&logo=GNU%20Emacs&logoColor=white)
 ![Written in Emacs Lisp](https://img.shields.io/badge/written_in-Emacs_Lisp-7f5ab6.svg?style=flat-square)
@@ -610,9 +610,12 @@ the README and `etc/NEWS`; run `site/build.sh` after changing a command.
 
 # Known issues
 - The app is not notarized, so macOS may refuse to open it the first time.
-- The 0.4 kernel has been tested with test agents (`scripts/fake-agent.py` and
-  a stand-in for the Codex CLI), not yet with Claude, Codex and Gemini
-  themselves.
+- The kernel has been tested with test agents (`scripts/fake-agent.py`,
+  `scripts/fake-llama.py` and a stand-in for the Codex CLI) and with a real
+  local model (Nemotron-Labs Cascade-3-30B-A3B), not yet with Claude, Codex and
+  Gemini themselves.
+- A review by the local model can name problems that are not there: check
+  what it found before you act on it.
 - A conversation is not resumed after the kernel restarts; a new session starts
   with the previous final report.
 

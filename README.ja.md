@@ -435,3 +435,5 @@ kiAI Emacs.app には GNU Emacs（GPL 3.0 以降）がそのまま入ってい�
 - macOS 以外（Linux・Windows）のアプリ。Lisp の部分は `emacs --init-directory=emacs/` で動く
 - 再起動をまたいだ会話の再開（いまは前回の最終報告を添えて、新しいセッションを開く）
 - MELPA への登録
+- Claude・Codex・Gemini そのものでの試験（いまは試験用の偽のエージェントと、本物のローカルモデル Nemotron-Labs Cascade-3-30B-A3B で試しています）
+- ローカルのモデルのレビューは、無い問題を挙げることがあります。指摘は確かめてから直してください
