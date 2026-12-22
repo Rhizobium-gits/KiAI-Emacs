@@ -14,10 +14,11 @@
 <h1>Download</h1>
 <section class="step">
 <h2><span class="n">Step 1</span> What you need</h2>
-<ul><li>macOS. The Emacs Lisp does not need the app (see <a href="#try-it-without-installing">Try it without installing</a>), but only macOS has been tested.</li><li>GNU Emacs 30 from <a href="https://emacsformacosx.com">emacsformacosx.com</a>, in <code>/Applications/Emacs.app</code> (tested with 30.2)</li><li>Git</li><li>At least one agent:<ul><li><strong>Claude:</strong> Node.js, and the ACP adapter installed with <code>npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp</code>. It uses your Claude Code login.</li><li><strong>Codex:</strong> the Codex CLI, logged in (the one bundled with ChatGPT.app, or <code>npm i -g @openai/codex</code>).</li><li><strong>Gemini:</strong> the Gemini CLI; run <code>gemini</code> once in a terminal to log in.</li><li><strong>Local:</strong> llama.cpp (<code>brew install llama.cpp</code>) and a GGUF model in <code>~/.kiai/models/</code> (see <a href="https://github.com/Rhizobium-gits/kiai-emacs#local-model">Local model</a>).</li></ul></li></ul>
+<ul><li>macOS, GNU/Linux or MS-Windows. kiAI is used day to day on macOS; on GNU/Linux and MS-Windows its tests pass in GitHub Actions, with stand-ins for the agents (see <a href="https://github.com/Rhizobium-gits/kiai-emacs#known-issues">Known issues</a>).</li><li>GNU Emacs 30 (tested with 30.1 and 30.2):<ul><li>macOS: from <a href="https://emacsformacosx.com">emacsformacosx.com</a>, in <code>/Applications/Emacs.app</code></li><li>GNU/Linux: your distribution's, if it is 30, or one you build</li><li>MS-Windows: from <a href="https://ftp.gnu.org/gnu/emacs/windows/">ftp.gnu.org/gnu/emacs/windows</a>, with <code>emacs</code> on your <code>PATH</code></li></ul></li><li>Git</li><li>curl, for the local model (MS-Windows 10 and later have it)</li><li>At least one agent:<ul><li><strong>Claude:</strong> Node.js, and the ACP adapter installed with <code>npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp</code>. It uses your Claude Code login.</li><li><strong>Codex:</strong> the Codex CLI, logged in (the one bundled with ChatGPT.app, or <code>npm i -g @openai/codex</code>).</li><li><strong>Gemini:</strong> the Gemini CLI; run <code>gemini</code> once in a terminal to log in.</li><li><strong>Local:</strong> llama.cpp (<code>brew install llama.cpp</code>; <code>winget install llama.cpp</code> on MS-Windows; a release or your package manager on GNU/Linux) and a GGUF model in <code>~/.kiai/models/</code> (see <a href="https://github.com/Rhizobium-gits/kiai-emacs#local-model">Local model</a>).</li></ul></li></ul>
 </section>
 <section class="step">
-<h2><span class="n">Step 2</span> Build and install the app</h2>
+<h2><span class="n">Step 2</span> Install kiAI Emacs</h2>
+<h3>macOS</h3>
 <pre><code>git clone https://github.com/Rhizobium-gits/kiai-emacs ~/kiai-emacs
 cd ~/kiai-emacs
 scripts/make-app.sh --install</code></pre>
@@ -27,6 +28,22 @@ scripts/make-app.sh --install</code></pre>
 <pre><code>ln -s &quot;/Applications/kiAI Emacs.app/Contents/MacOS/bin/kiai&quot; /opt/homebrew/bin/kiai
 kiai doctor      # checks git, the editor and each agent</code></pre>
 <p><code>scripts/make-app.sh --dev</code> builds an app that reads the Emacs Lisp from your checkout instead of a copy, so edits show on the next start.</p>
+<h3>GNU/Linux</h3>
+<pre><code>git clone https://github.com/Rhizobium-gits/kiai-emacs ~/kiai-emacs
+ln -s ~/kiai-emacs/bin/kiai ~/.local/bin/kiai   # or another directory on PATH
+kiai doctor
+kiai edit FILE       # kiAI Emacs in a window of its own
+kiai edit -t FILE    # in this terminal</code></pre>
+<p>There is no app: <code>kiai edit</code> starts your Emacs with <code>--init-directory ~/kiai-emacs/emacs</code>.</p>
+<h3>MS-Windows</h3>
+<p>In PowerShell:</p>
+<pre><code>git clone https://github.com/Rhizobium-gits/kiai-emacs $HOME\kiai-emacs
+$env:Path += &quot;;$HOME\kiai-emacs\bin&quot;   # add it in the system settings to keep it
+kiai doctor
+kiai edit FILE</code></pre>
+<p><code>bin\kiai.cmd</code> runs the <code>emacs</code> on your <code>PATH</code>, or the one <code>KIAI_EMACS</code> names. As on GNU/Linux, <code>kiai edit</code> starts it with kiAI's init directory.</p>
+<h3>What differs between systems</h3>
+<ul><li><strong>Reaching a kernel.</strong> On macOS and GNU/Linux, a kernel listens on a Unix-domain socket under <code>~/.kiai/run/</code>. Emacs on MS-Windows has none, so there a kernel listens on a port of 127.0.0.1 that the system picks, and writes the port and a secret into that file, which only you can read. A connection that does not give the secret first is closed. <code>KIAI_TCP=1</code> does the same on the other systems.</li><li><strong>Commands</strong> (<code>:test</code>, and those of checks and reviews) run in a login shell: zsh on macOS, bash on GNU/Linux. On MS-Windows, in <code>shell-file-name</code> (cmd).</li><li><strong>Notifications</strong> go to the Notification Center on macOS, to D-Bus on GNU/Linux, and to a balloon in the notification area on MS-Windows.</li><li><strong>Text.</strong> On MS-Windows, kiAI reads and writes UTF-8 rather than the system's code page, and keeps the line ends a file has.</li></ul>
 </section>
 <section class="other">
 <h2>Other ways</h2>

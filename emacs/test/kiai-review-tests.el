@@ -120,7 +120,7 @@ passed, failed with the end of what they printed, or none set."
 
 (ert-deftest kiai-review-reviews-a-pull-request-end-to-end ()
   "Pull request #5 is fetched, reviewed in a worktree of its own by the
-model on this Mac, and the review is posted on it; where GitHub refuses
+model on this computer, and the review is posted on it; where GitHub refuses
 a review, as a comment."
   (let* ((repo (kiai-review-test--repo))
          (origin (make-temp-file "kiai-rt-origin-" t))

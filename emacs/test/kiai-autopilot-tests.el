@@ -63,7 +63,7 @@
 
 (ert-deftest kiai-autopilot-picks-who-works ()
   "Implementing goes to the agent :roles names, checking and judging to
-the model on this Mac; busy, full and checked agents give way."
+the model on this computer; busy, full and checked agents give way."
   (let* ((home (make-temp-file "kiai-at-home-" t))
          (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
          (kiai-language 'en)
@@ -78,11 +78,11 @@ the model on this Mac; busy, full and checked agents give way."
     (with-temp-file (expand-file-name "m.gguf" home))
     (should (equal (car (kiai-autopilot-pick "implement")) "cloud"))
     (should (string-search "named in :roles" (cdr (kiai-autopilot-pick "implement"))))
-    ;; Checking: a model on this Mac, and not the one whose work it is.
+    ;; Checking: a model on this computer, and not the one whose work it is.
     (should (equal (car (kiai-autopilot-pick "check")) "local"))
-    (should (string-search "runs on this Mac" (cdr (kiai-autopilot-pick "check"))))
+    (should (string-search "runs on this computer" (cdr (kiai-autopilot-pick "check"))))
     (should (equal (car (kiai-autopilot-pick "check" "local")) "checker"))
-    ;; Busy agents give way; a full model on this Mac is passed over.
+    ;; Busy agents give way; a full model on this computer is passed over.
     (setq kiai-kernel--tasks (list (list :id "t1" :agent "cloud" :status "running")
                                    (list :id "t2" :agent "local" :status "running")
                                    (list :id "t3" :agent "local" :status "queued")))
@@ -174,7 +174,7 @@ yes, and a squash merge that deletes the branch."
                          do (should (equal (seq-take (append (plist-get c :args) nil) 4) '("pr" "review" "3" "--comment")))
                          do (should (string-prefix-p heading (plist-get c :body)))
                          do (should (string-search "By checker in kiAI (task " (plist-get c :body))))
-                ;; Nothing posted names this Mac's home folder.
+                ;; Nothing posted names this computer's home folder.
                 (dolist (c calls)
                   (should-not (string-search (expand-file-name "~") (or (plist-get c :body) ""))))
                 ;; The description gained the issue the judge's no became.

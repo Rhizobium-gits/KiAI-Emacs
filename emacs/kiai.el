@@ -1050,7 +1050,7 @@ argument, choose the AGENT that does the work."
   "Have an agent review pull request NUMBER and comment on it.
 The agent reads the pull request's head in a worktree of its own,
 runs the tests and changes nothing; what it found is posted on the
-pull request as a review comment.  The model on this Mac reviews
+pull request as a review comment.  The model on this computer reviews
 when it is free.  With a prefix argument, choose the AGENT."
   (interactive
    (list (read-number (kiai-t "Pull request number: "))

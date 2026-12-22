@@ -308,7 +308,7 @@ New build artifacts are left out (`:artifacts')."
    :max-parallel 4
    :test ""
    ;; Who checks the work of the other agents when it ends with changes:
-   ;; "auto" is the model on this Mac when it can run (see kiai-team.el).
+   ;; "auto" is the model on this computer when it can run (see kiai-team.el).
    :verify "auto"
    :artifacts kiai-kernel-artifacts
    ;; `kiai auto': a goal to a merged pull request (see kiai-autopilot.el).
@@ -326,7 +326,7 @@ New build artifacts are left out (`:artifacts')."
          :gemini (list :label "Gemini" :command "gemini" :args (list "--acp")
                        :color "#6f9cf7" :permissions "ask"
                        :setup "Run `gemini` once in a terminal to log in")
-         ;; A model on this Mac, through llama.cpp: see kiai-local.el.
+         ;; A model on this computer, through llama.cpp: see kiai-local.el.
          :local (list :label "Local" :builtin "local" :color "#8fb573" :permissions "ask"))
    :roles (list :lead "claude" :architect "claude" :implementer "codex"
                 :researcher "gemini" :reviewer "claude" :general "claude")))
@@ -751,7 +751,7 @@ Emacs loads it only when the human says so."
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents

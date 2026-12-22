@@ -85,7 +85,7 @@ Its design is guided by these rules:
   and notes, one Markdown file each under `.kiai/memory/`. They are committed
   with the code; agents search and record them as they work.
 - **What needs you.** A sidebar of every project and task with its state, a
-  key that jumps to the next thing that needs you, and macOS notifications
+  key that jumps to the next thing that needs you, and system notifications
   when an agent asks for permission or finishes (after [herdr] and [Ghostty]).
 - **A quick question.** A window drops down with a question about where you
   are (file, line, region, errors), then shows the agent's answer.
@@ -93,7 +93,7 @@ Its design is guided by these rules:
   tasks, memory and comparisons. Agents can propose new ones.
 - **A command line.** The same operations from a shell, and `kiai wait` for
   scripts.
-- **A model on your Mac.** The `local` agent runs a GGUF model through
+- **A model on your computer.** The `local` agent runs a GGUF model through
   llama.cpp, with no network: same tasks, worktrees, permissions and memory as
   the other agents.
 - **Checks without cloud tokens.** When an agent's task ends with changes, the
@@ -110,16 +110,20 @@ Its design is guided by these rules:
   judge there too. Optionally, new pull requests are reviewed as they come.
 - **Your notes.** With `:brain`, agents can search and read your own notes (an
   Obsidian vault, or any folder of Markdown), read only. By default only the
-  model on your Mac may, so the notes do not leave it.
+  model on your computer may, so the notes do not leave it.
 
 
 # Prerequisites
-+ macOS. The Emacs Lisp does not need the app (see
-  [Try it without installing](#try-it-without-installing)), but only macOS has
-  been tested.
-+ GNU Emacs 30 from [emacsformacosx.com], in `/Applications/Emacs.app`
-  (tested with 30.2)
++ macOS, GNU/Linux or MS-Windows. kiAI is used day to day on macOS; on
+  GNU/Linux and MS-Windows its tests pass in GitHub Actions, with stand-ins
+  for the agents (see [Known issues](#known-issues)).
++ GNU Emacs 30 (tested with 30.1 and 30.2):
+  + macOS: from [emacsformacosx.com], in `/Applications/Emacs.app`
+  + GNU/Linux: your distribution's, if it is 30, or one you build
+  + MS-Windows: from [ftp.gnu.org/gnu/emacs/windows](https://ftp.gnu.org/gnu/emacs/windows/), with `emacs`
+    on your `PATH`
 + Git
++ curl, for the local model (MS-Windows 10 and later have it)
 + At least one agent:
   + **Claude:** Node.js, and the ACP adapter installed with
     `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`.
@@ -132,6 +136,7 @@ Its design is guided by these rules:
 
 
 # Install
+### macOS
 ```sh
 git clone https://github.com/Rhizobium-gits/kiai-emacs ~/kiai-emacs
 cd ~/kiai-emacs
@@ -155,6 +160,45 @@ kiai doctor      # checks git, the editor and each agent
 
 `scripts/make-app.sh --dev` builds an app that reads the Emacs Lisp from your
 checkout instead of a copy, so edits show on the next start.
+
+### GNU/Linux
+```sh
+git clone https://github.com/Rhizobium-gits/kiai-emacs ~/kiai-emacs
+ln -s ~/kiai-emacs/bin/kiai ~/.local/bin/kiai   # or another directory on PATH
+kiai doctor
+kiai edit FILE       # kiAI Emacs in a window of its own
+kiai edit -t FILE    # in this terminal
+```
+
+There is no app: `kiai edit` starts your Emacs with
+`--init-directory ~/kiai-emacs/emacs`.
+
+### MS-Windows
+In PowerShell:
+```powershell
+git clone https://github.com/Rhizobium-gits/kiai-emacs $HOME\kiai-emacs
+$env:Path += ";$HOME\kiai-emacs\bin"   # add it in the system settings to keep it
+kiai doctor
+kiai edit FILE
+```
+
+`bin\kiai.cmd` runs the `emacs` on your `PATH`, or the one `KIAI_EMACS`
+names. As on GNU/Linux, `kiai edit` starts it with kiAI's init directory.
+
+### What differs between systems
+- **Reaching a kernel.** On macOS and GNU/Linux, a kernel listens on a
+  Unix-domain socket under `~/.kiai/run/`. Emacs on MS-Windows has none, so
+  there a kernel listens on a port of 127.0.0.1 that the system picks, and
+  writes the port and a secret into that file, which only you can read. A
+  connection that does not give the secret first is closed. `KIAI_TCP=1` does
+  the same on the other systems.
+- **Commands** (`:test`, and those of checks and reviews) run in a login
+  shell: zsh on macOS, bash on GNU/Linux. On MS-Windows, in
+  `shell-file-name` (cmd).
+- **Notifications** go to the Notification Center on macOS, to D-Bus on
+  GNU/Linux, and to a balloon in the notification area on MS-Windows.
+- **Text.** On MS-Windows, kiAI reads and writes UTF-8 rather than the
+  system's code page, and keeps the line ends a file has.
 
 ### Try it without installing
 ```sh
@@ -269,7 +313,7 @@ the defaults, key by key:
 
 ### Local model
 The `local` agent works offline. kiAI runs the agent loop itself, against a
-llama.cpp server on your Mac: it streams the model's answer into the task
+llama.cpp server on your computer: it streams the model's answer into the task
 buffer and carries out its tool calls (read, list, search, write, edit, run,
 and kiAI's memory and task tools) in the task's worktree. Edits need no
 permission, as they stay on the task's branch; commands ask, unless the
@@ -342,7 +386,7 @@ code and the tests, and changes nothing: it cannot write files or record
 anything, and any other command is refused at once, so a check never waits for
 you. When its steps (`:check-steps`, 30) run out, it is asked for its verdict
 with no tools. Its verdict shows in the task's `Check:` field; when it found
-problems, kiAI records them as one `issue` in the memory and tells you. Checking on your Mac spends no cloud
+problems, kiAI records them as one `issue` in the memory and tells you. Checking on your computer spends no cloud
 tokens; who fixes what it found is up to you.
 
 ```elisp
@@ -386,7 +430,7 @@ goal to a merged pull request without you:
 |---|---|
 | Issue | An issue for the goal: on GitHub when `origin` is there and `gh` is logged in, otherwise in the project memory |
 | Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run |
-| Check | A `verifier` task by another agent, the model on this Mac first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
+| Check | A `verifier` task by another agent, the model on this computer first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
 | Commit | One Conventional Commit (`feat: …`, `fix: …`) on a branch named after the issue (`feature/12-…`, `fix/12-…`), from the default branch |
 | Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check that let it through is posted on it as a review comment, and so is every later check |
 | Judge | A `judge` task, an agent in its own session, answers `MERGE: YES` or `MERGE: NO`, posted on the pull request too. A no becomes an issue and another round of fixes |
@@ -401,7 +445,7 @@ goal to a merged pull request without you:
 
 Who does each step is chosen when the step starts: an agent that can run now
 and is not full; for the work, the one `:roles` names; for checking and
-judging, the model on this Mac, which spends no cloud tokens; and, when there
+judging, the model on this computer, which spends no cloud tokens; and, when there
 is another, not the agent whose work is judged. `kiai auto log ID` says who
 did what and why. When a step cannot go on (no agent can run, the work does
 not merge cleanly, the rounds are used up, a check gives no verdict), the run
@@ -433,7 +477,7 @@ three suggestions to make the code easier to read. The review starts with
 `Review: looks good` or `Review: changes suggested`. A local model whose answer
 has no verdict (a plan, say) is asked once more; a review that still ends
 without one is not posted, and you are told. What came before the verdict is
-not posted. Who reviews is chosen as for a check: the model on this Mac when
+not posted. Who reviews is chosen as for a check: the model on this computer when
 it is free.
 
 ```elisp
@@ -472,7 +516,7 @@ The agents named get two tools: `brain_search` finds the notes that match some
 words, best first, with the line that matched; `brain_read` reads one, by the
 name the search gave or by the name of an Obsidian link (`[[Note]]`). An agent
 that is not named does not get them, and is refused if it calls them. `:agents`
-is `("local")` by default: only the model on your Mac reads your notes, so they
+is `("local")` by default: only the model on your computer reads your notes, so they
 are not sent to a model in the cloud until you add its name, such as
 `"claude"`. A custom agent with `:builtin "local"` counts as local.
 
@@ -621,7 +665,7 @@ swiftc -O -o /tmp/bench-editors scripts/bench-editors.swift
 
 # Command line
 ```
-kiai edit [PATH...] [-t]            open in kiAI Emacs.app (-t: in this terminal)
+kiai edit [PATH...] [-t]            open in kiAI Emacs, the app on macOS (-t: in this terminal)
 kiai doctor [--json]                check git, the editor and each agent
 kiai up / stop / status             the kernel of the current repository
 kiai task "PROMPT" [--agent A] [--role R]
@@ -661,6 +705,9 @@ the README and `etc/NEWS`; run `site/build.sh` after changing a command.
 
 # Known issues
 - The app is not notarized, so macOS may refuse to open it the first time.
+- On GNU/Linux and MS-Windows, kiAI has been run only in GitHub Actions, with
+  the stand-ins for the agents, not with real agents. There is no app there:
+  `kiai edit` starts Emacs with kiAI's init directory.
 - The kernel has been tested with test agents (`scripts/fake-agent.py`,
   `scripts/fake-llama.py` and a stand-in for the Codex CLI) and with a real
   local model (Nemotron-Labs Cascade-3-30B-A3B), not yet with Claude, Codex and

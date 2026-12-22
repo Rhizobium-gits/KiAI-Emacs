@@ -355,7 +355,7 @@
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
@@ -370,7 +370,7 @@
  ;; :test \"make check\"     ; 비교할 때 각 worktree에서 실행할 확인 명령
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; 끝난 작업을 확인할 주체: auto(이 Mac의 모델), 에이전트 이름, 또는 off
+ ;; :verify \"auto\"          ; 끝난 작업을 확인할 주체: auto(이 컴퓨터의 모델), 에이전트 이름, 또는 off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: 병합을 결정하는 쪽(ai 또는 human), 수정 횟수
  ;; :review (:watch nil :every 10)  ; t: GitHub의 새 풀 리퀘스트를 10분마다 리뷰
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 내 노트(읽기 전용)와 그것을 읽을 수 있는 에이전트
@@ -719,8 +719,8 @@
  "named in :roles"
  ":roles에 지정됨"
 
- "runs on this Mac"
- "이 Mac에서 실행됨"
+ "runs on this computer"
+ "이 컴퓨터에서 실행됨"
 
  "the least busy that can run"
  "실행 가능한 것 중 가장 한가함"

@@ -66,11 +66,14 @@
     ("Install kiAI Emacs" . "kiAI Emacs を入れる")
     ("Command catalog (PDF)" . "コマンド一覧（PDF）")
     ("What changed" . "変更点")
-    ("Requires macOS, GNU Emacs 30 and Git." . "macOS・GNU Emacs 30・Git が要ります。")
+    ("For macOS, GNU/Linux and MS-Windows, with GNU Emacs 30 and Git."
+     . "macOS・GNU/Linux・MS-Windows 用。GNU Emacs 30 と Git が要ります。")
+    ("macOS" . "macOS") ("GNU/Linux" . "GNU/Linux") ("MS-Windows" . "MS-Windows")
+    ("What differs between systems" . "OS による違い")
     ("kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"
      . "kiAI Emacs：プロジェクトのボードと、同じ依頼に対する Claude と Codex の比較")
     ("Step %d" . "手順 %d")
-    ("What you need" . "必要なもの") ("Build and install the app" . "アプリを作って入れる")
+    ("What you need" . "必要なもの")
     ("Get the agents ready" . "エージェントを用意する")
     ("Every key and command of kiAI Emacs, read from its Emacs Lisp."
      . "kiAI Emacs のキーとコマンドの全部。Emacs Lisp から読み出したものです。")
@@ -83,8 +86,8 @@
     ("With M-x only" . "M-x だけで")
     ("Command line" . "コマンドライン")
     ("Settings" . "設定")
-    ("In %s or ~/.kiai/config.eld. The settings of the model on this Mac (:local) are in the README."
-     . "%s か ~/.kiai/config.eld に書きます。この Mac のモデルの設定（:local）は README にあります。")
+    ("In %s or ~/.kiai/config.eld. The settings of the model on this computer (:local) are in the README."
+     . "%s か ~/.kiai/config.eld に書きます。このコンピュータのモデルの設定（:local）は README にあります。")
     ("The history of user-visible changes, in English, as in GNU Emacs."
      . "目に見える変更の記録です。GNU Emacs と同じく英語で書いています。")
     ("Commands of kiAI Emacs" . "kiAI Emacs のコマンド")
@@ -154,7 +157,7 @@
     (kiai-sidebar-show . "サイドバーを出す（移らない）")
     (kiai-connect . "プロジェクトのカーネルにつなぐ（動いていなければ起こす）")
     (kiai-refresh . "カーネルから状態を取り直して描き直す")
-    (kiai-local-stop . "この Mac のモデルのサーバーをすぐ止め、メモリを返す")
+    (kiai-local-stop . "このコンピュータのモデルのサーバーをすぐ止め、メモリを返す")
     (kiai-setup-keys . "kiai-super-keys を全体のキーにする")
     (kiai-previous-window . "前の窓を選ぶ（Ghostty の goto_split:previous と同じ）")
     (kiai-compose-send . "書いたものを kiAI に送る")
@@ -164,7 +167,7 @@
   "The Japanese of what each command does.")
 
 (defconst kiai-site--cli
-  '(("kiai edit" "Open PATH in kiAI Emacs.app (-t: in this terminal)." "PATH を kiAI Emacs.app で開く（-t: この端末の中で）")
+  '(("kiai edit" "Open PATH in kiAI Emacs, the app on macOS (-t: in this terminal)." "PATH を kiAI Emacs（macOS ではアプリ）で開く（-t: この端末の中で）")
     ("kiai doctor" "Check git, the agents and the editor." "git・エージェント・エディタを調べる")
     ("kiai version" "Print the version." "版を表示する")
     ("kiai serve" "Run the kernel in the foreground." "カーネルを前面で動かす")
@@ -466,7 +469,7 @@ PREFIX goes before each key."
      (format "<p><a href=\"%skiai-emacs-commands%s.pdf\">%s</a></p>\n" up (if en "" "-ja")
              (kiai-site--t "Command catalog (PDF)"))
      (format "<p><a href=\"%s\">%s</a></p>\n" (kiai-site--path "news" "en") (kiai-site--t "What changed"))
-     (format "<p class=\"needs\">%s</p>\n" (kiai-site--t "Requires macOS, GNU Emacs 30 and Git."))
+     (format "<p class=\"needs\">%s</p>\n" (kiai-site--t "For macOS, GNU/Linux and MS-Windows, with GNU Emacs 30 and Git."))
      "</aside>\n</div>\n"
      (format "<figure><img src=\"%sscreenshot.png\" alt=\"%s\"><figcaption>%s</figcaption></figure>\n"
              up (kiai-site--esc (kiai-site--t "kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"))
@@ -483,11 +486,17 @@ PREFIX goes before each key."
   (let* ((en (equal kiai-site--lang "en"))
          (readme (kiai-site--read (if en "README.md" "README.ja.md")))
          (refs (kiai-site--refs readme))
+         ;; Steps: (TITLE (SUBTITLE MARKDOWN)...), SUBTITLE nil for none.
+         (systems (mapcar (lambda (h) (list (car h) (kiai-site--section readme (cdr h) t)))
+                          (if en '(("macOS" . "macOS") ("GNU/Linux" . "GNU/Linux") ("MS-Windows" . "MS-Windows")
+                                   ("What differs between systems" . "What differs between systems"))
+                            '(("macOS" . "入れ方（macOS）") ("GNU/Linux" . "入れ方（GNU/Linux）")
+                              ("MS-Windows" . "入れ方（MS-Windows）") ("What differs between systems" . "OS による違い")))))
          (steps (if en
-                    (list (list "What you need" (kiai-site--section readme "Prerequisites" t))
-                          (list "Build and install the app" (kiai-site--section readme "Install" t)))
-                  (list (list "Build and install the app" (kiai-site--section readme "入れ方（macOS）" t))
-                        (list "Get the agents ready" (kiai-site--section readme "エージェントの準備" t)))))
+                    (list (list "What you need" (list nil (kiai-site--section readme "Prerequisites" t)))
+                          (cons "Install kiAI Emacs" systems))
+                  (list (cons "Install kiAI Emacs" systems)
+                        (list "Get the agents ready" (list nil (kiai-site--section readme "エージェントの準備" t))))))
          ;; Other ways to run it: (ID HEADING), from the README's own headings.
          (others (and en '(("try-it-without-installing" "Try it without installing")
                            ("only-the-agents-in-your-own-emacs" "Only the agents, in your own Emacs"))))
@@ -498,7 +507,11 @@ PREFIX goes before each key."
        (mapconcat (lambda (s)
                     (setq n (1+ n))
                     (format "<section class=\"step\">\n<h2><span class=\"n\">%s</span> %s</h2>\n%s\n</section>"
-                            (kiai-site--t "Step %d" n) (kiai-site--t (car s)) (kiai-site--md (cadr s) refs)))
+                            (kiai-site--t "Step %d" n) (kiai-site--t (car s))
+                            (mapconcat (lambda (part)
+                                         (concat (if (car part) (format "<h3>%s</h3>\n" (kiai-site--t (car part))) "")
+                                                 (kiai-site--md (cadr part) refs)))
+                                       (cdr s) "\n")))
                   steps "\n"))
      (when others
        (format "\n<section class=\"other\">\n<h2>%s</h2>\n%s</section>" (kiai-site--t "Other ways")
@@ -549,7 +562,7 @@ PREFIX goes before each key."
      (format "\n<section id=\"cli\">\n<h2>%s</h2>\n%s\n</section>\n" (kiai-site--t "Command line") (kiai-site--cli-table))
      (format "<section id=\"settings\">\n<h2>%s</h2>\n<p>%s</p>\n<pre><code>%s</code></pre>\n</section>"
              (kiai-site--t "Settings")
-             (kiai-site--t "In %s or ~/.kiai/config.eld. The settings of the model on this Mac (:local) are in the README."
+             (kiai-site--t "In %s or ~/.kiai/config.eld. The settings of the model on this computer (:local) are in the README."
                            "<code>.kiai/config.eld</code>")
              (kiai-site--esc (kiai-site--settings))))))
 

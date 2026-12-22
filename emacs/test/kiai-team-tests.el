@@ -102,7 +102,7 @@ and a claim made by a task ends with it."
          (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
          (cfg (lambda (over) (if over (kiai-kernel--merge (kiai-kernel-default-config) over) (kiai-kernel-default-config)))))
     (let ((kiai-kernel--config (funcall cfg nil)))
-      ;; auto: the model on this Mac, and there is none here.
+      ;; auto: the model on this computer, and there is none here.
       (should (equal (plist-get kiai-kernel--config :verify) "auto"))
       (should-not (kiai-team-verifier)))
     (let ((kiai-kernel--config (funcall cfg '(:verify "codex"))))
@@ -146,7 +146,7 @@ unless something else records it."
       (should (= 1 (length (kiai-kernel-memory-list "issue")))))))
 
 (ert-deftest kiai-team-checks-work-end-to-end ()
-  "A task that changes files is checked by another agent on this Mac,
+  "A task that changes files is checked by another agent on this computer,
 whose verdict lands on the task; a claim made by a task ends with it."
   (let* ((repo (kiai-team-test--repo))
          (home (make-temp-file "kiai-tt-home-" t))

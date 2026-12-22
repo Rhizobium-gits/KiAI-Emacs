@@ -13,7 +13,8 @@
 <main class="wrap">
 <h1>入手</h1>
 <section class="step">
-<h2><span class="n">手順 1</span> アプリを作って入れる</h2>
+<h2><span class="n">手順 1</span> kiAI Emacs を入れる</h2>
+<h3>macOS</h3>
 <pre><code>scripts/make-app.sh --install     # /Applications/kiAI Emacs.app ができる</code></pre>
 <table><thead><tr><th>項目</th><th>中身</th></tr></thead><tbody><tr><td>もとにする Emacs</td><td><code>/Applications/Emacs.app</code>（<a href="https://emacsformacosx.com">emacsformacosx.com</a> のもの、Emacs 30 以上）を写して使う。別の場所にあるときは <code>EMACS_APP=/path/to/Emacs.app</code></td></tr><tr><td>できるもの</td><td>その GNU Emacs を kiAI の Emacs Lisp で起動するアプリ。アイコンは Emacs のまま。名前は kiAI Emacs</td></tr><tr><td>初回の起動</td><td>この Mac 用の署名だけで、Apple の公証はしていない。macOS が開くのを止めたときは、システム設定 → プライバシーとセキュリティ で「このまま開く」を選ぶ</td></tr><tr><td><code>--dev</code></td><td>Emacs Lisp を写さず、このリポジトリの <code>emacs/</code> を指す。Lisp を直したら、次の起動で反映される</td></tr><tr><td>置き場所</td><td><code>/Applications</code>（書き込めないときは <code>~/Applications</code>）。<code>--install=DIR</code> で別の場所に</td></tr><tr><td><code>kiai</code> コマンド</td><td><code>Contents/MacOS/bin/kiai</code>。端末から使うときは <code>ln -s &quot;/Applications/kiAI Emacs.app/Contents/MacOS/bin/kiai&quot; /opt/homebrew/bin/kiai</code> のように PATH の通った場所に置く（リポジトリの <code>bin/kiai</code> でもよい）</td></tr></tbody></table>
 <p>開き方:</p>
@@ -24,10 +25,26 @@
 (autoload 'kiai &quot;kiai&quot; nil t)
 (autoload 'kiai-command-map &quot;kiai&quot; nil t 'keymap)
 (keymap-global-set &quot;C-c k&quot; 'kiai-command-map)</code></pre>
+<h3>GNU/Linux</h3>
+<pre><code>git clone https://github.com/Rhizobium-gits/kiai-emacs ~/kiai-emacs
+ln -s ~/kiai-emacs/bin/kiai ~/.local/bin/kiai   # PATH の通った場所に
+kiai doctor
+kiai edit FILE       # kiAI Emacs を窓で開く
+kiai edit -t FILE    # この端末の中で開く</code></pre>
+<p>アプリはありません。<code>kiai edit</code> は手元の Emacs を <code>--init-directory ~/kiai-emacs/emacs</code> で起動します。GNU Emacs 30 が要ります（ディストリビューションのものが 30 でなければ、自分でビルドしたもの）。</p>
+<h3>MS-Windows</h3>
+<p>PowerShell で:</p>
+<pre><code>git clone https://github.com/Rhizobium-gits/kiai-emacs $HOME\kiai-emacs
+$env:Path += &quot;;$HOME\kiai-emacs\bin&quot;   # 残すにはシステムの設定で足す
+kiai doctor
+kiai edit FILE</code></pre>
+<p>GNU Emacs 30 を <a href="https://ftp.gnu.org/gnu/emacs/windows/">ftp.gnu.org/gnu/emacs/windows</a> から入れ、<code>emacs</code> を PATH に通しておきます。<code>bin\kiai.cmd</code> は PATH の <code>emacs</code>（または <code>KIAI_EMACS</code> で指定したもの）を使います。</p>
+<h3>OS による違い</h3>
+<table><thead><tr><th>項目</th><th>macOS・GNU/Linux</th><th>MS-Windows</th></tr></thead><tbody><tr><td>カーネルとの接続</td><td><code>~/.kiai/run/</code> の Unix ドメインソケット</td><td>Emacs に Unix ドメインソケットがないので、127.0.0.1 の空いたポート。ポートと合言葉を本人だけが読めるファイルに書き、合言葉を言わない接続はすぐ切る（ほかの OS でも <code>KIAI_TCP=1</code> で同じにできる）</td></tr><tr><td>コマンド（<code>:test</code>、確認やレビューのもの）</td><td>ログインシェル（macOS は zsh、GNU/Linux は bash）</td><td><code>shell-file-name</code>（cmd）</td></tr><tr><td>通知</td><td>macOS は通知センター、GNU/Linux は D-Bus</td><td>通知領域の吹き出し</td></tr><tr><td>文字</td><td>—</td><td>システムのコードページでなく UTF-8 で読み書きし、ファイルの改行（CRLF・LF）はそのまま</td></tr></tbody></table>
 </section>
 <section class="step">
 <h2><span class="n">手順 2</span> エージェントを用意する</h2>
-<table><thead><tr><th>エージェント</th><th>必要なもの</th></tr></thead><tbody><tr><td>Claude</td><td><code>npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp</code>。ログインは Claude Code のもの</td></tr><tr><td>Codex</td><td>Codex CLI（ChatGPT.app 同梱のもの、または <code>npm i -g @openai/codex</code>）にログイン済みであること。場所は <code>KIAI_CODEX</code> でも指定できる</td></tr><tr><td>Gemini</td><td>Gemini CLI を入れ、ターミナルで一度 <code>gemini</code> を起動してログイン</td></tr><tr><td>Local</td><td>llama.cpp（<code>brew install llama.cpp</code>）と、<code>~/.kiai/models/</code> に置いた GGUF のモデル。ネットワークは使わない</td></tr></tbody></table>
+<table><thead><tr><th>エージェント</th><th>必要なもの</th></tr></thead><tbody><tr><td>Claude</td><td><code>npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp</code>。ログインは Claude Code のもの</td></tr><tr><td>Codex</td><td>Codex CLI（ChatGPT.app 同梱のもの、または <code>npm i -g @openai/codex</code>）にログイン済みであること。場所は <code>KIAI_CODEX</code> でも指定できる</td></tr><tr><td>Gemini</td><td>Gemini CLI を入れ、ターミナルで一度 <code>gemini</code> を起動してログイン</td></tr><tr><td>Local</td><td>llama.cpp（macOS は <code>brew install llama.cpp</code>、MS-Windows は <code>winget install llama.cpp</code>、GNU/Linux は配布物かパッケージ）と、<code>~/.kiai/models/</code> に置いた GGUF のモデル。ネットワークは使わない</td></tr></tbody></table>
 </section>
 </main>
 <footer><div class="wrap"><p>Copyright © 2026 Auralune. kiAI Emacs はフリーソフトウェアです（GNU GPL 第 3 版以降）。GNU Emacs のディストリビューションで、GNU プロジェクトの一部ではありません。</p><p>このサイトは site/build.el（Emacs Lisp）が書いています。</p></div></footer>

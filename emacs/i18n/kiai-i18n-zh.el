@@ -355,7 +355,7 @@
  ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
@@ -370,7 +370,7 @@
  ;; :test \"make check\"     ; 比较时在每个 worktree 中运行的检查命令
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
- ;; :verify \"auto\"          ; 谁来检查完成的工作：auto（这台 Mac 上的模型）、某个代理，或 off
+ ;; :verify \"auto\"          ; 谁来检查完成的工作：auto（这台计算机上的模型）、某个代理，或 off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: 由谁决定合并（ai 或 human），修正轮数
  ;; :review (:watch nil :every 10)  ; t：每 10 分钟审查 GitHub 上新的拉取请求
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 你自己的笔记（只读），以及可以读取它们的智能体
@@ -719,8 +719,8 @@
  "named in :roles"
  "由 :roles 指定"
 
- "runs on this Mac"
- "在这台 Mac 上运行"
+ "runs on this computer"
+ "在这台计算机上运行"
 
  "the least busy that can run"
  "可运行的智能体中最空闲的"

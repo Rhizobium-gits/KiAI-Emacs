@@ -40,7 +40,7 @@
 (defconst kiai-cli--help "kiai — the command line of kiAI Emacs, an Emacs for working with AI agents
 
 USAGE
-  kiai edit [PATH...] [-t]            open PATH in kiAI Emacs.app (-t: in this terminal)
+  kiai edit [PATH...] [-t]            open PATH in kiAI Emacs, the app on macOS (-t: in this terminal)
   kiai doctor [--json]                check git, the agents and the editor
   kiai version
   kiai serve [-w DIR] [--init]        run the kernel in the foreground

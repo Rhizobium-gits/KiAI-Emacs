@@ -35,7 +35,7 @@
 ;; to the project memory and the merge is a local squash.
 ;;
 ;; Who does each step is chosen when it starts (`kiai-autopilot-pick'): an
-;; agent that can run now, the least busy one, the model on this Mac for
+;; agent that can run now, the least busy one, the model on this computer for
 ;; checking and judging when it is free (it spends no cloud tokens),
 ;; and, where there is a choice, not the agent whose work is judged.
 ;; Whether to merge is decided by a judge, an agent in a session of its
@@ -192,14 +192,14 @@
                kiai-kernel--tasks))
 
 (defun kiai-autopilot--local-p (agent)
-  "Non-nil if AGENT is a model on this Mac."
+  "Non-nil if AGENT is a model on this computer."
   (equal (kiai-kernel--str (kiai-kernel--agent-spec agent) :builtin) "local"))
 
 (defun kiai-autopilot-pick (job &optional avoid)
   "Choose an agent for JOB: \"implement\", \"check\" or \"judge\".
 Prefer, in this order: an agent that can run now; one that is not
 full; for implementing, the one :roles names; for checking and
-judging, a model on this Mac; not AVOID; the least busy.  Return
+judging, a model on this computer; not AVOID; the least busy.  Return
 \(AGENT . REASON), or nil when no agent can run."
   (let* ((allowed (plist-get (kiai-autopilot-settings) :agents))
          (ready (cl-remove-if-not
@@ -227,7 +227,7 @@ judging, a model on this Mac; not AVOID; the least busy.  Return
              (busy (kiai-autopilot--busy name))
              (why (cond ((and (equal job "implement") (equal name preferred)) (kiai-t "named in :roles"))
                         ((and (not (equal job "implement")) (kiai-autopilot--local-p name))
-                         (kiai-t "runs on this Mac"))
+                         (kiai-t "runs on this computer"))
                         (t (kiai-t "the least busy that can run")))))
         (when (and (equal job "implement") (not (equal name preferred)))
           (setq why (concat why ", " (if (member preferred (mapcar (lambda (a) (plist-get a :name)) ready))

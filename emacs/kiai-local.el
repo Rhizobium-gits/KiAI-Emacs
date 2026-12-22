@@ -1,4 +1,4 @@
-;;; kiai-local.el --- A model on this Mac as a kiAI agent  -*- lexical-binding: t; -*-
+;;; kiai-local.el --- A local model as a kiAI agent  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2026 Auralune
 
@@ -22,7 +22,7 @@
 ;;; Commentary:
 
 ;; The `local' agent works without a network: the kernel runs the agent
-;; loop itself, against a llama.cpp server on this Mac (its
+;; loop itself, against a llama.cpp server on this computer (its
 ;; OpenAI-compatible /v1/chat/completions, streamed), and carries out the
 ;; model's tool calls in the task's worktree.
 ;;
@@ -158,6 +158,9 @@ is still loading its model answers, but is not ready."
     (let ((command (kiai-local--server-command s)))
       (kiai-spawn-detached (car command) (cdr command) log pid))))
 
+(defvar kiai-local-grace 5
+  "Seconds to wait after the server stopped and nothing answers its port.")
+
 (defun kiai-local-ensure-server (callback)
   "Make sure the server answers; call CALLBACK with nil, or an error text."
   (let ((s (kiai-local-settings)))
@@ -203,9 +206,6 @@ is still loading its model answers, but is not ready."
                                                         (abbreviate-file-name log))))
                                       (t (run-at-time 1 nil #'poll)))))))
                (run-at-time 1 nil #'poll)))))))))
-
-(defvar kiai-local-grace 5
-  "Seconds to wait after the server stopped and nothing answers its port.")
 
 (defun kiai-local--starting-p (s)
   "Non-nil if the server of settings S was started a short while ago.
