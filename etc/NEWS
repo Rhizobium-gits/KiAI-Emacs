@@ -21,7 +21,7 @@ The numbers in brackets are pull requests on GitHub.
 +++
 *** A cheatsheet of two pages, with pictures.
 'docs/kiai-emacs-cheatsheet.pdf' (and '-ja.pdf') shows the keys and
-commands used most, each with a small picture of what it does, how kiAI
+commands used most, most with a small picture of what it does, how kiAI
 works, and the settings.  'site/sheet.el' writes it from the Emacs
 Lisp: a key that is not bound, or an option the 'kiai' command does not
 take, stops the build.  The README and the site show its pages.

@@ -295,9 +295,9 @@ s (soft), g (grey) or o (outlined)."
      (let ((x3 (+ 1 (* 3 (+ w gap)) (/ w 2.0))) (x2 (+ 1 (* 2 (+ w gap)) (/ w 2.0))))
        (concat (format "<path class=\"ln\" d=\"M%.1f 21 C %.1f 6, %.1f 6, %.1f 20\" marker-end=\"url(#kiai-ah)\"/>"
                        x3 x3 x2 x2)
-               (kiai-sheet--text (/ (+ x2 x3) 2) 7 (kiai-sheet--l "FAIL: fix (3 rounds)" "FAIL：直す（3 回まで）") "t s")))
-     (kiai-sheet--text 125 49 (kiai-sheet--l "each step: the agent that is free and fits it"
-                                             "各段は、手があいていて向いているエージェントに")
+               (kiai-sheet--text (/ (+ x2 x3) 2) 7 (kiai-sheet--l "FAIL: fix (up to 3 rounds)" "FAIL：直す（3 回まで）") "t s")))
+     (kiai-sheet--text 125 49 (kiai-sheet--l "work, check, judge: an agent that can run, by role and how busy it is"
+                                             "作業・確認・判定は、動けるエージェントから役と手のあき具合で")
                        "t s"))))
 
 (defun kiai-sheet--pic-ext ()
@@ -419,7 +419,7 @@ Read from the template that `kiai up' writes, so the two cannot differ."
     (((:title ("How kiAI works" . "kiAI のしくみ") :pic overview
        :points (("One kernel per project runs the agents: Emacs Lisp, run by Emacs in batch mode."
                  . "プロジェクトごとに 1 つのカーネルがエージェントを動かします。Emacs Lisp で書かれ、バッチの Emacs で動きます。")
-                ("Each task has its own git worktree and branch: agents do not touch each other's files, or yours."
+                ("Each task has its own git worktree and branch: agents edit separate copies, not each other's files or yours."
                  . "タスクごとに git の worktree とブランチがあります。エージェント同士も、あなたのファイルも、ぶつかりません。")
                 ("What they decide and find is kept in .kiai/memory/, in the repository, for the next agent and for you."
                  . "決めたこと・分かったことは、リポジトリの .kiai/memory/ に残り、次のエージェントもあなたも読めます。")))
@@ -440,8 +440,8 @@ Read from the template that `kiai up' writes, so the two cannot differ."
                      :ex "kiai edit src/main.c"))))
      ((:title ("Give work to agents" . "エージェントに頼む")
        :items ((:pic task :key kiai-new-task :cli "kiai task \"PROMPT\" [--agent A]"
-                     :doc ("One job for one agent, in its own worktree on a branch kiai/<id>-…. Every turn is committed."
-                           . "1 つの仕事を 1 つのエージェントに。専用の worktree とブランチ kiai/<id>-… で動き、1 往復ごとにコミットされます。")
+                     :doc ("One job for one agent, in its own worktree on a branch kiai/<id>-…. Each turn that changes files is committed."
+                           . "1 つの仕事を 1 つのエージェントに。専用の worktree とブランチ kiai/<id>-… で動き、ファイルが変わった往復はそのたびにコミットされます。")
                      :ex "kiai task \"fix the failing test\" --agent codex")
                (:pic plan :key kiai-plan :cli "kiai plan \"GOAL\" [--template T]"
                      :doc ("Turn a goal into design → implement → review tasks that run in order. Each gets the branch and report of the one before."
@@ -452,25 +452,25 @@ Read from the template that `kiai up' writes, so the two cannot differ."
                            . "同じ依頼を複数のエージェントに同時に出します。kiAI がそれぞれの worktree で試験を走らせ、試験・時間・差分・トークンを並べます。")
                      :ex "kiai compare \"add a --json flag\" --agents claude,codex --test \"make check\"")
                (:pic send :key kiai-send :cli "kiai send ID \"TEXT\""
-                     :doc ("Follow up on a task: the agent goes on in the same conversation and the same worktree."
-                           . "タスクに続きを送ります。エージェントは同じ会話・同じ worktree で続けます。")
+                     :doc ("Follow up on a task: the agent goes on in the same worktree, and in the same conversation while its session is open."
+                           . "タスクに続きを送ります。エージェントは同じ worktree で、会話が開いていれば同じ会話で続けます。")
                      :ex "kiai send t1 \"also update the README\"")
                (:pic after :cli "kiai task \"PROMPT\" --after ID,ID"
                      :doc ("Start a task when others are done, on top of their work." . "ほかのタスクが済んだら、その作業の上で始めます。")
                      :ex "kiai task \"write the docs\" --after t1,t2")
                (:pic quick :key kiai-quick :also kiai-ask
-                     :doc ("A window drops down to ask about where you are: the file, the line, the region, the errors. C-c k a asks in a task of its own."
-                           . "いまいる所（ファイル・行・選んだ範囲・エラー）について聞く窓が下ります。C-c k a なら別のタスクとして聞きます。")))))
+                     :doc ("A window drops down to ask about where you are: the file, the line, the region, the errors; the answer comes in the same window. C-c k a asks in an ordinary task buffer, where you also choose the agent."
+                           . "いまいる所（ファイル・行・選んだ範囲・エラー）について聞く窓が下り、答えも同じ窓に出ます。C-c k a は普通のタスクとして聞き、エージェントも選べます。")))))
      ((:title ("Watch and answer" . "見て、答える")
        :items ((:pic attention :key kiai-next-attention
-                     :doc ("Go to what needs you next, in any project: a question, or work that has finished."
-                           . "どのプロジェクトでも、次に自分が見るべきもの（問い・終わった作業）へ移ります。"))
+                     :doc ("Go to what needs you next, in any connected project: a question, or work that has finished."
+                           . "つないでいるどのプロジェクトでも、次に自分が見るべきもの（問い・終わった作業）へ移ります。"))
                (:pic answer :key kiai-answer
-                     :doc ("Agents ask before they act unless you allow them. Answer here, or press y on the board."
-                           . "エージェントは、許していなければ動く前に聞きます。ここか、ボードで y を押して答えます。"))
+                     :doc ("Claude, Gemini and the local model ask before they act unless you allow them (Codex works in its sandbox). Answer here, or press y on the board."
+                           . "Claude・Gemini・ローカルモデルは、許していなければ動く前に聞きます（Codex はサンドボックスで動きます）。ここか、ボードで y を押して答えます。"))
                (:pic sidebar :key kiai-sidebar-toggle
-                     :doc ("Every project and task with its state. The system tells you when an agent asks or finishes."
-                           . "すべてのプロジェクトとタスクを状態つきで並べます。エージェントが聞いたり終えたりすると通知が出ます。"))
+                     :doc ("The connected projects and their latest tasks, with their state. While Emacs is in the background, the system tells you when an agent asks or finishes."
+                           . "つないでいるプロジェクトと最近のタスクを、状態つきで並べます。Emacs が裏にあるときは、エージェントが聞いたり終えたりすると通知が出ます。"))
                (:pic wait :cli "kiai wait ID [--until finished|done|blocked]"
                      :doc ("For scripts: wait until a task finishes, is done, or waits for you."
                            . "スクリプト用：タスクが終わる・済む・答えを待つまで待ちます。")
@@ -486,15 +486,15 @@ Read from the template that `kiai up' writes, so the two cannot differ."
     ;; Page 2
     (((:title ("A second AI checks the work" . "別の AI が確かめる")
        :items ((:pic verify :set "(:verify \"auto\" :test \"make check\")"
-                     :doc ("When another agent's task ends with changes, the model on this computer checks it, in a task of its own: it runs :test, reads the diff, and puts PASS or FAIL on the task. No cloud tokens. If the model cannot run, nothing is checked, unless :verify names an agent."
-                           . "ほかのエージェントのタスクが変更を出して終わると、このコンピュータのモデルが別のタスクで確かめます。:test を走らせ、差分を読み、PASS か FAIL をタスクに付けます。クラウドのトークンは使いません。モデルが動かないときは、:verify にエージェントの名前を書かない限り確かめません。"))
+                     :doc ("When another agent's implementing task ends with changes, the model on this computer checks it, in a task of its own: it runs :test, reads the diff, and puts PASS or FAIL on the task. No cloud tokens. Without a local model, set :verify to an agent; if the model will not start, kiAI runs :test alone."
+                           . "ほかのエージェントの実装のタスクが変更を出して終わると、このコンピュータのモデルが別のタスクで確かめます。:test を走らせ、差分を読み、PASS か FAIL をタスクに付けます。クラウドのトークンは使いません。ローカルモデルが無ければ :verify にエージェントを書きます。モデルが起動しないときは kiAI が :test だけを走らせます。"))
                (:pic review :key kiai-review-pull-request :cli "kiai review N [--agent A]"
-                     :doc ("An agent reviews a pull request and posts the review on it. kiAI runs :test itself and puts the result on top. With :review (:watch t), new pull requests are reviewed as they come."
-                           . "エージェントがプルリクエストをレビューし、そこに載せます。kiAI 自身が :test を走らせ、結果を上に載せます。:review (:watch t) なら、新しいプルリクエストを来るたびにレビューします。")
+                     :doc ("An agent reviews a pull request and posts the review on it. kiAI runs :test itself and puts the result on top. With :review (:watch t), kiAI looks every 10 minutes and reviews new ones."
+                           . "エージェントがプルリクエストをレビューし、そこに載せます。kiAI 自身が :test を走らせ、結果を上に載せます。:review (:watch t) なら、10 分ごとに見て新しいものをレビューします。")
                      :ex "kiai review 42")
                (:pic claim :cli "kiai claim \"WHAT\" [--who NAME]"
-                     :doc ("Say what you are doing. Agents claim their work too, in .kiai/claims.md, so no one does it twice."
-                           . "自分がしていることを宣言します。エージェントも .kiai/claims.md で宣言するので、同じ作業を二人でしません。")
+                     :doc ("Say what you are doing. Agents claim their work too, in .kiai/claims.md, so the same work is not started twice by mistake."
+                           . "自分がしていることを宣言します。エージェントも .kiai/claims.md で宣言するので、同じ作業を重ねて始めずにすみます。")
                      :ex "kiai claim \"the login page\" --who me")))
       (:title ("Settings: .kiai/config.eld" . "設定：.kiai/config.eld") :settings t))
      ((:title ("Autopilot: a goal to a merged pull request" . "自動運転：目標からマージまで") :pic autopilot
@@ -510,22 +510,23 @@ Read from the template that `kiai up' writes, so the two cannot differ."
                            . ".kiai/ext/*.el にコマンドやフックを書きます。エージェントも提案します。読んでから、C-c C-c で読み込み、C-c C-k で捨てます。"))))
       (:title ("Choose the agents" . "エージェントを選ぶ")
        :items ((:pic roles :set "(:roles (:implementer \"codex\" :reviewer \"claude\"))"
-                     :doc ("Who takes each role in plans and in the autopilot. Claude, Codex, Gemini, the local model, or any agent that speaks ACP."
-                           . "計画と自動運転で、どの役を誰にするか。Claude・Codex・Gemini・ローカルモデル、または ACP で話すどのエージェントでも。"))
+                     :doc ("Who takes each role in plans; the autopilot prefers the implementer. Who checks is :verify. Claude, Codex, Gemini, the local model, or any agent that speaks ACP."
+                           . "計画で、どの役を誰にするか（自動運転は実装役を優先）。確かめる役は :verify で決めます。Claude・Codex・Gemini・ローカルモデル、または ACP で話すどのエージェントでも。"))
                (:pic allow :set "(:agents (:claude (:permissions \"allow\")))"
-                     :doc ("Let an agent act without asking. It still works only in its own worktree." . "エージェントが聞かずに動けるようにします。それでも動くのは自分の worktree の中だけです。")))))
+                     :doc ("Let an agent act without asking. It starts in its own worktree and is told to stay there, but kiAI does not hold it there."
+                     . "エージェントが聞かずに動けるようにします。自分の worktree で始まり、そこにいるよう言われますが、閉じ込めるわけではありません。")))))
      ((:title ("Memory and your notes" . "記憶と自分のノート")
        :items ((:pic memory :key kiai-memory-record :cli "kiai mem add KIND \"TITLE\" [\"BODY\"]"
-                     :doc ("A decision, issue, experiment, research or note: one Markdown file each, committed with the code. Agents record them too."
-                           . "決定・課題・実験・調べもの・メモを、1 つずつ Markdown のファイルにし、コードと一緒にコミットします。エージェントも記録します。")
+                     :doc ("A decision, issue, experiment, research or note: one Markdown file each, in your checkout, to commit with the code. Agents record them too."
+                           . "決定・課題・実験・調べもの・メモを、1 つずつ Markdown のファイルとして手元に置き、コードと一緒にコミットできます。エージェントも記録します。")
                      :ex "kiai mem add decision \"Use SQLite\" \"One file, no server\"")
                (:pic search :key kiai-memory-search :cli "kiai mem search \"Q\""
                      :doc ("Search it, in English or Japanese. kiai mem brief is what every agent reads first."
                            . "記憶を探します（英語でも日本語でも）。kiai mem brief は、どのエージェントも最初に読むまとめです。")
                      :ex "kiai mem search \"cache\"")
                (:pic brain :key kiai-brain-search :cli "kiai brain \"QUERY\" [--limit N]"
-                     :doc ("Your own notes (an Obsidian vault, any folder of Markdown), read only. By default only the model on this computer may read them."
-                           . "自分のノート（Obsidian の保管庫や Markdown のフォルダ）を、読むだけで使います。既定では、このコンピュータのモデルだけが読めます。")
+                     :doc ("Your own notes (an Obsidian vault, any folder of Markdown), read only. By default, only the model on this computer gets the tools to read them."
+                           . "自分のノート（Obsidian の保管庫や Markdown のフォルダ）を、読むだけで使います。既定では、読む道具を渡すのはこのコンピュータのモデルだけです。")
                      :set "(:brain (:paths (\"~/Notes\")))")))
       (:title ("The model on this computer" . "このコンピュータのモデル")
        :items ((:pic local :cli "kiai task \"PROMPT\" --agent local"
@@ -646,8 +647,8 @@ Read from the template that `kiai up' writes, so the two cannot differ."
              (concat "<header><h1>kiAI Emacs <span>: : CHEATSHEET</span></h1>"
                      (format "<p>%s</p></header>\n"
                              (kiai-site--esc
-                              (kiai-sheet--l "kiAI Emacs is GNU Emacs for a human and several AI agents on one project. In Emacs, everything is under C-c k; in a terminal, under the kiai command."
-                                             "kiAI Emacs は、人と複数の AI エージェントが 1 つのプロジェクトで働くための GNU Emacs です。Emacs では C-c k の下に、端末では kiai コマンドに、すべてがあります。"))))
+                              (kiai-sheet--l "kiAI Emacs is GNU Emacs for a human and several AI agents on one project. In Emacs, start from C-c k and the board; in a terminal, from the kiai command."
+                                             "kiAI Emacs は、人と複数の AI エージェントが 1 つのプロジェクトで働くための GNU Emacs です。Emacs では C-c k とボードから、端末では kiai コマンドから使います。"))))
            "")
          "<div class=\"cols\">\n"
          (mapconcat (lambda (col) (concat "<div class=\"col\">" (mapconcat #'kiai-sheet--section col "") "</div>\n"))
