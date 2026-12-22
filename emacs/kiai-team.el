@@ -210,9 +210,10 @@ A claim made by a task ends with the task; this is where it is dropped."
                              kiai-kernel--tasks)))
       (kiai-team-verify id agent))))
 
-(defun kiai-team-verify (id agent &optional note)
+(defun kiai-team-verify (id agent &optional note request)
   "Start a check of task ID by AGENT; return the new task.
-NOTE, if given, ends the request to the verifier."
+NOTE, if given, ends the request to the verifier.  REQUEST, if given,
+is what the work was asked to do, in place of the task's own prompt."
   (let ((tk (kiai-kernel--task id)))
     (kiai-kernel--update id :check "pending")
     (kiai-kernel-create-task
@@ -221,7 +222,7 @@ NOTE, if given, ends the request to the verifier."
      :group (plist-get tk :group)
      :prompt (format "Verify the work of task %s, \"%s\", done by %s. Its request was:\n\n%s\n\n%s"
                      id (plist-get tk :title) (plist-get tk :agent)
-                     (kiai-kernel--head (plist-get tk :prompt) 1500)
+                     (kiai-kernel--head (or request (plist-get tk :prompt)) 1500)
                      (concat (kiai-team--test-line) (if note (concat "\n\n" note) "")))
      :start t)))
 

@@ -357,7 +357,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -372,7 +372,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; quién revisa el trabajo terminado: auto (el modelo de este ordenador), un agente u off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: quién decide fusionar (ai o human), rondas de correcciones
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: quién decide fusionar (ai o human), rondas de correcciones, quién remezcla el trabajo que sigue fallando (un agente, auto u off)
  ;; :review (:watch nil :every 10)  ; t: revisar las pull requests nuevas de GitHub cada 10 minutos
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; tus notas, solo lectura, para estos agentes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -996,7 +996,49 @@
  "Search your own notes (Obsidian or another folder), read only"
  "Buscar en tus propias notas (Obsidian u otra carpeta), solo lectura"
  "Local model: the reply ran past %d tokens and was cut off"
- "Modelo local: la respuesta pasó de %d tokens y se cortó")
+ "Modelo local: la respuesta pasó de %d tokens y se cortó"
+ "No other agent can remix the work now"
+ "Ningún otro agente puede remezclar el trabajo ahora"
+ "Remix"
+ "Remezcla"
+ "Remix: %s fixes a copy of the work of %s at the same time (%s)"
+ "Remezcla: %s corrige a la vez una copia del trabajo de %s (%s)"
+ "%s stopped (%s)"
+ "%s se detuvo (%s)"
+ "%s changed nothing"
+ "%s no cambió nada"
+ "The fix of %s changed nothing"
+ "La corrección de %s no cambió nada"
+ "The check of %s: %s (%s)"
+ "La comprobación de %s: %s (%s)"
+ "only it passed the check"
+ "solo este pasó la comprobación"
+ "Neither attempt passed the check, and %d rounds of fixes are used up"
+ "Ningún intento pasó la comprobación y se agotaron %d rondas de correcciones"
+ "Neither attempt can go on"
+ "Ningún intento puede continuar"
+ "Neither attempt passed the check; fixing, round %d"
+ "Ningún intento pasó la comprobación; corrigiendo, ronda %d"
+ "Keeping the work of %s (%s): %s"
+ "Se conserva el trabajo de %s (%s): %s"
+ "Both attempts passed, and no agent can compare them now"
+ "Ambos intentos pasaron, y ningún agente puede compararlos ahora"
+ "Pick"
+ "Elegir"
+ "Both attempts passed the check; comparing them: %s"
+ "Ambos intentos pasaron la comprobación; comparándolos: %s"
+ "%s picked it"
+ "%s lo eligió"
+ "The comparison %s gave no answer"
+ "La comparación %s no dio respuesta"
+ "comparing two attempts"
+ "comparando dos intentos"
+ "The work keeps falling behind %s"
+ "El trabajo sigue quedándose atrás respecto a %s"
+ "Brought %s into the work, which had fallen behind"
+ "Se incorporó %s al trabajo, que se había quedado atrás"
+ "The work conflicts with %s, which moved on; %s resolves it (%s)"
+ "El trabajo choca con %s, que avanzó; %s lo resuelve (%s)")
 
 (provide 'kiai-i18n-es)
 ;;; kiai-i18n-es.el ends here

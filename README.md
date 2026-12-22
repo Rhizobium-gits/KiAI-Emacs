@@ -508,14 +508,18 @@ goal to a merged pull request without you:
 | Issue | An issue for the goal: on GitHub when `origin` is there and `gh` is logged in, otherwise in the project memory |
 | Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run |
 | Check | A `verifier` task by another agent, the model on this computer first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
+| Remix | When the checks keep finding problems (from round `:remix-after`, 2), another agent that is not a model on this computer (Codex, when Claude did the work) gets a copy of the work and the problems, and fixes its copy while the implementer fixes its own, as in a Scratch remix. Both are checked, each against the issue. An attempt that answers the problems without changing anything is checked again with its answer, once in a run. The one that passes is kept; when both pass, a `picker` task compares them and answers `PICK: A` or `PICK: B`; when neither passes, each gets its own problems back, while rounds are left |
 | Commit | One Conventional Commit (`feat: …`, `fix: …`) on a branch named after the issue (`feature/12-…`, `fix/12-…`), from the default branch |
 | Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check that let it through is posted on it as a review comment, and so is every later check |
 | Judge | A `judge` task, an agent in its own session, answers `MERGE: YES` or `MERGE: NO`, posted on the pull request too. A no becomes an issue and another round of fixes |
 | Merge | A squash merge; the branch is deleted |
+| Catch up | When other work reached the base branch first and conflicts with this work, at the commit or at the merge, kiAI merges the base branch into the work, in its worktree; the implementer resolves the conflicts, and the work is checked, judged and merged again, 3 times at most. Your checkout is never left half merged |
 
 ```elisp
 (:auto (:merge "ai"      ; "human": stop at the pull request, for you to merge
         :rounds 3        ; rounds of fixes before it waits for you
+        :remix "auto"    ; who remixes work that keeps failing: an agent, "auto" or "off"
+        :remix-after 2   ; the round of fixes the remix starts with
         :github "auto"   ; t; or nil: issues in the memory, a local squash merge
         :agents nil))    ; the agents it may use; nil: every one that can run
 ```

@@ -54,6 +54,17 @@ answers with a plan, and with its verdict only when asked again.
 "ramble-check" runs on until the request's max_tokens cuts it off, and
 answers "Done: in short." when asked to answer; "runaway-check" runs on
 every time.  Without max_tokens they answer "No limit was sent.".
+"remix-check" writes hello.txt, and "hello, fixed" when told of problems;
+a remix of it (its task says "This is a remix") writes "hello, remixed";
+its verifier passes hello.txt once it says "fixed" or "remixed"; the
+agent that compares two attempts (role picker) picks B; its judge says
+merge.
+"remix-answer-check" is a remix-check whose implementer answers the
+problems without changing anything; its verifier passes the work once
+it is told that answer.
+"behind-check" writes hello.txt, and when told of conflicts, a version
+with the lines from main; its verifier and its judge take a second, and
+pass it when hello.txt has no conflict markers.
 "dispute-check" writes hello.txt; its verifier fails it, until it is told
 that the implementer answered without changing anything; the implementer
 answers the problems without changing anything; its judge says merge.
@@ -167,10 +178,48 @@ def answer(messages, choice="auto"):
     if "wander-check" in first and tools_done == 1:
         return tool_call("write_file", json.dumps({"path": "__pycache__/hello.pyc", "content": "built\n"}),
                          len(messages))
+    if "behind-check" in first and ("Role: **verifier**" in first or "Role: **judge**" in first):
+        if last["role"] == "user":
+            time.sleep(1.5)
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        ok = "<<<<<<<" not in last["content"]
+        if "Role: **judge**" in first:
+            return text_answer("MERGE: YES\nhello.txt is right." if ok else "MERGE: NO\nConflict markers.")
+        return text_answer("VERDICT: PASS\nNo conflict markers." if ok else "VERDICT: FAIL\nConflict markers.")
+    if "behind-check" in first and last["role"] == "user":
+        content = "hello\nhi from main\nbye from main\n" if "conflicts with yours" in last["content"] else "hello\n"
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": content}), len(messages))
+    if "Role: **picker**" in first:
+        return text_answer("PICK: B\nB does what the issue asks, and A does too, but B says more.")
+    if "remix-answer-check" in first and "Role: **verifier**" in first:
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        good = "without changing anything" in first or "remixed" in last["content"]
+        return text_answer("VERDICT: PASS\nhello.txt is right." if good else "VERDICT: FAIL\nhello.txt says too little.")
+    if "remix-answer-check" in first and last["role"] == "user" and "Role: **judge**" not in first:
+        if "This is a remix" in first:
+            return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello, remixed\n"}),
+                             len(messages))
+        if "found problems" in last["content"]:
+            return text_answer("hello.txt is right as it is: the goal asks for hello and nothing more.")
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello\n"}), len(messages))
+    if "remix-check" in first and "Role: **verifier**" in first:
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        good = "fixed" in last["content"] or "remixed" in last["content"]
+        return text_answer("VERDICT: PASS\nhello.txt is right." if good else "VERDICT: FAIL\nhello.txt says too little.")
+    if "remix-check" in first and last["role"] == "user" and "Role: **judge**" not in first:
+        if "This is a remix" in first:
+            content = "hello, remixed\n"
+        elif "found problems" in last["content"]:
+            content = "hello, fixed\n"
+        else:
+            content = "hello\n"
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": content}), len(messages))
     if "Role: **judge**" in first:
         if last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
-        if "judged" in last["content"] or "dispute-check" in first:
+        if "judged" in last["content"] or any(k in first for k in ("dispute-check", "remix-check", "remix-answer-check")):
             return text_answer("MERGE: YES\nIt does what the issue asks.")
         return text_answer("MERGE: NO\nhello.txt does not say it was judged.")
     if "auto-check" in first and "Role: **verifier**" in first:

@@ -356,7 +356,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -371,7 +371,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; 谁来检查完成的工作：auto（这台计算机上的模型）、某个代理，或 off
- ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: 由谁决定合并（ai 或 human），修正轮数
+ ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: 由谁决定合并（ai 或 human），修正轮数，由哪个代理重混一再未通过检查的工作（代理名、auto 或 off）
  ;; :review (:watch nil :every 10)  ; t：每 10 分钟审查 GitHub 上新的拉取请求
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 你自己的笔记（只读），以及可以读取它们的智能体
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
@@ -995,7 +995,49 @@
  "Search your own notes (Obsidian or another folder), read only"
  "搜索你自己的笔记（Obsidian 或其他文件夹），只读"
  "Local model: the reply ran past %d tokens and was cut off"
- "本地模型：回复超过 %d 个词元，已截断")
+ "本地模型：回复超过 %d 个词元，已截断"
+ "No other agent can remix the work now"
+ "现在没有其他代理可以重混这项工作"
+ "Remix"
+ "重混"
+ "Remix: %s fixes a copy of the work of %s at the same time (%s)"
+ "重混：%s 同时修正 %s 的工作副本（%s）"
+ "%s stopped (%s)"
+ "%s 已停止（%s）"
+ "%s changed nothing"
+ "%s 什么也没改"
+ "The fix of %s changed nothing"
+ "%s 的修正什么也没改"
+ "The check of %s: %s (%s)"
+ "%s 的检查：%s（%s）"
+ "only it passed the check"
+ "只有它通过了检查"
+ "Neither attempt passed the check, and %d rounds of fixes are used up"
+ "两个尝试都未通过检查，%d 轮修正已用完"
+ "Neither attempt can go on"
+ "两个尝试都无法继续"
+ "Neither attempt passed the check; fixing, round %d"
+ "两个尝试都未通过检查；修正第 %d 轮"
+ "Keeping the work of %s (%s): %s"
+ "保留 %s 的工作（%s）：%s"
+ "Both attempts passed, and no agent can compare them now"
+ "两个尝试都通过了，但现在没有代理可以比较它们"
+ "Pick"
+ "比较"
+ "Both attempts passed the check; comparing them: %s"
+ "两个尝试都通过了检查；比较它们：%s"
+ "%s picked it"
+ "%s 选择了它"
+ "The comparison %s gave no answer"
+ "比较 %s 没有给出答案"
+ "comparing two attempts"
+ "正在比较两个尝试"
+ "The work keeps falling behind %s"
+ "工作一再落后于 %s"
+ "Brought %s into the work, which had fallen behind"
+ "已将 %s 并入落后的工作"
+ "The work conflicts with %s, which moved on; %s resolves it (%s)"
+ "工作与已更新的 %s 冲突；由 %s 解决（%s）")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

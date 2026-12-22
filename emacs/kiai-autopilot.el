@@ -40,6 +40,18 @@
 ;; and, where there is a choice, not the agent whose work is judged.
 ;; Whether to merge is decided by a judge, an agent in a session of its
 ;; own, unless :auto (:merge "human") leaves it to a person.
+;;
+;; A remix, as in Scratch: when the checks keep finding problems (from
+;; round :remix-after, 2), another agent gets a copy of the work and the
+;; problems, and fixes its copy while the implementer fixes its own.
+;; Both are checked; the one that passes is kept, and when both pass, an
+;; agent compares them and picks the better.  :remix names the agent,
+;; "auto" (any agent that is not a model on this computer) or "off".
+;;
+;; Runs side by side: when other work reaches the base branch first and
+;; conflicts with a run's work, kiAI merges the base into that work, its
+;; implementer resolves the conflicts, and the work is checked, judged
+;; and merged again.  The person's checkout is never left half merged.
 
 ;;; Code:
 
@@ -92,6 +104,10 @@
           :merge (let ((m (kiai-kernel--str a :merge))) (if (string-empty-p m) "ai" m))
           :rounds (let ((n (plist-get a :rounds))) (if (natnump n) n 3))
           :base (kiai-kernel--str a :base)
+          :remix (if (plist-member a :remix)
+                     (let ((r (plist-get a :remix))) (if (and (stringp r) (not (string-empty-p r))) r "off"))
+                   "auto")
+          :remix-after (let ((n (plist-get a :remix-after))) (if (and (natnump n) (> n 0)) n 2))
           :agents (kiai-kernel--strings (plist-get a :agents)))))
 
 (defun kiai-autopilot-load ()
@@ -390,6 +406,7 @@ the run goes on."
                     :issue "" :issues [] :task "" :checks [] :judge ""
                     :base "" :branch "" :worktree "" :pr "" :pr_number 0 :commit "" :body "" :shipped ""
                     :found_by "" :disputed :false
+                    :behind 0 :remix "" :pair :false :pair_verdicts (vector "" "") :pair_checks (vector "" "") :picker ""
                     :log [] :created (kiai-kernel--now))))
     (unless (member merge '("ai" "human")) (error "Merge is \"ai\" or \"human\", not %s" merge))
     (unless (or (string-empty-p agent) (kiai-kernel--agent-spec agent)) (error "No agent %s" agent))
@@ -466,7 +483,8 @@ the run goes on."
   "Non-nil if a running autopilot run waits on the work of task ID.
 The run records what checks of that work find (see
 `kiai-team-own-check-functions')."
-  (cl-some (lambda (r) (and (equal (plist-get r :status) "running") (equal (plist-get r :task) id)))
+  (cl-some (lambda (r) (and (equal (plist-get r :status) "running")
+                            (or (equal (plist-get r :task) id) (equal (plist-get r :remix) id))))
            kiai-autopilot--runs))
 
 (add-hook 'kiai-team-own-check-functions #'kiai-autopilot--owns-task-p)
@@ -477,12 +495,18 @@ The run records what checks of that work find (see
               (lambda (r)
                 (and (equal (plist-get r :status) "running")
                      (or (equal (plist-get r :task) id) (equal (plist-get r :judge) id)
+                         (equal (plist-get r :remix) id) (equal (plist-get r :picker) id)
                          (seq-contains-p (plist-get r :checks) id))))
               kiai-autopilot--runs)))
     (when run
       (condition-case err
-          (cond ((equal (plist-get run :task) id) (kiai-autopilot--work-ended run))
+          (cond ((and (eq (plist-get run :pair) t)
+                      (or (equal (plist-get run :task) id) (equal (plist-get run :remix) id)))
+                 (kiai-autopilot--pair-work-ended run id))
+                ((equal (plist-get run :task) id) (kiai-autopilot--work-ended run))
                 ((equal (plist-get run :judge) id) (kiai-autopilot--judge-ended run))
+                ((equal (plist-get run :picker) id) (kiai-autopilot--pick-ended run))
+                ((eq (plist-get run :pair) t) (kiai-autopilot--pair-check-ended run id))
                 (t (kiai-autopilot--check-ended run id)))
         (error (kiai-autopilot--wait-for-you run (kiai-t "Stopped: %s" (error-message-string err))))))))
 
@@ -491,8 +515,7 @@ The run records what checks of that work find (see
   (let* ((tk (kiai-kernel--task (plist-get run :task)))
          (head (and tk (file-directory-p (plist-get tk :worktree))
                     (kiai-kernel-git-rev (plist-get tk :worktree) "HEAD")))
-         (checks (plist-get run :checks))
-         (last (and (> (length checks) 0) (kiai-kernel--task (aref checks (1- (length checks)))))))
+         (last (kiai-autopilot--last-check run (plist-get run :task))))
     (cond
      ((not (equal (plist-get tk :status) "done"))
       (kiai-autopilot--wait-for-you run (kiai-t "The implementer stopped (%s)" (plist-get tk :status))))
@@ -504,13 +527,21 @@ The run records what checks of that work find (see
         (kiai-autopilot--dispute run tk)))
      (t (kiai-autopilot--check run tk)))))
 
+(defun kiai-autopilot--last-check (run task)
+  "The last check of RUN that looked at the work of TASK, or nil."
+  (seq-find (lambda (c) (equal (plist-get c :parent) task))
+            (reverse (delq nil (mapcar #'kiai-kernel--task (plist-get run :checks))))))
+
 (defun kiai-autopilot--check (run tk &optional note)
   "Have the work of TK, the implementer of RUN, checked.
 NOTE, if given, ends the request to the verifier."
   (let ((pick (kiai-autopilot-pick "check" (plist-get tk :agent))))
     (if (null pick)
         (kiai-autopilot--wait-for-you run (kiai-t "No agent can check the work now"))
-      (let ((ck (kiai-team-verify (plist-get tk :id) (car pick) note)))
+      ;; The check is given the issue, not the implementer's prompt: a
+      ;; remix's prompt lists what an earlier check found, and a check
+      ;; told of problems looks for them even where there are none.
+      (let ((ck (kiai-team-verify (plist-get tk :id) (car pick) note (plist-get run :goal))))
         (kiai-autopilot--push run :checks (plist-get ck :id))
         (plist-put run :step "check")
         (kiai-autopilot--log run (kiai-t "Checking: %s" (cdr pick)))))))
@@ -564,9 +595,203 @@ WHAT says who found it."
         (plist-put run :round round)
         (plist-put run :step "work")
         (kiai-autopilot--log run (kiai-t "%s, recorded as %s; fixing, round %d" what ref round))
+        (when (kiai-autopilot--remix-due-p run from round)
+          (kiai-autopilot--start-remix run from ref report))
         (kiai-kernel-send (plist-get run :task)
                           (format "%s (task %s, %s) found problems in your work, recorded as %s:\n\n%s\n\nFix them, run the tests again, and report what you changed."
                                   (plist-get from :role) (plist-get from :id) (plist-get from :agent) ref report))))))
+
+;;;; The remix: another agent fixes a copy of the work
+
+(defun kiai-autopilot--remix-due-p (run from round)
+  "Non-nil if RUN, whose check FROM failed, is to be remixed in ROUND."
+  (let ((s (kiai-autopilot-settings)))
+    (and (not (equal (plist-get s :remix) "off"))
+         (string-empty-p (plist-get run :remix))
+         (equal (plist-get from :role) "verifier")
+         ;; Before the work is shipped: then there is one branch to merge.
+         (string-empty-p (plist-get run :branch))
+         (>= round (plist-get s :remix-after)))))
+
+(defun kiai-autopilot-rival (avoid)
+  "The agent to remix the work of AVOID, or nil when none can run now.
+:remix names it; with \"auto\", the least busy agent that can run, is
+not a model on this computer and is not AVOID."
+  (let* ((s (kiai-autopilot-settings))
+         (set (plist-get s :remix))
+         (allowed (plist-get s :agents))
+         (ready (cl-remove-if-not
+                 (lambda (a)
+                   (let ((name (plist-get a :name)))
+                     (and (plist-get a :available)
+                          (string-empty-p (or (plist-get a :note) ""))
+                          (not (equal name avoid))
+                          (if (equal set "auto")
+                              (and (not (kiai-autopilot--local-p name))
+                                   (or (null allowed) (member name allowed)))
+                            (equal name set)))))
+                 (append (kiai-kernel-agents-view kiai-kernel--config) nil))))
+    (car (sort (mapcar (lambda (a) (plist-get a :name)) ready)
+               (lambda (a b) (< (kiai-autopilot--busy a) (kiai-autopilot--busy b)))))))
+
+(defun kiai-autopilot--start-remix (run from ref report)
+  "Give another agent a copy of RUN's work, with what FROM found (REPORT,
+recorded as REF), to fix while the implementer fixes its own."
+  (let* ((tk (kiai-kernel--task (plist-get run :task)))
+         (agent (kiai-autopilot-rival (plist-get tk :agent)))
+         (test (kiai-kernel--str kiai-kernel--config :test)))
+    (if (null agent)
+        (kiai-autopilot--log run (kiai-t "No other agent can remix the work now"))
+      (let ((rt (kiai-kernel-create-task
+                 :title (format "%s: %s" (kiai-t "Remix") (plist-get run :title))
+                 :role "implementer" :agent agent :group (plist-get run :id)
+                 ;; A copy of the work, measured against where it began.
+                 :from (kiai-kernel-git-rev (plist-get tk :worktree) "HEAD") :base (plist-get tk :base)
+                 :prompt (format "%s\n\nThis is a remix, for issue %s: this worktree holds the work of %s, and %s (task %s) found problems in it, recorded as %s:\n\n%s\n\nFix them in your own way: change or redo whatever you need. Add or update tests, and run them%s before you finish. Do not commit or push: kiAI makes the commit. %s is fixing its own copy at the same time, and kiAI keeps the better of the two."
+                                 (plist-get run :goal) (plist-get run :issue) (plist-get tk :agent)
+                                 (plist-get from :role) (plist-get from :id) ref report
+                                 (if (string-empty-p test) "" (format " (`%s`)" test))
+                                 (plist-get tk :agent)))))
+        (plist-put run :remix (plist-get rt :id))
+        (plist-put run :pair t)
+        (plist-put run :pair_verdicts (vector "" ""))
+        (plist-put run :pair_checks (vector "" ""))
+        (kiai-autopilot--log run (kiai-t "Remix: %s fixes a copy of the work of %s at the same time (%s)"
+                                         agent (plist-get tk :agent) (plist-get rt :id)))))))
+
+(defun kiai-autopilot--track (run id)
+  "0 if ID is the work of RUN's implementer, 1 if it is the remix, or nil."
+  (cond ((equal id (plist-get run :task)) 0)
+        ((equal id (plist-get run :remix)) 1)))
+
+(defun kiai-autopilot--pair-work-ended (run id)
+  "Task ID, one of the two attempts of RUN, ended its turn: check it."
+  (let* ((tk (kiai-kernel--task id))
+         (i (kiai-autopilot--track run id))
+         (last (kiai-autopilot--last-check run id))
+         (head (and tk (file-directory-p (plist-get tk :worktree))
+                    (kiai-kernel-git-rev (plist-get tk :worktree) "HEAD"))))
+    (cond
+     ((not (equal (plist-get tk :status) "done"))
+      (kiai-autopilot--drop run i (kiai-t "%s stopped (%s)" id (plist-get tk :status))))
+     ((= 0 (kiai-kernel--num (plist-get tk :diffstat) :files))
+      (kiai-autopilot--drop run i (kiai-t "%s changed nothing" id)))
+     ((and last (equal (plist-get last :base) head))
+      ;; It answered the problems without changing anything, and may be
+      ;; right: the check looks again, with its answer, once in a run.
+      (if (eq (plist-get run :disputed) t)
+          (kiai-autopilot--drop run i (kiai-t "The fix of %s changed nothing" id))
+        (kiai-autopilot--dispute run tk)))
+     (t (kiai-autopilot--check run tk)))))
+
+(defun kiai-autopilot--drop (run i why)
+  "Leave attempt I of RUN out from now on, because of WHY."
+  (aset (plist-get run :pair_verdicts) i "out")
+  (kiai-autopilot--log run why)
+  (kiai-autopilot--pair-decide run))
+
+(defun kiai-autopilot--pair-check-ended (run id)
+  "The check ID of one of RUN's two attempts ended."
+  (let* ((ck (kiai-kernel--task id))
+         (verdict (and (equal (plist-get ck :status) "done") (kiai-team-verdict (plist-get ck :summary))))
+         (i (kiai-autopilot--track run (plist-get ck :parent))))
+    (when verdict (kiai-autopilot--post run ck (kiai-autopilot--check-heading verdict)))
+    (when i
+      (aset (plist-get run :pair_verdicts) i (or verdict "none"))
+      (aset (plist-get run :pair_checks) i id)
+      (kiai-autopilot--log run (kiai-t "The check of %s: %s (%s)" (plist-get ck :parent)
+                                       (or verdict (kiai-t "no verdict")) id)))
+    (kiai-autopilot--pair-decide run)))
+
+(defun kiai-autopilot--pair-decide (run)
+  "Once both attempts of RUN are checked: keep one, or fix both again."
+  (let ((v (append (plist-get run :pair_verdicts) nil)))
+    (unless (member "" v)
+      (let ((passed (cl-loop for x in v for i from 0 when (equal x "pass") collect i)))
+        (pcase (length passed)
+          (2 (kiai-autopilot--step-pick run))
+          (1 (kiai-autopilot--keep run (car passed) (kiai-t "only it passed the check")))
+          (_ (kiai-autopilot--pair-rework run)))))))
+
+(defun kiai-autopilot--pair-rework (run)
+  "Neither attempt of RUN passed: send each the problems its check found."
+  (let ((round (1+ (plist-get run :round)))
+        (v (plist-get run :pair_verdicts))
+        sent)
+    (if (> round (plist-get run :rounds))
+        (kiai-autopilot--wait-for-you
+         run (kiai-t "Neither attempt passed the check, and %d rounds of fixes are used up" (plist-get run :rounds)))
+      (dotimes (i 2)
+        (when (equal (aref v i) "fail")
+          (let* ((ck (kiai-kernel--task (aref (plist-get run :pair_checks) i)))
+                 (report (string-trim (plist-get ck :summary)))
+                 (ref (kiai-autopilot--open-issue
+                       run (kiai-t "Problems in %s, round %d" (plist-get run :issue) round)
+                       (format "%s\n\n%s" report
+                               (kiai-t "Found by kiAI task %s (%s) for %s." (plist-get ck :id)
+                                       (plist-get ck :agent) (plist-get run :issue))))))
+            (kiai-autopilot--push run :issues ref)
+            (aset v i "")
+            (setq sent t)
+            (kiai-kernel-send (plist-get ck :parent)
+                              (format "verifier (task %s, %s) found problems in your work, recorded as %s:\n\n%s\n\nFix them, run the tests again, and report what you changed."
+                                      (plist-get ck :id) (plist-get ck :agent) ref report)))))
+      (if (not sent)
+          (kiai-autopilot--wait-for-you run (kiai-t "Neither attempt can go on"))
+        (plist-put run :round round)
+        (plist-put run :found_by "verifier")
+        (plist-put run :step "work")
+        (kiai-autopilot--log run (kiai-t "Neither attempt passed the check; fixing, round %d" round))))))
+
+(defun kiai-autopilot--keep (run i why)
+  "Go on with attempt I of RUN, because of WHY: it is the work from now on."
+  (let ((winner (if (= i 0) (plist-get run :task) (plist-get run :remix))))
+    (plist-put run :task winner)
+    (plist-put run :pair :false)
+    (kiai-autopilot--log run (kiai-t "Keeping the work of %s (%s): %s"
+                                     (plist-get (kiai-kernel--task winner) :agent) winner why))
+    (plist-put run :step "ship")
+    (kiai-autopilot--advance (plist-get run :id))))
+
+(defun kiai-autopilot-picker-role-text (base)
+  "What the agent that compares two attempts is told; BASE is where both began."
+  (format "You compare two attempts at the same issue, A and B, which both passed their checks: read the issue below and each attempt's changes (run `git diff %s BRANCH` for each branch below), and run the tests of each if you can. Pick the one that does what the issue asks more completely and correctly, with clearer code and tests; when they are equal, the smaller change. Do not change any file. Start your final answer with `PICK: A` or `PICK: B`, then give the reasons in a few lines."
+          base))
+
+(defun kiai-autopilot-pick-answer (text)
+  "\"a\" or \"b\" from the answer TEXT of the agent that compares, or nil."
+  (when (and (stringp text) (string-match "PICK:\\s-*\\*?\\*?\\s-*\\([AB]\\)\\b" text))
+    (downcase (match-string 1 text))))
+
+(defun kiai-autopilot--step-pick (run)
+  "Both attempts of RUN passed: have an agent pick the better."
+  (let* ((a (kiai-kernel--task (plist-get run :task)))
+         (b (kiai-kernel--task (plist-get run :remix)))
+         (pick (kiai-autopilot-pick "judge" (plist-get b :agent)))
+         (checks (plist-get run :pair_checks)))
+    (if (null pick)
+        (kiai-autopilot--wait-for-you run (kiai-t "Both attempts passed, and no agent can compare them now"))
+      (let ((pt (kiai-kernel-create-task
+                 :title (format "%s: %s" (kiai-t "Pick") (plist-get run :title))
+                 :role "picker" :agent (car pick) :group (plist-get run :id) :from (plist-get a :base)
+                 :prompt (format "Pick the better of two attempts at issue %s:\n\n%s\n\nA: branch %s, by %s. Its check said:\n\n%s\n\nB: branch %s, by %s. Its check said:\n\n%s"
+                                 (plist-get run :issue) (plist-get run :goal)
+                                 (plist-get a :branch) (plist-get a :agent)
+                                 (kiai-kernel--head (plist-get (kiai-kernel--task (aref checks 0)) :summary) 1500)
+                                 (plist-get b :branch) (plist-get b :agent)
+                                 (kiai-kernel--head (plist-get (kiai-kernel--task (aref checks 1)) :summary) 1500)))))
+        (plist-put run :picker (plist-get pt :id))
+        (plist-put run :step "picking")
+        (kiai-autopilot--log run (kiai-t "Both attempts passed the check; comparing them: %s" (cdr pick)))))))
+
+(defun kiai-autopilot--pick-ended (run)
+  "The agent that compared RUN's two attempts ended: keep the one it picked."
+  (let* ((pt (kiai-kernel--task (plist-get run :picker)))
+         (answer (and (equal (plist-get pt :status) "done") (kiai-autopilot-pick-answer (plist-get pt :summary)))))
+    (pcase answer
+      ("a" (kiai-autopilot--keep run 0 (kiai-t "%s picked it" (plist-get pt :id))))
+      ("b" (kiai-autopilot--keep run 1 (kiai-t "%s picked it" (plist-get pt :id))))
+      (_ (kiai-autopilot--wait-for-you run (kiai-t "The comparison %s gave no answer" (plist-get pt :id)))))))
 
 (defun kiai-autopilot--base (run)
   "The branch RUN merges into, and the ref to start from."
@@ -590,6 +815,11 @@ WHAT says who found it."
 
 (defun kiai-autopilot--step-ship (run)
   "Make RUN's work one commit on its branch; push it and open the pull request."
+  (catch 'kiai-autopilot--behind
+    (kiai-autopilot--ship run)))
+
+(defun kiai-autopilot--ship (run)
+  "The work of `kiai-autopilot--step-ship'."
   (let* ((tk (kiai-kernel--task (plist-get run :task)))
          (github (eq (plist-get run :github) t))
          (first (string-empty-p (plist-get run :branch)))
@@ -612,6 +842,11 @@ WHAT says who found it."
       (unless (kiai-kernel--ok r)
         (kiai-kernel--git wt "cherry-pick" "--abort")
         (kiai-kernel--git wt "reset" "-q" "--merge")
+        (when first
+          ;; Other work reached the base meanwhile and conflicts with this.
+          (let ((ref (if github (concat "origin/" (plist-get run :base)) (plist-get run :base))))
+            (kiai-autopilot--unship run)
+            (throw 'kiai-autopilot--behind (kiai-autopilot--catch-up run tk ref))))
         (error "%s" (kiai-t "The work does not merge cleanly into %s: %s" (plist-get run :base)
                             (kiai-kernel--head (concat (kiai-kernel--err r) (kiai-kernel--out r)) 300))))
       (plist-put run :shipped head))
@@ -648,6 +883,45 @@ WHAT says who found it."
                                   (kiai-autopilot--check-heading "pass"))))))
     (plist-put run :step "judge")
     (kiai-autopilot--advance (plist-get run :id))))
+
+(defun kiai-autopilot--unship (run)
+  "Take back RUN's branch and its worktree: the work goes round again."
+  (let ((wt (plist-get run :worktree))
+        (branch (plist-get run :branch)))
+    (unless (string-empty-p wt) (kiai-kernel--git kiai-kernel-root "worktree" "remove" "--force" wt))
+    (unless (string-empty-p branch) (kiai-kernel--git kiai-kernel-root "branch" "-D" branch))
+    (kiai-kernel--git kiai-kernel-root "worktree" "prune")
+    (dolist (k '(:branch :worktree :shipped :commit :base)) (plist-put run k ""))))
+
+(defun kiai-autopilot--catch-up (run tk ref)
+  "Bring REF, which moved on and conflicts with the work of TK, into it.
+When that merges cleanly, the work is checked again; when it does not,
+TK's agent resolves the conflicts first.  Then it goes round again:
+check, commit, judge, merge."
+  (let ((n (1+ (or (plist-get run :behind) 0)))
+        (wt (plist-get tk :worktree)))
+    (plist-put run :behind n)
+    (if (> n 3)
+        (kiai-autopilot--wait-for-you run (kiai-t "The work keeps falling behind %s" ref))
+      (let ((r (kiai-kernel--git wt "-c" "user.name=kiAI" "-c" "user.email=kiai@localhost"
+                                 "merge" "--no-edit" ref))
+            (test (kiai-kernel--str kiai-kernel--config :test)))
+        ;; From now on the work is measured against what it stands on.
+        (kiai-kernel--update (plist-get tk :id) :base (kiai-kernel-git-rev wt ref))
+        (if (kiai-kernel--ok r)
+            (progn
+              (kiai-autopilot--log run (kiai-t "Brought %s into the work, which had fallen behind" ref))
+              (kiai-autopilot--check run tk))
+          (let ((files (string-join (split-string (kiai-kernel--out (kiai-kernel--git wt "diff" "--name-only"
+                                                                                       "--diff-filter=U"))
+                                                  "\n" t)
+                                    ", ")))
+            (plist-put run :step "work")
+            (kiai-autopilot--log run (kiai-t "The work conflicts with %s, which moved on; %s resolves it (%s)"
+                                             ref (plist-get tk :agent) files))
+            (kiai-kernel-send (plist-get tk :id)
+                              (format "Other work reached %s while you worked, and it conflicts with yours. kiAI merged %s into your worktree; these files have conflicts: %s.\n\nResolve them, keeping what both sides do, and run the tests%s. Do not commit: kiAI does."
+                                      ref ref files (if (string-empty-p test) "" (format " (`%s`)" test))))))))))
 
 (defun kiai-autopilot--pr-body (run)
   "The description of RUN's pull request."
@@ -713,6 +987,11 @@ NOTE, if given, ends the request to the judge."
 
 (defun kiai-autopilot--step-merge (run)
   "Squash-merge RUN's work, and delete its branch."
+  (catch 'kiai-autopilot--behind
+    (kiai-autopilot--merge run)))
+
+(defun kiai-autopilot--merge (run)
+  "The work of `kiai-autopilot--step-merge'."
   (let ((wt (plist-get run :worktree))
         (branch (plist-get run :branch))
         ;; What was done, and every issue it closes, found ones included.
@@ -733,7 +1012,14 @@ NOTE, if given, ends the request to the judge."
                                                                        "--untracked-files=no"))))
         (error "%s" (kiai-t "Ready to merge %s into %s, but your checkout is not on it or has changes"
                             branch (plist-get run :base))))
-      (kiai-autopilot--git-out kiai-kernel-root "merge" "--squash" branch)
+      (unless (kiai-kernel--ok (kiai-kernel--git kiai-kernel-root "merge" "--squash" branch))
+        ;; Other work was merged meanwhile and conflicts with this: leave
+        ;; the checkout as it was, and bring that work in first.
+        (kiai-kernel--git kiai-kernel-root "reset" "-q" "--merge")
+        (let ((ref (plist-get run :base)))
+          (kiai-autopilot--unship run)
+          (throw 'kiai-autopilot--behind
+                 (kiai-autopilot--catch-up run (kiai-kernel--task (plist-get run :task)) ref))))
       (kiai-autopilot--commit kiai-kernel-root (format "%s\n\n%s" (plist-get run :subject) body)))
     (kiai-kernel--git kiai-kernel-root "worktree" "remove" "--force" wt)
     (kiai-kernel--git kiai-kernel-root "branch" "-D" branch)

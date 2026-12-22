@@ -818,7 +818,8 @@ and drawn once."
   (pcase role
     ("general" (kiai-t "General")) ("architect" (kiai-t "Design")) ("implementer" (kiai-t "Implement"))
     ("researcher" (kiai-t "Research")) ("reviewer" (kiai-t "Review")) ("lead" (kiai-t "Lead"))
-    ("verifier" (kiai-t "Verify")) ("judge" (kiai-t "Judge")) ("pr-reviewer" (kiai-t "Review PR"))
+    ("verifier" (kiai-t "Verify")) ("judge" (kiai-t "Judge")) ("picker" (kiai-t "Pick"))
+    ("pr-reviewer" (kiai-t "Review PR"))
     (_ role)))
 
 (defun kiai--duration (secs)
@@ -1021,6 +1022,7 @@ field in the compose buffers (Agent, After, Test...)."
                      (kiai-t "working")))
            ("check" (kiai-t "checking"))
            ("judging" (kiai-t "judging"))
+           ("picking" (kiai-t "comparing two attempts"))
            ((or "ship" "judge" "merge") (kiai-t "merging"))
            (s s))
        (kiai--status-label status))
@@ -1097,7 +1099,7 @@ when it is free.  With a prefix argument, choose the AGENT."
          (c-title (+ c-role (kiai--column-width
                              (mapcar #'kiai--role-label
                                      '("general" "architect" "implementer" "researcher" "reviewer" "lead" "verifier" "judge"
-                                       "pr-reviewer"))
+                                       "picker" "pr-reviewer"))
                              14)))
          (c-diff (max (+ c-title 32) (- width 26)))
          (c-time (+ c-diff 13))

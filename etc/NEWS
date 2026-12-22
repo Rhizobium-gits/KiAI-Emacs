@@ -81,6 +81,34 @@ answer in a few lines, with no more tools; when that one is cut off too,
 the turn ends.  [#81]
 
 
+** Autopilot
+
++++
+*** A remix: another agent fixes a copy of work that keeps failing.
+From round ':auto (:remix-after N)' of fixes, 2 by default, another
+agent that is not a model on this computer gets a copy of the work and
+the problems, and fixes its copy while the implementer fixes its own,
+as in a Scratch remix.  Both are checked against the issue; the one
+that passes is kept, and when both pass, a 'picker' task compares them
+(PICK: A or PICK: B).  An attempt that answers the problems without
+changing anything is checked again with its answer, once in a run.
+':auto (:remix "auto")' names the agent, or "off".  [#83]
+
+---
+*** A run catches up with work merged while it worked.
+When other work reached the base branch first and conflicts with a
+run's work, at the commit or at the merge, the run stopped.  kiAI now
+merges the base branch into the work, the implementer resolves the
+conflicts, and the work is checked, judged and merged again, 3 times
+at most.  The person's checkout is not left half merged.  [#83]
+
+---
+*** A check is given the issue, not what an earlier check found.
+The check of a remix was given the remix's prompt, which lists what the
+check before had found; the model on this computer then looked for those
+problems, found none, and gave them as its verdict.  [#83]
+
+
 * Changes in kiAI Emacs 0.6
 
 ** Other systems
