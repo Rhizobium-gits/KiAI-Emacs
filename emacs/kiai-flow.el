@@ -89,18 +89,17 @@ oldest first; opening it marks it seen."
   (let ((items (kiai-attention)))
     (if (null items)
         (let ((working (plist-get (kiai-attention-counts) :working)))
-          (message "kiAI: あなたを待っているものはありません%s"
-                   (if (> working 0) (format "（%d 件が作業中）" working) "")))
+          (message "%s" (kiai-t "kiAI: nothing is waiting for you%s"
+                                (if (> working 0) (kiai-t " (%d working)" working) ""))))
       (pcase-let ((`(,state ,conn ,task ,perm) (car items)))
         (kiai--show-in-main conn (plist-get task :id))
         (let ((left (1- (length items))))
           (if (eq state 'blocked)
               (let ((kiai--hook-root (kiai--conn-root conn)))
                 (kiai-answer (plist-get perm :id)))
-            (message "kiAI: %s %s が%s%s"
-                     (plist-get task :id) (plist-get task :agent)
-                     (if (eq state 'failed) "失敗しました" "終わりました")
-                     (if (> left 0) (format "　あと %d 件（j で次へ）" left) ""))))))))
+            (message "%s" (kiai-t (if (eq state 'failed) "kiAI: %s %s failed%s" "kiAI: %s %s finished%s")
+                                  (plist-get task :id) (plist-get task :agent)
+                                  (if (> left 0) (kiai-t "  %d more (j for the next)" left) "")))))))))
 
 ;;;###autoload
 (defun kiai-goto ()
@@ -118,14 +117,14 @@ oldest first; opening it marks it seen."
                                 (plist-get x :title))
                         (cdr (assq st rank)) (or (plist-get x :created) "") conn (plist-get x :id))
                   rows)))))
-    (unless rows (user-error "kiAI: タスクがありません（どのプロジェクトにもつながっていません）"))
+    (unless rows (user-error "%s" (kiai-t "kiAI: no tasks (not connected to any project)")))
     (setq rows (sort rows (lambda (a b) (if (= (nth 1 a) (nth 1 b)) (string> (nth 2 a) (nth 2 b))
                                           (< (nth 1 a) (nth 1 b))))))
     (let* ((table (lambda (s pred action)
                     (if (eq action 'metadata)
                         '(metadata (display-sort-function . identity) (category . kiai-task))
                       (complete-with-action action (mapcar #'car rows) s pred))))
-           (row (assoc (completing-read "Task: " table nil t) rows)))
+           (row (assoc (completing-read (kiai-t "Task: ") table nil t) rows)))
       (kiai--show-in-main (nth 3 row) (nth 4 row)))))
 
 ;;;; Sidebar
@@ -217,9 +216,9 @@ oldest first; opening it marks it seen."
     (erase-buffer)
     (insert "\n")
     (if (null kiai--conns)
-        (insert (propertize " つながっているプロジェクトは\n ありません。\n\n" 'face 'kiai-label)
+        (insert (propertize (kiai-t " No project is\n connected.\n\n") 'face 'kiai-label)
                 (propertize (substitute-command-keys
-                             " ファイルを開くと .kiai のある\n プロジェクトにつながります。\n \\[kiai] でボード\n")
+                             (kiai-t " Opening a file of a project\n with .kiai connects to it.\n \\[kiai] opens the board\n"))
                             'face 'kiai-label))
       (dolist (c (reverse kiai--conns))
         (let* ((conn (cdr c))
@@ -245,7 +244,7 @@ oldest first; opening it marks it seen."
                        (text (if perm (plist-get perm :title) (plist-get x :title))))
                   (kiai-sidebar--line
                    (list 'kiai-sidebar-item (cons 'task id) 'kiai-root (kiai--conn-root conn)
-                         'help-echo (format "%s  %s\n%s" id (cdr (assq st kiai--state-labels)) (plist-get x :title)))
+                         'help-echo (format "%s  %s\n%s" id (kiai-state-label st) (plist-get x :title)))
                    "   " (kiai--state-glyph st) " "
                    (propertize id 'face 'kiai-id) " "
                    (kiai--agent (plist-get x :agent) 6) " "
@@ -254,15 +253,15 @@ oldest first; opening it marks it seen."
           (when (> idle kiai-sidebar-idle-tasks)
             (kiai-sidebar--line
              (list 'kiai-sidebar-item (cons 'project (kiai--conn-root conn)) 'kiai-root (kiai--conn-root conn))
-             "     " (propertize (format "ほか %d 件（k でボード）" (- idle kiai-sidebar-idle-tasks)) 'face 'kiai-label)))
+             "     " (propertize (kiai-t "%d more (k for the board)" (- idle kiai-sidebar-idle-tasks)) 'face 'kiai-label)))
           (insert "\n"))))
     (when kiai-sidebar-other-projects
       (let ((others (kiai-sidebar--other-projects)))
         (when others
-          (insert " " (propertize "ほかのプロジェクト" 'face 'kiai-label) "\n")
+          (insert " " (propertize (kiai-t "Other projects") 'face 'kiai-label) "\n")
           (dolist (root others)
             (kiai-sidebar--line (list 'kiai-sidebar-item (cons 'connect root)
-                                      'help-echo (concat (abbreviate-file-name root) "\nRET でつなぐ"))
+                                      'help-echo (concat (abbreviate-file-name root) "\n" (kiai-t "RET connects")))
                                 "   " (propertize (file-name-nondirectory root) 'face 'kiai-label))))))
     (set-buffer-modified-p nil)
     (goto-char (point-min))
@@ -343,11 +342,11 @@ oldest first; opening it marks it seen."
       (forward-line -1))))
 
 (defun kiai-sidebar--at ()
-  (or (get-text-property (point) 'kiai-sidebar-item) (user-error "Nothing here")))
+  (or (get-text-property (point) 'kiai-sidebar-item) (user-error "%s" (kiai-t "Nothing here"))))
 
 (defun kiai-sidebar--conn ()
   (or (cdr (assoc (get-text-property (point) 'kiai-root) kiai--conns))
-      (user-error "Not a connected project")))
+      (user-error "%s" (kiai-t "Not a connected project"))))
 
 (defun kiai-sidebar-visit ()
   "Open the task at point, answer its question, or connect the project."
@@ -364,7 +363,7 @@ oldest first; opening it marks it seen."
      (select-window (kiai--main-window))
      (kiai root))
     (`(connect . ,root)
-     (message "kiAI: %s につないでいます…" (file-name-nondirectory root))
+     (message "%s" (kiai-t "kiAI: connecting to %s…" (file-name-nondirectory root)))
      (kiai-connect root t))))
 
 (defun kiai-sidebar-click (event)
@@ -398,17 +397,17 @@ oldest first; opening it marks it seen."
     (`(task . ,id)
      (let* ((conn (kiai-sidebar--conn))
             (perm (cl-find id (kiai--conn-perms conn) :key (lambda (p) (plist-get p :task)) :test #'equal)))
-       (unless perm (user-error "%s is not waiting for you" id))
+       (unless perm (user-error "%s" (kiai-t "%s is not waiting for you" id)))
        (let ((kiai--hook-root (kiai--conn-root conn)))
          (kiai-answer (plist-get perm :id)))))
-    (_ (user-error "Not a task"))))
+    (_ (user-error "%s" (kiai-t "Not a task")))))
 
 (defun kiai-sidebar-diff ()
   "The changes of the task at point."
   (interactive)
   (pcase (kiai-sidebar--at)
     (`(task . ,id) (kiai-sidebar--in-project (kiai-diff id)))
-    (_ (user-error "Not a task"))))
+    (_ (user-error "%s" (kiai-t "Not a task")))))
 
 ;;;; Quick window (after Ghostty's quick terminal)
 
@@ -479,7 +478,7 @@ same window.  With a prefix argument NEW, always start a new question."
              (kiai--compose-display-function #'kiai--quick-display))
         (deactivate-mark)
         (with-current-buffer
-            (kiai--compose 'task "すぐ聞く" `(("Agent" . ,kiai-quick-agent))
+            (kiai--compose 'task (kiai-t "Quick question") `(("Agent" . ,kiai-quick-agent))
                            (if (string-empty-p context) "" (concat "\n\n" context)))
           (goto-char (point-min))
           (search-forward kiai--separator)

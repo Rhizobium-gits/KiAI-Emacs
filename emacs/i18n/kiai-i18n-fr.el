@@ -1,0 +1,662 @@
+;;; kiai-i18n-fr.el --- French messages for kiAI Emacs  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026 Auralune
+
+;; This file is not part of GNU Emacs.
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;; Each pair is the English text, as written in the code, and its
+;; French.  A missing pair shows the English.  `%s' and the other
+;; format specs must stay in the same order.
+
+;;; Code:
+
+(require 'kiai-i18n)
+
+(kiai-i18n-define fr
+ "kiAI: disconnected from %s (%s)"
+ "kiAI: déconnecté de %s (%s)"
+
+ "kiAI: %s asks: %s  (%s to answer)"
+ "kiAI: %s demande : %s  (%s pour répondre)"
+
+ "%s is waiting for you"
+ "%s vous attend"
+
+ "Waits for you"
+ "Vous attend"
+
+ "Working"
+ "En cours"
+
+ "Queued"
+ "En file d'attente"
+
+ "Done, not seen"
+ "Terminée, non vue"
+
+ "Failed, not seen"
+ "Échouée, non vue"
+
+ "Seen"
+ "Vue"
+
+ "%s finished"
+ "%s a terminé"
+
+ "%s failed"
+ "%s a échoué"
+
+ "Draft"
+ "Brouillon"
+
+ "Needs you"
+ "Action requise"
+
+ "Done"
+ "Terminée"
+
+ "Failed"
+ "Échouée"
+
+ "Stopped"
+ "Arrêtée"
+
+ "Testing"
+ "Test en cours"
+
+ "General"
+ "Général"
+
+ "Design"
+ "Conception"
+
+ "Implement"
+ "Implémentation"
+
+ "Research"
+ "Recherche"
+
+ "Review"
+ "Relecture"
+
+ "Lead"
+ "Coordination"
+
+ " \\[kiai-visit] open  \\[kiai-new-task] task  \\[kiai-plan] plan  \\[kiai-compare] compare  \\[kiai-send] send more  \\[kiai-answer] answer  \\[kiai-memory] memory  \\[describe-mode] help"
+ " \\[kiai-visit] ouvrir  \\[kiai-new-task] tâche  \\[kiai-plan] plan  \\[kiai-compare] comparer  \\[kiai-send] envoyer la suite  \\[kiai-answer] répondre  \\[kiai-memory] mémoire  \\[describe-mode] aide"
+
+ "Memory"
+ "Mémoire"
+
+ "Compare"
+ "Comparaison"
+
+ "   (\\[kiai-memory] list  \\[kiai-memory-search] search)"
+ "   (\\[kiai-memory] liste  \\[kiai-memory-search] rechercher)"
+
+ "Needs you (%d)"
+ "Action requise (%d)"
+
+ "No tasks yet.\n\n  \\[kiai-plan]  plan: turn a goal into design → implement → review tasks, run in order\n  \\[kiai-new-task]  task: give one job to one agent\n  \\[kiai-compare]  compare: give the same request to several agents, side by side\n"
+ "Aucune tâche pour l'instant.\n\n  \\[kiai-plan]  plan : découper un objectif en tâches conception → implémentation → relecture, exécutées dans l'ordre\n  \\[kiai-new-task]  tâche : confier un travail à un agent\n  \\[kiai-compare]  comparer : donner la même demande à plusieurs agents, côte à côte\n"
+
+ "Tasks"
+ "Tâches"
+
+ "Compare %s  %s  %s%s"
+ "Comparaison %s  %s  %s%s"
+
+ "Plan %s  %s"
+ "Plan %s  %s"
+
+ "From %s"
+ "De %s"
+
+ " \\[kiai-send] send more  \\[kiai-diff] diff  \\[kiai-cancel] stop  \\[kiai-start] restart  \\[kiai-adopt] adopt  \\[kiai-answer] answer  \\[kiai-toggle-entry] fold  \\[kiai] board"
+ " \\[kiai-send] envoyer la suite  \\[kiai-diff] différences  \\[kiai-cancel] arrêter  \\[kiai-start] relancer  \\[kiai-adopt] intégrer  \\[kiai-answer] répondre  \\[kiai-toggle-entry] replier  \\[kiai] tableau"
+
+ "This task was deleted."
+ "Cette tâche a été supprimée."
+
+ "   \\[kiai-answer] to answer"
+ "   \\[kiai-answer] pour répondre"
+
+ "%s is working…"
+ "%s travaille…"
+
+ "Starts when the tasks it waits for are done."
+ "Démarre quand les tâches dont elle dépend sont terminées."
+
+ "A draft: \\[kiai-start] starts it."
+ "Brouillon : \\[kiai-start] la démarre."
+
+ "Request"
+ "Demande"
+
+ "You"
+ "Vous"
+
+ "Thinking"
+ "Réflexion"
+
+ "Plan"
+ "Plan"
+
+ "More for %s"
+ "Suite pour %s"
+
+ " \\[kiai-compose-send] send   \\[kiai-compose-abort] cancel   \\[completion-at-point] complete a field"
+ " \\[kiai-compose-send] envoyer   \\[kiai-compose-abort] annuler   \\[completion-at-point] compléter un champ"
+
+ "kiAI: sent to %s"
+ "kiAI: envoyé à %s"
+
+ "kiAI: gave %s to %s"
+ "kiAI: %s confiée à %s"
+
+ "kiAI: plan %s"
+ "kiAI: plan %s"
+
+ "kiAI: comparing %s"
+ "kiAI: comparaison %s lancée"
+
+ "kiAI: recorded %s"
+ "kiAI: %s enregistré"
+
+ "kiAI: %s (what you wrote is kept)"
+ "kiAI: %s (votre texte est conservé)"
+
+ "New task"
+ "Nouvelle tâche"
+
+ "An empty Agent means the role's agent.  \\[completion-at-point] completes, \\[kiai-compose-send] creates the task"
+ "Si Agent est vide, l'agent du rôle est utilisé.  \\[completion-at-point] complète, \\[kiai-compose-send] crée la tâche"
+
+ "Question"
+ "Question"
+
+ "Design %s → implement %s → review %s   (Template: research starts with research, lead lets a lead agent split the work)"
+ "Conception %s → implémentation %s → relecture %s   (Template: research commence par la recherche, lead laisse un agent coordinateur répartir le travail)"
+
+ "(none: set :test in .kiai/config.eld)"
+ "(aucun : définissez :test dans .kiai/config.eld)"
+
+ "(no report yet)"
+ "(pas encore de rapport)"
+
+ "Decision"
+ "Décision"
+
+ "Issue"
+ "Problème"
+
+ "Experiment"
+ "Expérience"
+
+ "Research note"
+ "Note de recherche"
+
+ "Note"
+ "Note"
+
+ "Kind"
+ "Type"
+
+ "State"
+ "État"
+
+ "Title"
+ "Titre"
+
+ "By"
+ "Auteur"
+
+ "Date"
+ "Date"
+
+ " [search: %s]"
+ " [recherche : %s]"
+
+ "kiAI: %s has %d extensions; the board (C-c k k) asks whether to load them"
+ "kiAI: %s contient %d extensions ; le tableau (C-c k k) demande s'il faut les charger"
+
+ " %s proposes the extension %s.  Read it (edit it if you like), then \\[kiai-extension-accept] loads it, \\[kiai-extension-reject] declines it"
+ " %s propose l'extension %s.  Lisez-la (modifiez-la si vous le souhaitez), puis \\[kiai-extension-accept] la charge, \\[kiai-extension-reject] la refuse"
+
+ "kiAI: ● waits for you  ◐ working  ◉ done, not seen\nmouse-1: what needs you next"
+ "kiAI: ● vous attend  ◐ en cours  ◉ terminée, non vue\nmouse-1: élément suivant à traiter"
+
+ "kiAI: nothing is waiting for you%s"
+ "kiAI: rien ne vous attend%s"
+
+ " (%d working)"
+ " (%d en cours)"
+
+ "kiAI: %s %s failed%s"
+ "kiAI: %s %s a échoué%s"
+
+ "kiAI: %s %s finished%s"
+ "kiAI: %s %s a terminé%s"
+
+ "  %d more (j for the next)"
+ "  %d de plus (j pour la suivante)"
+
+ "kiAI: no tasks (not connected to any project)"
+ "kiAI: aucune tâche (connecté à aucun projet)"
+
+ " No project is\n connected.\n\n"
+ " Aucun projet\n connecté.\n\n"
+
+ " Opening a file of a project\n with .kiai connects to it.\n \\[kiai] opens the board\n"
+ " Ouvrir un fichier d'un projet\n avec .kiai vous y connecte.\n \\[kiai] ouvre le tableau\n"
+
+ "%d more (k for the board)"
+ "%d de plus (k pour le tableau)"
+
+ "Other projects"
+ "Autres projets"
+
+ "RET connects"
+ "RET pour se connecter"
+
+ "kiAI: connecting to %s…"
+ "kiAI: connexion à %s…"
+
+ "Quick question"
+ "Question rapide"
+
+ "Run `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`"
+ "Exécutez `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`"
+
+ "Log in to the Codex CLI (bundled with ChatGPT.app, or `npm i -g @openai/codex`)"
+ "Connectez-vous à Codex CLI (fourni avec ChatGPT.app, ou `npm i -g @openai/codex`)"
+
+ "Run `gemini` once in a terminal to log in"
+ "Lancez `gemini` une fois dans un terminal pour vous connecter"
+
+ "Write a plist such as (:test \"make check\" ...)"
+ "Écrivez une plist comme (:test \"make check\" ...)"
+
+ "%s is not read: write the settings in config.eld (an Emacs Lisp plist) in the same folder"
+ "%s n'est pas lu : écrivez les réglages dans config.eld (une plist Emacs Lisp) dans le même dossier"
+
+ ";;; sample.el --- A sample kiAI project extension  -*- lexical-binding: t; -*-
+
+;; The .el files in this folder (.kiai/ext/) are loaded when Emacs opens
+;; this project (the first time, you are asked).  They are ordinary Emacs
+;; Lisp.  Agents can propose extensions too, with the MCP tool
+;; extension_write: a proposal is shown in Emacs, and does nothing until
+;; you load it with C-c C-c.
+;;
+;; Hooks (each function gets one argument, the event's plist):
+;;   kiai-task-created-functions  kiai-task-done-functions  kiai-task-failed-functions
+;;   kiai-memory-added-functions  kiai-compare-done-functions  kiai-permission-functions
+
+;; Record every failed task as an issue in the project memory.
+(add-hook 'kiai-task-failed-functions
+          (lambda (event)
+            (let ((task (plist-get event :task)))
+              (kiai-memory-add \"issue\"
+                                (concat \"Task failed: \" (plist-get task :title))
+                                (or (plist-get task :error) \"\")))))
+
+;; M-x kiai-git-status-summary
+(defun kiai-git-status-summary ()
+  \"Show `git status --short' of the current kiAI project in the echo area.\"
+  (interactive)
+  (let ((default-directory (kiai-root)))
+    (message \"%s\" (string-trim (shell-command-to-string \"git status --short\")))))
+"
+ ";;; sample.el --- Exemple d'extension de projet kiAI  -*- lexical-binding: t; -*-
+
+;; Les fichiers .el de ce dossier (.kiai/ext/) sont chargés quand Emacs
+;; ouvre ce projet (la première fois, on vous le demande).  C'est de
+;; l'Emacs Lisp ordinaire.  Les agents peuvent aussi proposer des
+;; extensions avec l'outil MCP extension_write : une proposition s'affiche
+;; dans Emacs et ne fait rien tant que vous ne la chargez pas avec C-c C-c.
+;;
+;; Hooks (chaque fonction reçoit un argument, la plist de l'événement) :
+;;   kiai-task-created-functions  kiai-task-done-functions  kiai-task-failed-functions
+;;   kiai-memory-added-functions  kiai-compare-done-functions  kiai-permission-functions
+
+;; Enregistrer chaque tâche échouée comme problème dans la mémoire du projet.
+(add-hook 'kiai-task-failed-functions
+          (lambda (event)
+            (let ((task (plist-get event :task)))
+              (kiai-memory-add \"issue\"
+                                (concat \"Tâche échouée : \" (plist-get task :title))
+                                (or (plist-get task :error) \"\")))))
+
+;; M-x kiai-git-status-summary
+(defun kiai-git-status-summary ()
+  \"Show `git status --short' of the current kiAI project in the echo area.\"
+  (interactive)
+  (let ((default-directory (kiai-root)))
+    (message \"%s\" (string-trim (shell-command-to-string \"git status --short\")))))
+"
+
+ ";; kiAI settings for this project, merged over ~/.kiai/config.eld.
+;; An Emacs Lisp plist: remove the ;; in front of what you use.
+(
+ ;; :test \"make check\"     ; run in each worktree by comparisons
+ ;; :max-parallel 4
+ ;; :language en            ; en ja zh ko es fr de
+ ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
+ ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
+ ;;                   :mode \"acceptEdits\"))   ; ACP session mode
+ )
+"
+ ";; Réglages kiAI de ce projet, fusionnés par-dessus ~/.kiai/config.eld.
+;; Une plist Emacs Lisp : retirez le ;; devant ce que vous utilisez.
+(
+ ;; :test \"make check\"     ; exécuté dans chaque worktree lors des comparaisons
+ ;; :max-parallel 4
+ ;; :language en            ; en ja zh ko es fr de
+ ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
+ ;; :agents (:claude (:permissions \"ask\"      ; ask: vous décidez / allow: toujours
+ ;;                   :mode \"acceptEdits\"))   ; mode de session ACP
+ )
+"
+
+ "# Project memory\n\nDecisions, open issues, experiments, research and notes left by kiAI and its agents.\nOne Markdown file each, so they are committed and versioned with the code.\n"
+ "# Mémoire du projet\n\nDécisions, problèmes ouverts, expériences, recherches et notes laissées par kiAI et ses agents.\nUn fichier Markdown par entrée, pour qu'elles soient commitées et versionnées avec le code.\n"
+
+ "Stopped because kiAI restarted.  Send more to go on."
+ "Arrêtée car kiAI a redémarré.  Envoyez la suite pour continuer."
+
+ "Could not prepare the task: %s"
+ "Impossible de préparer la tâche : %s"
+
+ "The changes of %s conflicted and were not merged: %s"
+ "Les modifications de %s sont en conflit et n'ont pas été fusionnées : %s"
+
+ "Could not start the agent: %s"
+ "Impossible de démarrer l'agent : %s"
+
+ "The agent stopped (%s)"
+ "L'agent s'est arrêté (%s)"
+
+ "Other tasks wait for this task"
+ "D'autres tâches attendent cette tâche"
+
+ "The agent's process ended.  %s"
+ "Le processus de l'agent s'est terminé.  %s"
+
+ "Permission"
+ "Autorisation"
+
+ "Allowed automatically: %s"
+ "Autorisé automatiquement : %s"
+
+ "Comparing needs at least two agents"
+ "Une comparaison nécessite au moins deux agents"
+
+ "Compare %s: %s"
+ "Comparaison %s : %s"
+
+ "Compare: %s"
+ "Comparaison : %s"
+
+ "This task has no branch yet"
+ "Cette tâche n'a pas encore de branche"
+
+ "A task that is still working cannot be adopted"
+ "Une tâche encore en cours ne peut pas être intégrée"
+
+ "Adopted into %s (%s)"
+ "Intégrée dans %s (%s)"
+
+ "Adopted “%s” into %s"
+ "« %s » intégrée dans %s"
+
+ "Extension %s was loaded"
+ "Extension %s chargée"
+
+ "Extension %s was not loaded"
+ "Extension %s non chargée"
+
+ "kiAI %s: checking the setup"
+ "kiAI %s : vérification de la configuration"
+
+ " (29.1 or later is needed)"
+ " (29.1 ou ultérieur requis)"
+
+ "Startup"
+ "Démarrage"
+
+ "%s s"
+ "%s s"
+
+ "kiAI's Lisp"
+ "Lisp de kiAI"
+
+ "Kernel and agents"
+ "Noyau et agents"
+
+ "not found"
+ "introuvable"
+
+ "Kernel"
+ "Noyau"
+
+ "%s runs kiai-kernel.el"
+ "%s exécute kiai-kernel.el"
+
+ "ready"
+ "prêt"
+
+ "This project"
+ "Ce projet"
+
+ "%s (its kernel is running)"
+ "%s (son noyau est en cours d'exécution)"
+
+ "%s (its kernel is not running yet)"
+ "%s (son noyau n'est pas encore démarré)"
+
+ "Settings"
+ "Réglages"
+
+ "Other"
+ "Autres"
+
+ "Errors at startup"
+ "Erreurs au démarrage"
+
+ "none"
+ "aucune"
+
+ "What needs you next"
+ "Élément suivant à traiter"
+
+ "Questions waiting for you, then finished tasks you have not seen"
+ "Les questions qui vous attendent, puis les tâches terminées que vous n'avez pas vues"
+
+ "Sidebar"
+ "Barre latérale"
+
+ "The agents of every connected project"
+ "Les agents de tous les projets connectés"
+
+ "Ask about where you are, in a window from the top"
+ "Poser une question sur l'endroit où vous êtes, dans une fenêtre en haut"
+
+ "Go to a task..."
+ "Aller à une tâche..."
+
+ "Board"
+ "Tableau"
+
+ "The tasks and questions of this project"
+ "Les tâches et questions de ce projet"
+
+ "New task..."
+ "Nouvelle tâche..."
+
+ "Ask about the selection..."
+ "Poser une question sur la sélection..."
+
+ "Plan..."
+ "Planifier..."
+
+ "Compare agents..."
+ "Comparer des agents..."
+
+ "Answer a question"
+ "Répondre à une question"
+
+ "Search memory..."
+ "Rechercher dans la mémoire..."
+
+ "Record in memory..."
+ "Enregistrer dans la mémoire..."
+
+ "Extensions folder"
+ "Dossier des extensions"
+
+ "Check the setup"
+ "Vérifier la configuration"
+
+ "Open my settings"
+ "Ouvrir mes réglages"
+
+ "kiAI: bad message from kernel: %S"
+ "kiAI: message invalide du noyau : %S"
+
+ "kiAI: %s timed out"
+ "kiAI: délai dépassé pour %s"
+
+ "kiAI needs a git repository"
+ "kiAI nécessite un dépôt git"
+
+ "kiAI: the kernel did not start; see %s"
+ "kiAI: le noyau n'a pas démarré ; voir %s"
+
+ "kiAI project: "
+ "Projet kiAI : "
+
+ "unavailable"
+ "indisponible"
+
+ "needs setup"
+ "à configurer"
+
+ "%d working"
+ "%d en cours"
+
+ "No task here"
+ "Aucune tâche ici"
+
+ "No task %s"
+ "Aucune tâche %s"
+
+ "No tasks"
+ "Aucune tâche"
+
+ "kiAI: started %s"
+ "kiAI: %s démarrée"
+
+ "kiAI: stopped %s"
+ "kiAI: %s arrêtée"
+
+ "kiAI: deleted %s"
+ "kiAI: %s supprimée"
+
+ "kiAI: adopted %s as %s"
+ "kiAI: %s intégrée en tant que %s"
+
+ "kiAI: no changes yet"
+ "kiAI: aucune modification pour l'instant"
+
+ "Task %s has no worktree yet"
+ "La tâche %s n'a pas encore de worktree"
+
+ "Copied %s"
+ "Copié : %s"
+
+ "No permission requests"
+ "Aucune demande d'autorisation"
+
+ "Answer: "
+ "Réponse : "
+
+ "The separator line is missing"
+ "La ligne de séparation est absente"
+
+ "Nothing to send"
+ "Rien à envoyer"
+
+ "Write the goal below the separator"
+ "Écrivez l'objectif sous la ligne de séparation"
+
+ "Discard this text? "
+ "Abandonner ce texte ? "
+
+ "Comparison: "
+ "Comparaison : "
+
+ "Prompt"
+ "Consigne"
+
+ "No file for %s"
+ "Aucun fichier pour %s"
+
+ "No record here"
+ "Aucun enregistrement ici"
+
+ "Search memory: "
+ "Rechercher dans la mémoire : "
+
+ "Kind (empty for all): "
+ "Type (vide pour tous) : "
+
+ "Record: "
+ "Enregistrement : "
+
+ "Kind: "
+ "Type : "
+
+ "kiAI: %s proposed extension %s — review it in %s"
+ "kiAI: %s propose l'extension %s ; examinez-la dans %s"
+
+ "kiAI: loaded %s"
+ "kiAI: %s chargé"
+
+ "kiAI: removed %s"
+ "kiAI: %s supprimé"
+
+ "Task: "
+ "Tâche : "
+
+ "Nothing here"
+ "Rien ici"
+
+ "Not a connected project"
+ "Ce n'est pas un projet connecté"
+
+ "%s is not waiting for you"
+ "%s ne vous attend pas"
+
+ "Write the request below the separator"
+ "Écrivez la demande sous la ligne de séparation"
+
+ "Not a task"
+ "Ce n'est pas une tâche")
+
+(provide 'kiai-i18n-fr)
+;;; kiai-i18n-fr.el ends here

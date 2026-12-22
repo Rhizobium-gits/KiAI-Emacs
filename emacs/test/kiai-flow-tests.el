@@ -94,7 +94,7 @@ CONN is bound to it; seen tasks are kept in a temporary file."
       (cl-letf (((symbol-function 'frame-focus-state) (lambda (&rest _) focus)))
         ;; In another app: the finish is announced.
         (kiai--on-event conn (list :type "task" :task (kiai-test--task "t1" "done" :finished "X")))
-        (should (equal sent '((done . "claude が終わりました"))))
+        (should (equal sent '((done . "claude finished"))))
         ;; In Emacs: nothing is announced.
         (setq sent nil focus t)
         (kiai--on-event conn (list :type "task" :task (kiai-test--task "t1" "failed" :finished "Y")))
@@ -157,7 +157,7 @@ CONN is bound to it; seen tasks are kept in a temporary file."
             (should (equal (substring-no-properties incremental) (substring-no-properties (buffer-string))))
             (should (string-match-p "はじめの返事、続き" incremental))
             (should (string-match-p "edit app.py" incremental))
-            (should (string-match-p "claude が作業中…" incremental))))))))
+            (should (string-match-p "claude is working…" incremental))))))))
 
 (ert-deftest kiai-flow-sidebar-lists-projects-by-urgency ()
   (kiai-test--with-project

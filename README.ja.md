@@ -61,6 +61,18 @@ scripts/make-app.sh --install     # /Applications/kiAI Emacs.app ができる
 
 `.kiai` フォルダのあるプロジェクトのファイルを開くと、裏でカーネルにつなぎます（何も聞きません。止めるには `(setq kiai-auto-connect nil)`）。
 
+## 言語
+
+既定は英語です。バッファ・メッセージ・メニューは英語・日本語・簡体字中国語・韓国語・スペイン語・フランス語・ドイツ語で表示できます。日本語にするには `~/.kiai/init.el` に次を書きます。
+
+```elisp
+(setopt kiai-language 'ja)        ; en ja zh ko es fr de、または auto
+```
+
+`auto` は Emacs の言語環境（`M-x set-language-environment`）に合わせます。`M-x customize-option RET kiai-language` で変えるとその場で切り替わります。プロジェクトの `.kiai/config.eld` に `:language` を書くと、そのカーネルが残すメモの言語になります。エージェントに送る指示と、依頼を書くバッファの欄の名前（`Title:` `Agent:` `After:` など）は英語のままです。
+
+訳は `emacs/i18n/kiai-i18n-LANG.el` に、英語の文とその訳の組だけで入っています。訳のない文は英語で出ます。`kiai-i18n-tests.el` が、どの言語にも全部の文があり `%s` などの数と順がそろっていることを確かめます。
+
 ## キー
 
 `C-c k` の下（`kiai-command-map`。`C-c k C-h` で一覧）:
@@ -225,6 +237,7 @@ kiai watch
 | `emacs/kiai.el` | エージェントの画面（ボード・タスク・比較・記憶・依頼の作成・拡張の受け入れ）。単独のパッケージとしても使える |
 | `emacs/kiai-flow.el` | サイドバー・次に見るもの・聞く窓 |
 | `emacs/kiai-base.el` | 共通の部品（ソケットの場所・JSON・カーネルの起動） |
+| `emacs/kiai-i18n.el`, `emacs/i18n/` | `kiai-t` と言語ごとの訳（英語が既定） |
 | `emacs/kiai-kernel.el` | カーネル（タスク・計画・比較・許可・ACP・Codex・記憶・git） |
 | `emacs/kiai-mcp.el` | エージェント向け MCP サーバー |
 | `emacs/kiai-cli.el` `bin/kiai` | `kiai` コマンド |
@@ -241,6 +254,7 @@ cd emacs
 emacs -Q --batch -L . -l test/kiai-kernel-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-editor-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-flow-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-i18n-tests.el -f ert-run-tests-batch-and-exit
 KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
 ```
 

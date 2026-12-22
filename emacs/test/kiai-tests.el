@@ -51,8 +51,11 @@
   (should (equal (kiai--duration 0) ""))
   (should (equal (kiai--duration 42) "42s"))
   (should (equal (kiai--duration 125) "2m05s"))
-  (should (equal (kiai--status-label "needs_you") "確認待ち"))
-  (should (equal (kiai--kind-label "decision") "判断")))
+  (should (equal (kiai--status-label "needs_you") "Needs you"))
+  (should (equal (kiai--kind-label "decision") "Decision"))
+  (let ((kiai-language 'ja))
+    (should (equal (kiai--status-label "needs_you") "確認待ち"))
+    (should (equal (kiai--kind-label "decision") "判断"))))
 
 (ert-deftest kiai-hook-events-run-hooks ()
   (let* ((seen nil)
@@ -84,7 +87,7 @@
       (skip-unless done)
       (kiai-show-task (plist-get done :id))
       (should (derived-mode-p 'kiai-task-mode))
-      (should (string-match-p "^依頼$" (buffer-string))))))
+      (should (string-match-p "^Request$" (buffer-string))))))
 
 (provide 'kiai-tests)
 ;;; kiai-tests.el ends here

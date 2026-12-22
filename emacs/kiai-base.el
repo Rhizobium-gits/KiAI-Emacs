@@ -38,6 +38,7 @@
 
 (require 'cl-lib)
 (require 'subr-x)
+(require 'kiai-i18n)
 
 (defconst kiai-version "0.4.0"
   "Version of kiAI.")
@@ -173,9 +174,11 @@ It keeps running when this Emacs exits; `kiai stop' or the board stops it."
     ;; kernel is left in a process group of its own.  SIGPIPE is ignored:
     ;; a batch Emacs would die of it when a client hangs up while the
     ;; kernel writes to it, instead of getting an error it can handle.
-    (apply #'call-process "/bin/sh" nil nil nil "-c"
+    ;; The kernel speaks the editor's language (KIAI_LANG).
+    (let ((process-environment (cons (format "KIAI_LANG=%s" (kiai-i18n-current)) process-environment)))
+     (apply #'call-process "/bin/sh" nil nil nil "-c"
            (format "trap '' PIPE; nohup \"$0\" \"$@\" >>%s 2>&1 </dev/null &" (shell-quote-argument log))
-           (kiai-kernel-command root))))
+           (kiai-kernel-command root)))))
 
 (defun kiai-ensure-kernel (dir &optional init timeout)
   "Return (ROOT . SOCKET) for the project at DIR, starting its kernel if needed.
