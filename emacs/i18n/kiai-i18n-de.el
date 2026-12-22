@@ -357,6 +357,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -369,6 +370,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; wer fertige Arbeit prüft: auto (das Modell auf diesem Mac), ein Agent oder off
+ ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: wer über das Zusammenführen entscheidet (ai oder human), Korrekturrunden
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: Sie entscheiden / allow: immer
  ;;                   :mode \"acceptEdits\"))   ; ACP-Sitzungsmodus
@@ -700,7 +702,193 @@
  "wird geprüft"
 
  "no verdict"
- "kein Ergebnis")
+ "kein Ergebnis"
+
+ "named in :roles"
+ "in :roles angegeben"
+
+ "runs on this Mac"
+ "läuft auf diesem Mac"
+
+ "the least busy that can run"
+ "am wenigsten ausgelastet unter den lauffähigen"
+
+ "%s is busy"
+ "%s ist ausgelastet"
+
+ "%s cannot run now"
+ "%s kann gerade nicht laufen"
+
+ "in a session of its own"
+ "in einer eigenen Sitzung"
+
+ "%d tasks at work"
+ "%d Aufgaben in Arbeit"
+
+ "Started: %s"
+ "Gestartet: %s"
+
+ "Stopped by a person"
+ "Manuell gestoppt"
+
+ "Autopilot"
+ "Autopilot"
+
+ "Stopped: %s"
+ "Gestoppt: %s"
+
+ "Opened by the kiAI autopilot (run %s)."
+ "Vom kiAI-Autopiloten eröffnet (Lauf %s)."
+
+ "Opened issue %s"
+ "Issue %s eröffnet"
+
+ "chosen by a person"
+ "manuell gewählt"
+
+ "No agent can work now"
+ "Gerade kann kein Agent arbeiten"
+
+ "Implementing: %s"
+ "Implementierung: %s"
+
+ "The implementer stopped (%s)"
+ "Der implementierende Agent wurde beendet (%s)"
+
+ "The implementer changed nothing"
+ "Der implementierende Agent hat nichts geändert"
+
+ "The fix changed nothing"
+ "Die Korrektur hat nichts geändert"
+
+ "No agent can check the work now"
+ "Gerade kann kein Agent die Arbeit prüfen"
+
+ "Checking: %s"
+ "Prüfung: %s"
+
+ "The check passed (%s)"
+ "Prüfung bestanden (%s)"
+
+ "The check found problems"
+ "Die Prüfung hat Probleme gefunden"
+
+ "The check %s gave no verdict"
+ "Die Prüfung %s hat kein Ergebnis geliefert"
+
+ "The check %s did not finish (%s)"
+ "Die Prüfung %s wurde nicht abgeschlossen (%s)"
+
+ "%s, and %d rounds of fixes are used up"
+ "%s, und die %d Korrekturrunden sind aufgebraucht"
+
+ "Problems in %s, round %d"
+ "Probleme in %s, Runde %d"
+
+ "Found by kiAI task %s (%s) for %s."
+ "Gefunden von kiAI-Aufgabe %s (%s) für %s."
+
+ "%s, recorded as %s; fixing, round %d"
+ "%s, erfasst als %s; Korrektur, Runde %d"
+
+ "The work does not merge cleanly into %s: %s"
+ "Die Arbeit lässt sich nicht sauber in %s zusammenführen: %s"
+
+ "The work has no changes against %s"
+ "Die Arbeit hat keine Änderungen gegenüber %s"
+
+ "Committed %s on %s"
+ "%s auf %s committet"
+
+ "Pushed the fixes to %s"
+ "Korrekturen nach %s gepusht"
+
+ "Opened pull request %s"
+ "Pull Request %s eröffnet"
+
+ "Summary"
+ "Zusammenfassung"
+
+ "Background"
+ "Hintergrund"
+
+ "Issue %s, taken on by the kiAI autopilot (run %s): %s implemented it and %s checked it."
+ "Issue %s, übernommen vom kiAI-Autopiloten (Lauf %s): %s hat es implementiert und %s hat es geprüft."
+
+ "Changes"
+ "Änderungen"
+
+ "How to test"
+ "Testanleitung"
+
+ "No test command is set (:test)."
+ "Kein Testbefehl gesetzt (:test)."
+
+ "The last check (%s, %s):"
+ "Die letzte Prüfung (%s, %s):"
+
+ "Related issues"
+ "Zugehörige Issues"
+
+ "Ready for you to merge: %s"
+ "Bereit zum Zusammenführen durch Sie: %s"
+
+ "No agent can judge the work now"
+ "Gerade kann kein Agent über die Arbeit entscheiden"
+
+ "Judge"
+ "Entscheidung"
+
+ "Judging: %s"
+ "Entscheidung: %s"
+
+ "The judge said merge (%s)"
+ "Entscheidung: zusammenführen (%s)"
+
+ "The judge said do not merge"
+ "Entscheidung: nicht zusammenführen"
+
+ "The judge %s gave no decision"
+ "Die Entscheidung %s hat kein Ergebnis geliefert"
+
+ "Ready to merge %s into %s, but your checkout is not on it or has changes"
+ "%s kann in %s zusammengeführt werden, aber Ihre Arbeitskopie ist nicht auf diesem Branch oder hat Änderungen"
+
+ "Merged into %s%s"
+ "In %s zusammengeführt%s"
+
+ "Autopilot %s  %s"
+ "Autopilot %s  %s"
+
+ "opening the issue"
+ "Issue wird eröffnet"
+
+ "working"
+ "in Arbeit"
+
+ "fixing, round %d"
+ "Korrektur, Runde %d"
+
+ "judging"
+ "wird entschieden"
+
+ "merging"
+ "wird zusammengeführt"
+
+ "Goal for the autopilot: "
+ "Ziel für den Autopiloten: "
+
+ "Agent: "
+ "Agent: "
+
+ "kiAI: autopilot %s started: %s"
+ "kiAI: Autopilot %s gestartet: %s"
+
+ "Autopilot..."
+ "Autopilot..."
+
+ "Take a goal to a merged pull request: issue, work, checks, review, merge"
+ "Ein Ziel bis zum zusammengeführten Pull Request: Issue, Arbeit, Prüfungen, Review, Zusammenführen")
 
 (provide 'kiai-i18n-de)
 ;;; kiai-i18n-de.el ends here

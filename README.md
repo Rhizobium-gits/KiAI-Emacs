@@ -98,6 +98,10 @@ Its design is guided by these rules:
   leaves its verdict on the task.
 - **Claims.** Agents, people and AIs outside kiAI say what they are doing in
   `.kiai/claims.md`, so no one does it twice.
+- **Autopilot.** `kiai auto "GOAL"` takes a goal to a merged pull request:
+  issue, work, checks and fixes, one Conventional Commit, a pull request, and
+  a squash merge if a judge agrees. Each step goes to the agent that is free
+  and fits it.
 
 
 # Prerequisites
@@ -172,6 +176,7 @@ background. Everything else starts from `C-c k`:
 | `C-c k a` | `kiai-ask` | A task about the region (or the current file) |
 | `C-c k p` | `kiai-plan` | Split a goal into design → implement → review |
 | `C-c k c` | `kiai-compare` | The same prompt to several agents |
+| `C-c k A` | `kiai-autopilot` | A goal to a merged pull request, without you |
 | `C-c k b` | `kiai-sidebar-toggle` | Every project and task, most urgent first |
 | `C-c k j` | `kiai-next-attention` | Go to what needs you next (repeat with `j`) |
 | `C-c k i` | `kiai-quick` | Ask about where you are |
@@ -339,6 +344,45 @@ outside kiAI, a line in the project's `AGENTS.md` or `CLAUDE.md` is enough:
 *Before you start, read `.kiai/claims.md` and leave claimed work alone; claim
 what you take on with `kiai claim "WHAT" --who NAME`.*
 
+### Autopilot
+`kiai auto "GOAL"` (in Emacs `C-c k A`, or `M-x kiai-autopilot`) takes one
+goal to a merged pull request without you:
+
+| Step | What happens |
+|---|---|
+| Issue | An issue for the goal: on GitHub when `origin` is there and `gh` is logged in, otherwise in the project memory |
+| Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run |
+| Check | A `verifier` task by another agent, the model on this Mac first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times |
+| Commit | One Conventional Commit (`feat: …`, `fix: …`) on a branch named after the issue (`feature/12-…`, `fix/12-…`), from the default branch |
+| Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found |
+| Judge | A `judge` task, an agent in its own session, answers `MERGE: YES` or `MERGE: NO`. A no becomes an issue and another round of fixes |
+| Merge | A squash merge; the branch is deleted |
+
+```elisp
+(:auto (:merge "ai"      ; "human": stop at the pull request, for you to merge
+        :rounds 3        ; rounds of fixes before it waits for you
+        :github "auto"   ; t; or nil: issues in the memory, a local squash merge
+        :agents nil))    ; the agents it may use; nil: every one that can run
+```
+
+Who does each step is chosen when the step starts: an agent that can run now
+and is not full; for the work, the one `:roles` names; for checking and
+judging, the model on this Mac, which spends no cloud tokens; and, when there
+is another, not the agent whose work is judged. `kiai auto log ID` says who
+did what and why. When a step cannot go on (no agent can run, the work does
+not merge cleanly, the rounds are used up, a check gives no verdict), the run
+waits for you and says why.
+
+```sh
+kiai auto "Add a --stopwords option to the CLI"
+kiai auto list
+kiai auto log a1
+kiai auto stop a1
+```
+
+Commits and pull requests are made with your git identity and your `gh`
+login.
+
 ### Extensions
 `.kiai/ext/*.el` in a project are loaded when you connect to it, if you say
 yes. You are asked once a session, and never for projects in
@@ -402,12 +446,14 @@ declines it. Nothing runs until you accept.
 | `emacs/kiai-i18n.el`, `emacs/i18n/` | `kiai-t` and one message catalog per language |
 | `emacs/kiai-local.el` | The local agent: the llama.cpp server, the agent loop and its tools |
 | `emacs/kiai-team.el` | Claims, and the checks of finished work |
+| `emacs/kiai-autopilot.el` | The autopilot: from a goal to a merged pull request |
 | `emacs/lisp/` | `C-c k` and the menu (`kiai-editor.el`), the setup check (`kiai-doctor.el`) |
 | `emacs/test/` | ERT tests |
 | `macos/` | The app's launcher (`launcher.c`) and About text |
 | `scripts/make-app.sh` | Builds kiAI Emacs.app |
 | `scripts/fake-agent.py` | A test agent that speaks ACP without any AI |
 | `scripts/fake-llama.py` | A test stand-in for llama-server, without any model |
+| `scripts/fake-gh.py` | A test stand-in for the GitHub CLI |
 
 Running the tests:
 
@@ -419,6 +465,7 @@ emacs -Q --batch -L . -L lisp -l test/kiai-flow-tests.el -f ert-run-tests-batch-
 emacs -Q --batch -L . -L lisp -l test/kiai-i18n-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-local-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-team-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-autopilot-tests.el -f ert-run-tests-batch-and-exit
 KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
 ```
 
@@ -439,6 +486,8 @@ kiai log ID | diff ID | adopt ID
 kiai wait ID [--until finished|done|blocked] [--timeout SECS]
 kiai mem add KIND "TITLE" ["BODY"] | mem search "Q" | mem brief | mem list [KIND]
 kiai claims | claim "WHAT" [--who NAME] | release ID
+kiai auto "GOAL" [--agent A] [--merge ai|human] [--rounds N]
+kiai auto list | auto log ID | auto stop ID
 kiai watch                          stream the kernel's events
 ```
 

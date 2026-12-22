@@ -88,6 +88,7 @@ scripts/make-app.sh --install     # /Applications/kiAI Emacs.app ができる
 | `a` | `kiai-ask` | 選んだ範囲（なければ今のファイル）を添えてタスクにする |
 | `p` | `kiai-plan` | 目標を 設計 → 実装 → レビュー のタスクに分ける |
 | `c` / `C` | `kiai-compare` / `kiai-show-compare` | 同じ依頼を複数のエージェントへ / その結果 |
+| `A` | `kiai-autopilot` | 目標からマージまで、人の手なしで（自動運転） |
 | `o` | `kiai-show-task` | タスクを開く |
 | `s` | `kiai-send` | 作業中のタスクに続きを送る |
 | `y` | `kiai-answer` | エージェントの許可の求めに答える |
@@ -139,6 +140,7 @@ Command キーの組み合わせ（`s-j` `s-b` `s-i` など）も使いたいと
 | 拡張 | `.kiai/ext/*.el`。エージェントも提案できる（下） |
 | 確認 | エージェントのタスクが変更を出して終わると、この Mac のモデルが別のタスクで試験を走らせ差分を読み、判定をタスクに付ける。クラウドのトークンを使わない（下） |
 | 宣言 | エージェント・人・kiAI の外の AI が「これをやる」を `.kiai/claims.md` に残し、同じ仕事を二重にしない（下） |
+| 自動運転 | `kiai auto "目標"` で、issue・作業・確認と直し・コミット・プルリクエスト・判定・squash マージまで。各段は手のあいた向いているエージェントへ（下） |
 
 ## 拡張（Emacs Lisp）
 
@@ -247,6 +249,38 @@ kiai release c3
 
 kiAI の外で同じリポジトリを触る Claude Code や Codex には、プロジェクトの `AGENTS.md` か `CLAUDE.md` に 1 行書けば足ります: *始める前に `.kiai/claims.md` を読み、宣言済みの仕事には手を出さない。引き受けるものは `kiai claim "内容" --who 名前` で宣言する。*
 
+### 自動運転
+
+`kiai auto "目標"`（Emacs では `C-c k A` か `M-x kiai-autopilot`）は、1 つの目標を人の手なしでマージまで運びます。
+
+| 段 | すること |
+|---|---|
+| issue | 目標の issue を開く。`origin` が GitHub で `gh` にログインしていれば GitHub に、そうでなければプロジェクトの記憶に |
+| 作業 | `implementer`（実装）のタスク。`:roles` が指すエージェントか、動けるうちでいちばん手すきのもの |
+| 確認 | ほかのエージェント（この Mac のモデルが先）の `verifier`（確認）タスク。だめなら見つかったことを issue にして作業に戻す（`:rounds` 回まで） |
+| コミット | issue にちなんだブランチ（`feature/12-…`、`fix/12-…`）を既定のブランチから作り、Conventional Commits（`feat: …`、`fix: …`）で 1 つにまとめる |
+| プルリクエスト | push して開く。概要・背景・目的・変更内容・テスト方法・関連Issue（issue と見つかった問題を全部閉じる） |
+| 判定 | 別のセッションのエージェントの `judge`（判定）タスクが `MERGE: YES` か `MERGE: NO` で答える。NO は issue にして、もう一度直す |
+| マージ | squash でマージし、ブランチを消す |
+
+```elisp
+(:auto (:merge "ai"      ; "human": プルリクエストで止め、マージは人が
+        :rounds 3        ; 人に回すまでの直しの回数
+        :github "auto"   ; t / nil: issue は記憶に、マージは手元で squash
+        :agents nil))    ; 使ってよいエージェント。nil なら動けるもの全部
+```
+
+各段の担当は、その段を始めるときに決めます。いま動けて手がいっぱいでないもの、作業なら `:roles` が指すもの、確認と判定ならクラウドのトークンを使わないこの Mac のモデル、そしてほかに選べるなら作業したのとは別のエージェント。誰が何をなぜ選ばれたかは `kiai auto log ID` で読めます。先へ進めないとき（動けるエージェントがない、作業がきれいに合わさらない、直しの回数を使い切った、確認が判定を出さない）は、理由を書いて人を待ちます。
+
+```sh
+kiai auto "CLI に --stopwords を足す"
+kiai auto list
+kiai auto log a1
+kiai auto stop a1
+```
+
+コミットとプルリクエストは、あなたの git の名前と `gh` のログインで作られます。
+
 `M-x kiai-doctor`（`C-c k d`）か `kiai doctor` で、それぞれの準備ができているかを確かめられます。
 
 設定は `~/.kiai/config.eld` か `<repo>/.kiai/config.eld` に、Emacs Lisp の plist で書きます。書いた項目だけが既定の値に重なります（後のファイルが優先）。
@@ -276,6 +310,8 @@ kiai log ID / diff ID / send ID "続き" / adopt ID
 kiai wait ID --until done         成功するまで待つ（0: 成功 1: 失敗か中止 2: 時間切れ）
 kiai mem search "タイブレーク" / mem brief
 kiai claims / claim "内容" --who 名前 / release ID
+kiai auto "目標" [--agent A] [--merge ai|human] [--rounds N]
+kiai auto list / auto log ID / auto stop ID
 kiai watch
 ```
 
@@ -296,6 +332,7 @@ kiai watch
 | `emacs/kiai-i18n.el`, `emacs/i18n/` | `kiai-t` と言語ごとの訳（英語が既定） |
 | `emacs/kiai-local.el` | ローカルエージェント（llama.cpp のサーバー・エージェントの手順・ツール） |
 | `emacs/kiai-team.el` | 宣言と、終わった仕事の確認 |
+| `emacs/kiai-autopilot.el` | 自動運転（目標からマージまで） |
 | `emacs/kiai-kernel.el` | カーネル（タスク・計画・比較・許可・ACP・Codex・記憶・git） |
 | `emacs/kiai-mcp.el` | エージェント向け MCP サーバー |
 | `emacs/kiai-cli.el` `bin/kiai` | `kiai` コマンド |
@@ -305,6 +342,7 @@ kiai watch
 | `scripts/make-app.sh` | kiAI Emacs.app を作る |
 | `scripts/fake-agent.py` | AI を使わずに ACP を話す、試験用のエージェント |
 | `scripts/fake-llama.py` | モデルを使わない、試験用の llama-server の代わり |
+| `scripts/fake-gh.py` | 試験用の GitHub CLI の代わり |
 
 試験:
 
@@ -316,6 +354,7 @@ emacs -Q --batch -L . -L lisp -l test/kiai-flow-tests.el -f ert-run-tests-batch-
 emacs -Q --batch -L . -L lisp -l test/kiai-i18n-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-local-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-team-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-autopilot-tests.el -f ert-run-tests-batch-and-exit
 KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
 ```
 

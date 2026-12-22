@@ -49,6 +49,7 @@
 (require 'kiai-base)
 (require 'kiai-local)
 (require 'kiai-team)
+(require 'kiai-autopilot)
 
 ;;;; State
 
@@ -275,6 +276,8 @@
    ;; Who checks the work of the other agents when it ends with changes:
    ;; "auto" is the model on this Mac when it can run (see kiai-team.el).
    :verify "auto"
+   ;; `kiai auto': a goal to a merged pull request (see kiai-autopilot.el).
+   :auto (list :github "auto" :merge "ai" :rounds 3)
    :agents
    (list :claude (list :label "Claude" :command "node"
                        :args (list (kiai-kernel--adapter "@agentclientprotocol/claude-agent-acp/dist/index.js"))
@@ -711,6 +714,7 @@ Emacs loads it only when the human says so."
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -864,6 +868,7 @@ Emacs loads it only when the human says so."
         :permissions (kiai-kernel--perms-view)
         :compares (vconcat kiai-kernel--compares)
         :claims (vconcat (kiai-team-claims))
+        :autos (kiai-autopilot-runs)
         :agents (kiai-kernel-agents-view kiai-kernel--config)
         :roles (plist-get kiai-kernel--config :roles)
         :test (kiai-kernel--str kiai-kernel--config :test)
@@ -996,6 +1001,7 @@ Role, task, upstream work, project memory and the working agreement."
                 ("implementer" "You are the implementer. Build what the task (and any upstream design) asks for. Add or update tests and run them before you finish.")
                 ("researcher" (format "You are the researcher. Investigate and report facts with sources. Write findings to `docs/research/%s.md` and record them with `memory_add` (kind=research). Do not change application code." slug))
                 ("verifier" (kiai-team-role-text review-base))
+                ("judge" (kiai-autopilot-judge-role-text review-base))
                 ("reviewer" (format "You are the reviewer. Review the changes in this worktree against commit `%s` (run `git diff %s`). Look for bugs, missing tests and divergence from the design. Write the review to `REVIEW.md` and record each real problem with `memory_add` (kind=issue). Do not rewrite the implementation." review-base review-base))
                 (_ "You are a developer on this project.")))
              (s (format "# kiAI task %s: %s\n\nYou are working inside kiAI, a development environment where a human and several AI agents (Claude, Codex, Gemini) share one project. Role: **%s**. %s\n\n## Your task\n%s\n"
@@ -1051,6 +1057,7 @@ Role, task, upstream work, project memory and the working agreement."
   (when-let* ((tk (kiai-kernel--task id)))
     (kiai-kernel--fire-hook "task.failed" (list :task tk)))
   (kiai-team-check-ended id)
+  (kiai-autopilot-task-ended id)
   (kiai-kernel--after-finish id))
 
 (defun kiai-kernel--run-turn (id prompt display)
@@ -1136,6 +1143,7 @@ is a one-liner."
       (kiai-kernel--fire-hook (pcase status ("done" "task.done") ("failed" "task.failed") (_ "task.stopped"))
                               (list :task tk))
       (kiai-team-check-ended id)
+      (kiai-autopilot-task-ended id)
       (kiai-team-maybe-verify id)
       (kiai-kernel--after-finish id))))
 
@@ -2013,6 +2021,11 @@ Call CALLBACK with nil, or with the error."
     ("compare.create"
      (kiai-kernel-create-compare (kiai-kernel--need p :prompt) (kiai-kernel--str p :title)
                                  (kiai-kernel--strings (plist-get p :agents)) (kiai-kernel--opt p :test)))
+    ("auto.start"
+     (kiai-autopilot-start (kiai-kernel--need p :goal) :agent (kiai-kernel--str p :agent)
+                           :merge (kiai-kernel--str p :merge) :rounds (plist-get p :rounds)))
+    ("auto.list" (kiai-autopilot-runs))
+    ("auto.stop" (kiai-autopilot-stop (kiai-kernel--need p :id)) (list :ok t))
     ("claims.list" (vconcat (kiai-team-claims)))
     ("claim.add" (kiai-team-claim (kiai-kernel--str p :who) (kiai-kernel--need p :what)))
     ("claim.release" (kiai-team-release (kiai-kernel--need p :id)) (list :ok t))
@@ -2118,6 +2131,7 @@ Call CALLBACK with nil, or with the error."
   (kiai-kernel--memory-reload)
   (kiai-kernel--load-state)
   (kiai-team-load)
+  (kiai-autopilot-load)
   (kiai-kernel--listen)
   (kiai-kernel--write-file (kiai-kernel--run-file "pid") (number-to-string (emacs-pid)))
   ;; Stopped by `shutdown' or a signal (logout, kill): kill-emacs-hook runs.

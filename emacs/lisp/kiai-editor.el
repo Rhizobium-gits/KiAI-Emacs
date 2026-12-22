@@ -70,6 +70,7 @@ Only projects that already have a .kiai folder; nothing is asked."
     ("Ask about the selection..." kiai-ask)
     ("Plan..." kiai-plan)
     ("Compare agents..." kiai-compare)
+    ("Autopilot..." kiai-autopilot "Take a goal to a merged pull request: issue, work, checks, review, merge")
     ("Answer a question" kiai-answer)
     "---"
     ("Memory" kiai-memory)

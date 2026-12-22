@@ -207,16 +207,21 @@ A claim made by a task ends with the task; this is where it is dropped."
                                               (or (member (plist-get x :status) kiai-team--busy)
                                                   (equal (plist-get x :base) head))))
                              kiai-kernel--tasks)))
-      (kiai-kernel--update id :check "pending")
-      (kiai-kernel-create-task
-       :title (format "%s: %s" (kiai-t "Verify") (plist-get tk :title))
-       :role "verifier" :agent agent :depends_on (vector id) :parent id
-       :group (plist-get tk :group)
-       :prompt (format "Verify the work of task %s, \"%s\", done by %s. Its request was:\n\n%s\n\n%s"
-                       id (plist-get tk :title) (plist-get tk :agent)
-                       (kiai-kernel--head (plist-get tk :prompt) 1500)
-                       (kiai-team--test-line))
-       :start t))))
+      (kiai-team-verify id agent))))
+
+(defun kiai-team-verify (id agent)
+  "Start a check of task ID by AGENT; return the new task."
+  (let ((tk (kiai-kernel--task id)))
+    (kiai-kernel--update id :check "pending")
+    (kiai-kernel-create-task
+     :title (format "%s: %s" (kiai-t "Verify") (plist-get tk :title))
+     :role "verifier" :agent agent :depends_on (vector id) :parent id
+     :group (plist-get tk :group)
+     :prompt (format "Verify the work of task %s, \"%s\", done by %s. Its request was:\n\n%s\n\n%s"
+                     id (plist-get tk :title) (plist-get tk :agent)
+                     (kiai-kernel--head (plist-get tk :prompt) 1500)
+                     (kiai-team--test-line))
+     :start t)))
 
 (defun kiai-team-role-text (base)
   "What the verifier is told about its role; BASE is where the work began."

@@ -30,7 +30,7 @@
 (require 'kiai-editor)
 
 (defconst kiai-i18n-tests--sources
-  '("kiai.el" "kiai-flow.el" "kiai-kernel.el" "kiai-local.el" "kiai-team.el" "kiai-base.el" "kiai-cli.el" "kiai-mcp.el"
+  '("kiai.el" "kiai-flow.el" "kiai-kernel.el" "kiai-local.el" "kiai-team.el" "kiai-autopilot.el" "kiai-base.el" "kiai-cli.el" "kiai-mcp.el"
     "lisp/kiai-doctor.el" "lisp/kiai-editor.el")
   "The files whose texts go through `kiai-t'.")
 
