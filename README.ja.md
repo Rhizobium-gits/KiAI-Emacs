@@ -1,0 +1,267 @@
+# kiAI Emacs
+
+[English](README.md) | 日本語
+
+![kiAI Emacs：プロジェクトのボードと、同じ依頼に対する Claude と Codex の比較](docs/screenshot.png)
+
+kiAI Emacs は GNU Emacs のディストリビューションです（Doom Emacs や Spacemacs と同じ種類）。人と複数の AI エージェント（Claude・Codex・Gemini など）が、同じプロジェクトを分担して進めるためのものです。
+
+- **見た目と操作は GNU Emacs と同じです。** 起動画面・配色・書体・ツールバー・キーは GNU Emacs のままです。kiAI が足すのは `C-c k` の下のコマンドと、メニューバーの Tools → kiAI だけです。
+- **書かれている言語も Emacs と同じです。** すべて Emacs Lisp で、エージェントを動かすカーネルも Emacs Lisp です。ほかに macOS のアプリを起動するための小さな C のプログラムが 1 つあります。Emacs 本体には手を加えません。
+
+エージェントには ACP（Agent Client Protocol）でつなぎます。タスクごとに専用の git worktree を渡し、決めたことや結果を「記憶」に残して、次のエージェントへ引き継ぎます。
+
+## 入れ方（macOS）
+
+```
+scripts/make-app.sh --install     # /Applications/kiAI Emacs.app ができる
+```
+
+| 項目 | 中身 |
+|---|---|
+| もとにする Emacs | `/Applications/Emacs.app`（[emacsformacosx.com](https://emacsformacosx.com) のもの、Emacs 30 以上）を写して使う。別の場所にあるときは `EMACS_APP=/path/to/Emacs.app` |
+| できるもの | その GNU Emacs を kiAI の Emacs Lisp で起動するアプリ。アイコンは Emacs のまま。名前は kiAI Emacs |
+| 初回の起動 | この Mac 用の署名だけで、Apple の公証はしていない。macOS が開くのを止めたときは、システム設定 → プライバシーとセキュリティ で「このまま開く」を選ぶ |
+| `--dev` | Emacs Lisp を写さず、このリポジトリの `emacs/` を指す。Lisp を直したら、次の起動で反映される |
+| 置き場所 | `/Applications`（書き込めないときは `~/Applications`）。`--install=DIR` で別の場所に |
+| `kiai` コマンド | `Contents/MacOS/bin/kiai`。端末から使うときは `ln -s "/Applications/kiAI Emacs.app/Contents/MacOS/bin/kiai" /opt/homebrew/bin/kiai` のように PATH の通った場所に置く（リポジトリの `bin/kiai` でもよい） |
+
+開き方:
+
+| やり方 | 中身 |
+|---|---|
+| kiAI Emacs.app を開く | GNU Emacs の起動画面 |
+| `kiai edit FILE…` | ファイルやフォルダを kiAI Emacs.app で開く。起動していればその窓で |
+| `kiai edit -t FILE…` | この端末の中で開く（`emacs -nw`） |
+| `emacs --init-directory=emacs/` | アプリを作らずに、手元の Emacs で kiAI Emacs として起動する |
+
+自分の Emacs に `kiai.el` だけを足すこともできます。
+
+```elisp
+;; ~/.emacs
+(add-to-list 'load-path "~/kiai-emacs/emacs")
+(autoload 'kiai "kiai" nil t)
+(autoload 'kiai-command-map "kiai" nil t 'keymap)
+(keymap-global-set "C-c k" 'kiai-command-map)
+```
+
+## GNU Emacs との違い
+
+| 項目 | kiAI Emacs | GNU Emacs |
+|---|---|---|
+| 設定ファイル | `~/.kiai/init.el`（初回の起動で、例をコメントにした形で作られる。`C-c k ,` で開く） | `~/.emacs` か `~/.emacs.d/init.el` |
+| `M-x customize` の保存先 | `~/.kiai/custom.el` | 設定ファイルの中 |
+| 履歴・自動保存・パッケージ | `~/.kiai/emacs/` | `~/.emacs.d/` |
+| キー | `C-c k` を足すだけ。ほかのキーは変えない | |
+| メニュー | Tools → kiAI を足す | |
+| モード行 | エージェントにつないでいるとき、右端に状態の印と数（例 `●1 ◉2`） | |
+| ほかの全部 | GNU Emacs のまま（テーマ・書体・ツールバー・起動画面・既定の動き） | |
+
+`~/.emacs` と `~/.emacs.d` は読まないので、ふだんの Emacs の設定とは混ざりません。kiAI Emacs で使いたい設定は `~/.kiai/init.el` に書きます（中身はふつうの Emacs Lisp です）。
+
+`.kiai` フォルダのあるプロジェクトのファイルを開くと、裏でカーネルにつなぎます（何も聞きません。止めるには `(setq kiai-auto-connect nil)`）。
+
+## キー
+
+`C-c k` の下（`kiai-command-map`。`C-c k C-h` で一覧）:
+
+| キー | コマンド | |
+|---|---|---|
+| `k` | `kiai` | ボード |
+| `b` | `kiai-sidebar-toggle` | サイドバー（全プロジェクトのタスクと状態） |
+| `j` | `kiai-next-attention` | 次に自分が見るべきものへ（続けて `j`） |
+| `g` | `kiai-goto` | タスクを選んで開く |
+| `i` | `kiai-quick` | いまの場所について聞く窓（もう一度押すとしまう） |
+| `t` | `kiai-new-task` | 新しいタスク |
+| `a` | `kiai-ask` | 選んだ範囲（なければ今のファイル）を添えてタスクにする |
+| `p` | `kiai-plan` | 目標を 設計 → 実装 → レビュー のタスクに分ける |
+| `c` / `C` | `kiai-compare` / `kiai-show-compare` | 同じ依頼を複数のエージェントへ / その結果 |
+| `o` | `kiai-show-task` | タスクを開く |
+| `s` | `kiai-send` | 作業中のタスクに続きを送る |
+| `y` | `kiai-answer` | エージェントの許可の求めに答える |
+| `=` | `kiai-diff` | 差分 |
+| `m` / `/` / `r` | `kiai-memory` / `kiai-memory-search` / `kiai-memory-record` | 記憶の一覧・検索・記録 |
+| `e` | `kiai-extensions` | このプロジェクトの拡張（`.kiai/ext/`） |
+| `d` / `,` | `kiai-doctor` / `kiai-open-user-init` | 点検・自分の設定 |
+
+ボードとタスクのバッファでは 1 文字で操作できます（`RET` 開く、`n`/`p` 移動、`s` 続き、`S` 再開、`k` 止める、`D` 消す、`a` 取り込み、`=` 差分、`f` worktree、`y` 許可、`g` 再読み込み）。どのモードでも `C-h m` で一覧が出ます。
+
+Command キーの組み合わせ（`s-j` `s-b` `s-i` など）も使いたいときは、`~/.kiai/init.el` に `(kiai-setup-keys)` と書きます。書かなければ何も変わりません。
+
+## 状態の印
+
+サイドバー・ボード・モード行で同じ印を使います。
+
+| 印 | 意味 |
+|---|---|
+| `●` | あなたの答えを待っている（許可の求め） |
+| `◐` | 作業中 |
+| `◌` | 順番待ち |
+| `◉` | 終わった・まだ見ていない |
+| `✕` | 失敗した・まだ見ていない |
+| `○` | することなし |
+
+エージェントが許可を求めたときや作業を終えたときは、macOS の通知で知らせます（既定では Emacs が前にないときだけ。`kiai-notify` で変える）。
+
+## バッファ
+
+| バッファ | モード | 中身 |
+|---|---|---|
+| `*kiai: <名前>*` | `kiai-board-mode` | エージェント・役割・記憶の件数、確認待ち、タスク。計画と比較は依存関係の木で表示 |
+| `*kiai-sidebar*` | `kiai-sidebar-mode` | つないでいる全プロジェクトのタスクを、急ぐものから順に |
+| `*kiai: <ID> <題>*` | `kiai-task-mode` | 依頼・エージェントの発言・道具の使用・計画。作業中は追記されていく。`TAB` で道具の出力や思考を開閉 |
+| `*kiai-compose: …*` | `kiai-compose-mode` | 依頼を書く場所（message-mode と同じ形）。`C-c C-c` で送り、`C-c C-k` でやめる |
+| `*kiai-compare: <ID>*` | `kiai-compare-mode` | 同じ依頼に対する各エージェントの結果。テスト・時間・差分・トークン・最終報告を並べる |
+| `*kiai-memory: <名前>*` | `kiai-memory-mode` | 判断・課題・実験・調査・メモ。`RET` で記録の Markdown ファイルそのものを開く |
+| `*kiai-diff: <ID>*` | `diff-mode` | タスクの差分。`RET` でそのファイルへ飛べる |
+
+## できること
+
+| 機能 | 中身 |
+|---|---|
+| 計画 | 目標から「設計 → 実装 → レビュー」などのタスクを作り、順につなぐ。前のタスクのブランチと最終報告が次へ渡る。分担そのものを統括役（lead）に任せることもできる |
+| タスク | 1 つの仕事を 1 体のエージェントへ渡す。タスクごとに worktree とブランチ `kiai/<id>-…` ができ、1 往復ごとに自動でコミットされる。終わったら今のブランチへ squash で取り込める |
+| 比較 | 同じ依頼を複数のエージェントへ。各 worktree で確認コマンド（設定の `:test`）を走らせ、結果を並べる。比較の結果は「実験」として記憶に残る |
+| 記憶 | 判断（理由つき）・課題・実験・調査・メモを、`.kiai/memory/<種類>/<ID>.md` に 1 件 1 ファイルで保存する。コードと一緒にコミットできる。エージェントは作業中に自分で検索し、記録する |
+| 許可 | エージェントが許可を求めると、印 `●` と通知で知らせる。`y` で選択肢（許可・常に許可・拒否）から選ぶ。設定で `:permissions "allow"` にすると自動で許可 |
+| 拡張 | `.kiai/ext/*.el`。エージェントも提案できる（下） |
+
+## 拡張（Emacs Lisp）
+
+プロジェクトの `.kiai/ext/*.el` は、そのプロジェクトにつないだときに読み込まれます。初回は読み込むかどうか聞かれます。`kiai-trusted-projects` に入れたプロジェクトは聞かれません。
+
+```elisp
+;; 失敗したタスクを課題として記憶に残す
+(add-hook 'kiai-task-failed-functions
+          (lambda (event)
+            (let ((task (plist-get event :task)))
+              (kiai-memory-add "issue" (concat "失敗: " (plist-get task :title))
+                                (or (plist-get task :error) "")))))
+
+;; M-x で呼べるコマンド
+(defun kiai-nightly-review ()
+  "Ask the reviewer to look at today's commits."
+  (interactive)
+  (kiai-create-task "今日のコミットをレビューして" :title "夜のレビュー" :role "reviewer"))
+```
+
+| 種類 | 名前 |
+|---|---|
+| フック（引数はイベントの plist） | `kiai-task-created-functions` `kiai-task-done-functions` `kiai-task-failed-functions` `kiai-task-stopped-functions` `kiai-memory-added-functions` `kiai-compare-done-functions` `kiai-permission-functions` |
+| 関数 | `kiai-root` `kiai-tasks` `kiai-create-task` `kiai-memory-add` `kiai-memory-update` `kiai-call`（カーネルの任意のメソッド） |
+
+エージェントは MCP の `extension_write` で拡張を提案できます。提案はファイルとして `.kiai/ext/` に置かれ、Emacs にそのファイルが開きます。中身を読み（直してもよい）、`C-c C-c` で読み込むか、`C-c C-k` で断ります。受け入れるまでは何も動きません。カーネルは拡張を実行しません。
+
+## しくみ
+
+```
+  kiAI Emacs（kiai.el）        kiai CLI（kiai-cli.el）     エージェントの MCP（kiai-mcp.el）
+           \                          |                          /
+            └────── Unix ソケット（JSON-RPC、1 行 1 件）─────────┘
+                                      |
+                   カーネル（kiai-kernel.el を動かす Emacs、画面なし）
+             ┌──────────────┬─────────┴──────┬──────────────┐
+          タスクと計画     ACP クライアント    git worktree       記憶
+                             |       |       |
+             claude-agent-acp   codex exec --json   gemini --acp
+```
+
+- カーネルは、画面を持たない Emacs（`emacs --batch`）が `kiai-kernel.el` を動かしたものです。プロジェクトごとに 1 つ立ち上がり、Emacs を閉じても動き続けます（`kiai stop` で止まる）。
+- `kiai` コマンドも、エージェントに渡す MCP サーバーも、同じように画面のない Emacs で動きます。
+- エージェントとの接続は ACP です。ACP を話すエージェントなら、設定に足すだけで加わります。
+- Codex は ACP を話さないため、カーネルが手元の Codex CLI（`codex exec --json`）を動かして ACP の形に直します。ログインとモデルは手元の Codex のままです。
+- 実行時のデータ（タスク・会話・worktree・ソケット）は `~/.kiai/` に置きます。プロジェクトの知識（記憶・拡張・設定）はリポジトリの `.kiai/` に置きます。
+
+## エージェントの準備
+
+| エージェント | 必要なもの |
+|---|---|
+| Claude | `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`。ログインは Claude Code のもの |
+| Codex | Codex CLI（ChatGPT.app 同梱のもの、または `npm i -g @openai/codex`）にログイン済みであること。場所は `KIAI_CODEX` でも指定できる |
+| Gemini | Gemini CLI を入れ、ターミナルで一度 `gemini` を起動してログイン |
+
+`M-x kiai-doctor`（`C-c k d`）か `kiai doctor` で、それぞれの準備ができているかを確かめられます。
+
+設定は `~/.kiai/config.eld` か `<repo>/.kiai/config.eld` に、Emacs Lisp の plist で書きます。書いた項目だけが既定の値に重なります（後のファイルが優先）。
+
+```elisp
+(:test "python3 -m unittest -q"     ; 比較で各 worktree に走らせる
+ :max-parallel 4                     ; 同時に動かすタスクの数
+ :roles (:architect "claude" :implementer "codex"
+         :researcher "gemini" :reviewer "claude")
+ :agents (:claude (:permissions "ask"     ; ask: 人が決める / allow: 自動で許可
+                   :mode "acceptEdits")   ; ACP のセッションモード（任意）
+          :myagent (:command "/path/to/agent"   ; ACP を話す任意のエージェント
+                    :args ("--acp")
+                    :env (:MY_TOKEN_FILE "~/.config/myagent"))))
+```
+
+## CLI（Emacs の外から）
+
+```
+kiai edit FILE / edit -t FILE
+kiai doctor                       git・エディタ・各エージェントの準備ができているか
+kiai up / stop / status
+kiai plan "ストップワードの除外を CLI に足す"
+kiai task "README を英訳" --agent gemini --role researcher
+kiai compare "wordfreq を 2 倍速く" --agents claude,codex --test "python3 -m unittest"
+kiai log ID / diff ID / send ID "続き" / adopt ID
+kiai wait ID --until done         成功するまで待つ（0: 成功 1: 失敗か中止 2: 時間切れ）
+kiai mem search "タイブレーク" / mem brief
+kiai watch
+```
+
+`kiai help` で全部の一覧が出ます。
+
+## エージェントが使える道具（MCP `kiai`）
+
+`project_brief` `memory_search` `memory_get` `memory_add` `memory_update` `task_list` `task_get` `task_create` `extension_list` `extension_write` `notify_human`
+
+## 構成
+
+| 場所 | 中身 |
+|---|---|
+| `emacs/early-init.el` `emacs/init.el` | kiAI Emacs の起動（`emacs --init-directory=emacs/` で動く） |
+| `emacs/kiai.el` | エージェントの画面（ボード・タスク・比較・記憶・依頼の作成・拡張の受け入れ）。単独のパッケージとしても使える |
+| `emacs/kiai-flow.el` | サイドバー・次に見るもの・聞く窓 |
+| `emacs/kiai-base.el` | 共通の部品（ソケットの場所・JSON・カーネルの起動） |
+| `emacs/kiai-kernel.el` | カーネル（タスク・計画・比較・許可・ACP・Codex・記憶・git） |
+| `emacs/kiai-mcp.el` | エージェント向け MCP サーバー |
+| `emacs/kiai-cli.el` `bin/kiai` | `kiai` コマンド |
+| `emacs/lisp/` | `C-c k` とメニュー（`kiai-editor.el`）、点検（`kiai-doctor.el`） |
+| `emacs/test/` | ERT |
+| `macos/` | kiAI Emacs.app の起動プログラム（`launcher.c`）と About の文面 |
+| `scripts/make-app.sh` | kiAI Emacs.app を作る |
+| `scripts/fake-agent.py` | AI を使わずに ACP を話す、試験用のエージェント |
+
+試験:
+
+```
+cd emacs
+emacs -Q --batch -L . -l test/kiai-kernel-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-editor-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-flow-tests.el -f ert-run-tests-batch-and-exit
+KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
+```
+
+`kiai-kernel-tests.el` の最後の試験は、本物のカーネルを一時的なリポジトリで立ち上げ、`scripts/fake-agent.py` を相手にタスクと許可の流れを通します（AI は使いません）。
+
+## 0.3 からの移行
+
+| 項目 | 0.4 |
+|---|---|
+| 設定 | `config.toml` は読まない。同じ場所の `config.eld` に書き直す（`kiai doctor` が知らせる） |
+| カーネル | Rust から Emacs Lisp へ。タスク・会話・worktree・記憶はそのまま引き継ぐ |
+| 見た目 | kiAI のテーマ・書体・起動画面・アイコンはなくした。GNU Emacs のまま |
+| キー | Command キーの組み合わせは `(kiai-setup-keys)` と書いたときだけ |
+
+## 配布するときの注意
+
+kiAI Emacs.app には GNU Emacs（GPL 3.0 以降）がそのまま入っています。kiAI Emacs.app を人に渡すことは GNU Emacs を配布することになるので、GPL に従ってソースコードを入手できるようにする必要があります。kiAI Emacs.app の About には、GNU Emacs と emacsformacosx.com の出どころを書いています。
+
+## まだないもの
+
+- Apple の公証（Developer ID の署名）。いまは macOS が開くのを止めることがある
+- macOS 以外（Linux・Windows）のアプリ。Lisp の部分は `emacs --init-directory=emacs/` で動く
+- 再起動をまたいだ会話の再開（いまは前回の最終報告を添えて、新しいセッションを開く）
+- MELPA への登録
