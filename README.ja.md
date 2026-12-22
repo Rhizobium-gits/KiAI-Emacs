@@ -90,6 +90,7 @@ scripts/make-app.sh --install     # /Applications/kiAI Emacs.app ができる
 | `c` / `C` | `kiai-compare` / `kiai-show-compare` | 同じ依頼を複数のエージェントへ / その結果 |
 | `A` | `kiai-autopilot` | 目標からマージまで、人の手なしで（自動運転） |
 | `R` | `kiai-review-pull-request` | プルリクエストをレビューしてコメントする |
+| `B` | `kiai-brain-search` | 自分のノートを探す |
 | `o` | `kiai-show-task` | タスクを開く |
 | `s` | `kiai-send` | 作業中のタスクに続きを送る |
 | `y` | `kiai-answer` | エージェントの許可の求めに答える |
@@ -143,6 +144,7 @@ Command キーの組み合わせ（`s-j` `s-b` `s-i` など）も使いたいと
 | 宣言 | エージェント・人・kiAI の外の AI が「これをやる」を `.kiai/claims.md` に残し、同じ仕事を二重にしない（下） |
 | 自動運転 | `kiai auto "目標"` で、issue・作業・確認と直し・コミット・プルリクエスト・判定・squash マージまで。各段は手のあいた向いているエージェントへ（下） |
 | プルリクエストのレビュー | `kiai review 番号` で、誰が出したプルリクエストでもエージェントがレビューし、そこにコメントする。自動運転の確認と判定もプルリクエストに載る。新しいものを裏でレビューすることもできる（下） |
+| 自分のノート | `:brain` に Obsidian の保管庫などのフォルダを書くと、指定したエージェントがそのノートを探して読める（読むだけ）。既定ではこの Mac のモデルだけで、ノートは Mac の外に出ない（下） |
 
 ## 拡張（Emacs Lisp）
 
@@ -305,6 +307,26 @@ kiai review list
 
 kiAI が GitHub に載せる文には、ホームフォルダのパスを出しません（その下のパスは `~` で書きます）。
 
+### 自分のノート
+
+`:brain` に自分のノートのフォルダを書くと、指定したエージェントが、プロジェクトの外で自分が知っていること（決めたこと・好み・前に試したこと）を使えます。読むのは Markdown のファイル（どの下のフォルダでも `*.md`）だけで、書き込みはしません。`.obsidian` や `.trash` のように名前が点で始まるフォルダは読みません。
+
+```elisp
+(:brain (:paths ("~/Documents/Obsidian Vault" "~/.mnemo/brain")
+         :agents ("local")   ; 読めるエージェント。"all" ならすべて
+         :limit 5))          ; 1 回の検索で返すノートの数
+```
+
+指定したエージェントには道具が 2 つ増えます。`brain_search` は言葉に合うノートを合う順に、合った行と一緒に返します。`brain_read` はノートを 1 つ読みます（検索が返した名前か、Obsidian のリンク `[[ノート]]` の名前で）。指定していないエージェントには渡さず、呼んでも断ります。`:agents` の既定は `("local")` で、ノートを読むのはこの Mac のモデルだけです。`"claude"` などの名前を足すまで、ノートはクラウドのモデルに送られません。`:builtin "local"` の自作エージェントもローカルとして扱います。
+
+検索は索引を作らず、そのつどノートを読みます。言葉はタイトルと本文で数え、大文字と小文字は区別しません。日本語は言葉の間に空白がないので、2 文字ずつの組でも数えます（`発酵温度` で「発酵の温度」と書いたノートが見つかります）。作ったときの Mac では、5,000 個（20 MB）のノートの検索が約 0.5 秒でした。
+
+自分で探すときは `C-c k B`（`M-x kiai-brain-search`）。合ったノートを `grep` と同じ形で並べ、RET でその行を開きます。
+
+```sh
+kiai brain "天然酵母 温度"
+```
+
 `M-x kiai-doctor`（`C-c k d`）か `kiai doctor` で、それぞれの準備ができているかを確かめられます。
 
 設定は `~/.kiai/config.eld` か `<repo>/.kiai/config.eld` に、Emacs Lisp の plist で書きます。書いた項目だけが既定の値に重なります（後のファイルが優先）。
@@ -337,6 +359,7 @@ kiai claims / claim "内容" --who 名前 / release ID
 kiai auto "目標" [--agent A] [--merge ai|human] [--rounds N]
 kiai auto list / auto log ID / auto stop ID
 kiai review 番号 [--agent A] / review list
+kiai brain "言葉" [--limit N]     自分のノートを探す（読むだけ）
 kiai watch
 ```
 
@@ -346,7 +369,7 @@ kiai watch
 
 ## エージェントが使える道具（MCP `kiai`）
 
-`project_brief` `memory_search` `memory_get` `memory_add` `memory_update` `task_list` `task_get` `task_create` `claim` `release` `extension_list` `extension_write` `notify_human`
+`project_brief` `memory_search` `memory_get` `memory_add` `memory_update` `task_list` `task_get` `task_create` `claim` `release` `extension_list` `extension_write` `notify_human`。`:brain` で指定したエージェントには `brain_search` `brain_read` も。
 
 ## 構成
 

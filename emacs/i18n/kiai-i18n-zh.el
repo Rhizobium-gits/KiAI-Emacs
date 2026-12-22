@@ -358,6 +358,7 @@
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
+ ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -372,6 +373,7 @@
  ;; :verify \"auto\"          ; 谁来检查完成的工作：auto（这台 Mac 上的模型）、某个代理，或 off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: 由谁决定合并（ai 或 human），修正轮数
  ;; :review (:watch nil :every 10)  ; t：每 10 分钟审查 GitHub 上新的拉取请求
+ ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 你自己的笔记（只读），以及可以读取它们的智能体
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 由你决定 / allow: 总是允许
  ;;                   :mode \"acceptEdits\"))   ; ACP 会话模式
@@ -964,7 +966,25 @@
  "%s 中的问题：%s"
 
  "The fix changed nothing; asking again, with the implementer's answer"
- "修复没有带来任何更改；附上负责实现的智能体的回答，再问一次")
+ "修复没有带来任何更改；附上负责实现的智能体的回答，再问一次"
+
+ "Search your notes: "
+ "搜索笔记："
+
+ "Notes that match \"%s\""
+ "与“%s”匹配的笔记"
+
+ "No notes match."
+ "没有匹配的笔记。"
+
+ "No notes are set: add :brain (:paths (\"~/Notes\")) to config.eld"
+ "尚未设置笔记：请在 config.eld 中加入 :brain (:paths (\"~/Notes\"))"
+
+ "Search my notes..."
+ "搜索我的笔记..."
+
+ "Search your own notes (Obsidian or another folder), read only"
+ "搜索你自己的笔记（Obsidian 或其他文件夹），只读")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

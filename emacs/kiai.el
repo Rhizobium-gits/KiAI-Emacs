@@ -54,11 +54,13 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'seq)
 (require 'subr-x)
 (require 'project)
 (require 'kiai-base)
 (require 'tabulated-list)
 (require 'diff-mode)
+(require 'grep)
 
 (declare-function kiai--key-for "kiai-flow")
 
@@ -2214,6 +2216,32 @@ AGENT and ROLE are strings; AFTER is a list of task ids."
 
 ;;;; Command map
 
+(defvar kiai-brain-search-history nil "Your searches of your notes.")
+
+;;;###autoload
+(defun kiai-brain-search (query)
+  "Search your own notes (the brain, :brain in config.eld) for QUERY.
+The notes that match are listed best first, as `grep' lists what it
+finds: RET opens one at the line that matched, and \[next-error]
+goes to the next.  Your notes are only read."
+  (interactive (list (read-string (kiai-t "Search your notes: ") nil 'kiai-brain-search-history)))
+  (let ((hits (kiai--call (kiai--conn t) "brain.search" (list :query query))))
+    (with-current-buffer (get-buffer-create "*kiAI brain*")
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (setq default-directory (expand-file-name "~/"))
+        (insert (kiai-t "Notes that match \"%s\"" query) "\n\n")
+        (if (= (length hits) 0)
+            (insert (kiai-t "No notes match.") "\n")
+          (seq-doseq (h hits)
+            (let ((title (plist-get h :title)) (path (plist-get h :path)))
+              (insert (format "%s:%d:%s%s\n" (abbreviate-file-name path) (plist-get h :line)
+                              (if (equal title (file-name-base path)) "" (concat title " — "))
+                              (plist-get h :snippet))))))
+        (grep-mode)
+        (goto-char (point-min)))
+      (display-buffer (current-buffer)))))
+
 (defvar-keymap kiai-command-map
   :doc "kiAI commands.  Bind it with (keymap-global-set \"C-c k\" \\='kiai-command-map)."
   :prefix 'kiai-command-map
@@ -2232,7 +2260,8 @@ AGENT and ROLE are strings; AFTER is a list of task ids."
   "o" #'kiai-show-task
   "C" #'kiai-show-compare
   "A" #'kiai-autopilot
-  "R" #'kiai-review-pull-request)
+  "R" #'kiai-review-pull-request
+  "B" #'kiai-brain-search)
 
 (provide 'kiai)
 

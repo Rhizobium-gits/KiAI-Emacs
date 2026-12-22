@@ -359,6 +359,7 @@
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
+ ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -373,6 +374,7 @@
  ;; :verify \"auto\"          ; qui vérifie le travail terminé : auto (le modèle de ce Mac), un agent, ou off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto : qui décide de fusionner (ai ou human), tours de corrections
  ;; :review (:watch nil :every 10)  ; t : relire les nouvelles pull requests de GitHub toutes les 10 minutes
+ ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; vos notes, en lecture seule, pour ces agents
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: vous décidez / allow: toujours
  ;;                   :mode \"acceptEdits\"))   ; mode de session ACP
@@ -965,7 +967,25 @@
  "Problèmes dans %s : %s"
 
  "The fix changed nothing; asking again, with the implementer's answer"
- "La correction n'a rien modifié ; nouvelle demande, avec la réponse de l'agent d'implémentation")
+ "La correction n'a rien modifié ; nouvelle demande, avec la réponse de l'agent d'implémentation"
+
+ "Search your notes: "
+ "Chercher dans vos notes : "
+
+ "Notes that match \"%s\""
+ "Notes qui correspondent à « %s »"
+
+ "No notes match."
+ "Aucune note ne correspond."
+
+ "No notes are set: add :brain (:paths (\"~/Notes\")) to config.eld"
+ "Aucune note n'est configurée : ajoutez :brain (:paths (\"~/Notes\")) à config.eld"
+
+ "Search my notes..."
+ "Chercher dans mes notes..."
+
+ "Search your own notes (Obsidian or another folder), read only"
+ "Chercher dans vos propres notes (Obsidian ou un autre dossier), en lecture seule")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

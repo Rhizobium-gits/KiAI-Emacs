@@ -107,6 +107,9 @@ Its design is guided by these rules:
 - **Reviews of pull requests.** `kiai review N` has an agent review any pull
   request and post the review on it; the autopilot posts its checks and its
   judge there too. Optionally, new pull requests are reviewed as they come.
+- **Your notes.** With `:brain`, agents can search and read your own notes (an
+  Obsidian vault, or any folder of Markdown), read only. By default only the
+  model on your Mac may, so the notes do not leave it.
 
 
 # Prerequisites
@@ -183,6 +186,7 @@ background. Everything else starts from `C-c k`:
 | `C-c k c` | `kiai-compare` | The same prompt to several agents |
 | `C-c k A` | `kiai-autopilot` | A goal to a merged pull request, without you |
 | `C-c k R` | `kiai-review-pull-request` | Review a pull request and comment on it |
+| `C-c k B` | `kiai-brain-search` | Search your own notes |
 | `C-c k b` | `kiai-sidebar-toggle` | Every project and task, most urgent first |
 | `C-c k j` | `kiai-next-attention` | Go to what needs you next (repeat with `j`) |
 | `C-c k i` | `kiai-quick` | Ask about where you are |
@@ -437,6 +441,40 @@ kiai review list
 What kiAI posts on GitHub never names your home folder: paths under it are
 written with `~`.
 
+### Your notes
+Point `:brain` at the folders where you keep your own notes, and the agents you
+name can use what you know outside the project: what you decided, what you
+prefer, what you tried before. kiAI reads Markdown files only (`*.md`, in any
+subfolder) and never writes to them. Folders whose names start with a dot, such
+as `.obsidian` and `.trash`, are left out.
+
+```elisp
+(:brain (:paths ("~/Documents/Obsidian Vault" "~/.mnemo/brain")
+         :agents ("local")   ; who may read them; "all" for every agent
+         :limit 5))          ; notes in an answer to a search
+```
+
+The agents named get two tools: `brain_search` finds the notes that match some
+words, best first, with the line that matched; `brain_read` reads one, by the
+name the search gave or by the name of an Obsidian link (`[[Note]]`). An agent
+that is not named does not get them, and is refused if it calls them. `:agents`
+is `("local")` by default: only the model on your Mac reads your notes, so they
+are not sent to a model in the cloud until you add its name, such as
+`"claude"`. A custom agent with `:builtin "local"` counts as local.
+
+The search needs no index: it reads the notes each time. A word counts in the
+title and in the text, in any case. Japanese, which has no spaces between
+words, also counts by the pairs of characters a word shares with a note, so
+`発酵温度` finds a note that says `発酵の温度`. On the Mac it was written on, a
+search of 5,000 notes (20 MB) takes about half a second.
+
+`C-c k B` (`M-x kiai-brain-search`) searches them yourself: the notes are listed
+as `grep` lists what it finds, and RET opens one at the line that matched.
+
+```sh
+kiai brain "sourdough temperature"
+```
+
 ### Extensions
 `.kiai/ext/*.el` in a project are loaded when you connect to it, if you say
 yes. You are asked once a session, and never for projects in
@@ -483,7 +521,8 @@ declines it. Nothing runs until you accept.
 - Agents get an MCP server named `kiai` with these tools: `project_brief`,
   `memory_search`, `memory_get`, `memory_add`, `memory_update`, `task_list`,
   `task_get`, `task_create`, `claim`, `release`, `extension_list`,
-  `extension_write`, `notify_human`.
+  `extension_write`, `notify_human`; and, for the agents `:brain` names,
+  `brain_search` and `brain_read`.
 - Run-time state (tasks, conversations, worktrees, sockets) lives in
   `~/.kiai/`. What the project knows (memory, extensions, settings) lives in the
   repository's `.kiai/`.
@@ -545,6 +584,7 @@ kiai claims | claim "WHAT" [--who NAME] | release ID
 kiai auto "GOAL" [--agent A] [--merge ai|human] [--rounds N]
 kiai auto list | auto log ID | auto stop ID
 kiai review N [--agent A] | review list
+kiai brain "QUERY" [--limit N]      search your own notes, read only
 kiai watch                          stream the kernel's events
 ```
 

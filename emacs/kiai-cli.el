@@ -58,6 +58,7 @@ USAGE
   kiai auto list | auto log ID | auto stop ID
   kiai review N [--agent A]           review pull request N and post the review on it
   kiai review list
+  kiai brain \"QUERY\" [--limit N]      search your own notes (:brain in config.eld), read only
   kiai claims                         who is doing what (also in .kiai/claims.md)
   kiai claim \"WHAT\" [--who NAME]      say you take WHAT on, so no one does it twice
   kiai release ID                     withdraw claim ID
@@ -344,6 +345,14 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
                 (r (funcall call "review.start" (list :number n :agent (or (kiai-cli--flag "agent") "")))))
            (kiai-cli--out "%s reviewing #%d (task %s); the review goes on the pull request"
                           (plist-get r :agent) (plist-get r :number) (plist-get r :task)))))
+      ("brain"
+       (let ((hs (funcall call "brain.search"
+                          (list :query (kiai-cli--arg 1)
+                                :limit (and (kiai-cli--flag "limit") (string-to-number (kiai-cli--flag "limit")))))))
+         (if (= (length hs) 0) (kiai-cli--out "No notes match.")
+           (seq-doseq (h hs)
+             (kiai-cli--out "%s:%d  %s\n    %s" (abbreviate-file-name (plist-get h :path)) (plist-get h :line)
+                            (plist-get h :title) (plist-get h :snippet))))))
       ("claims"
        (let ((cs (funcall call "claims.list")))
          (if (= (length cs) 0) (kiai-cli--out "Nothing is claimed.")
