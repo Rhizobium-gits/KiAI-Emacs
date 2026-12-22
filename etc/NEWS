@@ -1,0 +1,157 @@
+kiAI Emacs NEWS -- history of user-visible changes.
+
+Copyright (C) 2026 Auralune
+See the end of the file for license conditions.
+
+This file is about kiAI Emacs, a distribution of GNU Emacs.  For the
+changes in GNU Emacs itself, see its own etc/NEWS ('C-h n').
+
+Temporary note:
++++ indicates that README.md and README.ja.md describe the change.
+--- means no change in the README is needed.
+When a change is described in the README, mark it with +++.
+
+The numbers in brackets are pull requests on GitHub.
+
+
+* Changes in kiAI Emacs 0.5 (not released yet)
+
+** Languages
+
++++
+*** The interface is in English by default.
+It is also in Japanese, Chinese, Korean, Spanish, French and German.
+Set 'kiai-language' in Emacs, or ':language' in config.eld for the
+kernel; 'auto' follows the system.  What kiAI says to the agents stays
+in English.  [#15]
+
+** A model on this Mac
+
++++
+*** New agent 'local': a GGUF model run by llama.cpp, with no network.
+It works like the other agents: its own worktree and branch, the same
+permissions and the same project memory.  One llama-server serves every
+project; it starts when a local task needs it and stops after ':idle'
+minutes (15 by default).  'M-x kiai-local-stop' stops it at once.
+Settings are under ':local' in config.eld.  [#17]
+
++++
+*** A local model is asked for its answer when it runs out of room.
+When its steps run out (':steps' 60, ':check-steps' 30), or its
+conversation fills three quarters of ':ctx', the model is asked for its
+answer with no tools.  If the server still says the request does not
+fit, the older tool results are removed and the answer is asked for
+once more.  An error from the server is shown as the server gave it.
+[#26] [#37]
+
+** Checks and claims
+
++++
+*** Finished work is checked by the model on this Mac.
+When a task of Claude, Codex or Gemini ends with changes, a 'verifier'
+task checks it, and leaves 'VERDICT: PASS' or 'VERDICT: FAIL' on the
+task.  The model on this Mac may run the project's ':test' command and
+git commands that only read, without asking you; it runs nothing else,
+and writes no file.
+':verify' says who checks: "auto" (the default), an agent, or "off".
+A check judges the code only, not what kiAI's records say.  [#21] [#36]
+
++++
+*** Claims say who is doing what.
+Running tasks, 'kiai claim', and the MCP tools 'claim' and 'release'
+are written to '.kiai/claims.md', and shown first in the project brief
+the agents read, so no one does the same work twice.  [#21]
+
++++
+*** Commits leave out what tests and builds leave behind.
+New files under '__pycache__/', 'node_modules/' and the like are not
+committed; set the list with ':artifacts'.  [#26]
+
+** Autopilot
+
++++
+*** New command 'kiai auto "GOAL"', and 'C-c k A' in Emacs.
+It takes a goal to a merged pull request: an issue, the work, checks
+and fixes, one Conventional Commit, a pull request, and a squash merge
+when a judge agent agrees.  Each step goes to the agent that is free
+and fits it.  With ':auto (:merge "human")' you merge yourself.
+Without GitHub, the work is squashed into your branch, when your
+checkout is on the base branch and its tracked files are unchanged.
+[#25]
+
+** Reviews of pull requests
+
++++
+*** New command 'kiai review N', and 'C-c k R' in Emacs.
+An agent reviews pull request N, whoever opened it, in a worktree of
+its own, and posts the review on it as a comment.  It is shown the
+diff, and changes nothing.  A review that ends with no verdict is not
+posted, and only the part from the verdict on is posted.  The
+autopilot posts its checks and its judge's decision on its pull
+request too.  [#30] [#42]
+
++++
+*** kiAI itself runs the tests of a reviewed pull request.
+When a review ends with a verdict, kiAI runs the project's ':test' in
+the review's worktree and posts the result above the review: passed,
+or failed with the end of the output, or that no test command is set.
+The reviewer is told it need not run the tests.  [#46]
+
++++
+*** New setting ':review (:watch t)' reviews new pull requests.
+The kernel looks at the open pull requests every ':every' minutes (10
+by default) and reviews each new head, one at a time.  It is off by
+default, because it comments on other people's pull requests.  [#30]
+
+---
+*** What kiAI posts on GitHub writes your home folder as '~'.
+
+
+* Changes in kiAI Emacs 0.4
+
++++
+** kiAI Emacs looks and works like GNU Emacs.
+kiAI's own theme, fonts, splash screen and icon are gone.  It adds the
+prefix 'C-c k', the menu Tools -> kiAI, and a mark in the mode line
+while agents are connected.  Command-key chords are bound only if you
+call '(kiai-setup-keys)'.  [#11]
+
++++
+** Everything is Emacs Lisp.
+The Rust kernel of 0.3 was rewritten in Emacs Lisp, run by Emacs in
+batch mode, and so were the 'kiai' command and the MCP server.  The
+only other code is a small C launcher for the macOS app.  Tasks,
+conversations, worktrees and memory carry over.  [#11]
+
++++
+** Settings moved from 'config.toml' to 'config.eld', an Emacs Lisp plist.
+'kiai doctor' tells you when an old 'config.toml' is still there.  [#11]
+
++++
+** kiAI Emacs is free software under the GNU GPL, version 3 or later.
+[#13]
+
+
+----------------------------------------------------------------------
+This file is part of kiAI Emacs.
+
+kiAI Emacs is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+kiAI Emacs is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with kiAI Emacs.  If not, see <https://www.gnu.org/licenses/>.
+
+
+Local variables:
+coding: utf-8
+mode: outline
+mode: emacs-news
+paragraph-separate: "[ 	]*$"
+end:
