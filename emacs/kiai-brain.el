@@ -210,7 +210,8 @@ Each is a plist with :id, :path, :title, :line, :snippet and :score."
   "The file of NOTE, or nil.
 NOTE is a name as `kiai-brain-match' gives it (ROOT/PATH.md), a path
 inside the brain, or the name of an Obsidian link ([[Name]], with or
-without the brackets, an alias or a heading)."
+without the brackets, an alias or a heading).  When several notes have
+the name, the one with the shortest path is read."
   (let* ((roots (plist-get (kiai-brain-settings) :paths))
          (name (string-trim (or note "")))
          (name (string-trim (string-remove-suffix "]]" (string-remove-prefix "[[" name))))
@@ -222,9 +223,16 @@ without the brackets, an alias or a heading)."
                                 (kiai-brain--inside root (substring name (length prefix)))))
           (cl-loop for root in roots
                    thereis (or (kiai-brain--inside root name) (kiai-brain--inside root (concat name ".md"))))
-          (let ((base (downcase (file-name-base name))))
-            (cdr (cl-find-if (lambda (rf) (equal (downcase (file-name-base (cdr rf))) base))
-                             (kiai-brain--notes roots))))))))
+          ;; Several notes with the name: as Obsidian does, the one with
+          ;; the shortest path.
+          (let* ((base (downcase (file-name-base name)))
+                 (same (seq-filter (lambda (rf) (equal (downcase (file-name-base (cdr rf))) base))
+                                   (kiai-brain--notes roots)))
+                 (rel (lambda (rf) (file-relative-name (cdr rf) (car rf)))))
+            (cdr (car (sort same (lambda (a b)
+                                   (let ((x (funcall rel a)) (y (funcall rel b)))
+                                     (or (< (length x) (length y))
+                                         (and (= (length x) (length y)) (string< x y)))))))))))))
 
 (defun kiai-brain-read-text (note)
   "The answer to an agent that asked for NOTE from the brain."

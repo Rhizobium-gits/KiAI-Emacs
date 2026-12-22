@@ -100,6 +100,10 @@ Return the folder of notes."
                         "[[sourdough#Starter]]" " sourdough "))
           (should (equal (kiai-brain-find name) sour))))
       (should (equal (kiai-brain-find "Projects/Kiai") (expand-file-name "Projects/Kiai.md" dir)))
+      ;; Two notes with one name: the shorter path, as in Obsidian.
+      (kiai-brain-test--write (expand-file-name "archive/2025/Kiai.md" dir) "# old\n")
+      (kiai-brain-test--write (expand-file-name "a/Kiai.md" dir) "# a\n")
+      (should (equal (kiai-brain-find "[[Kiai]]") (expand-file-name "a/Kiai.md" dir)))
       ;; Nothing outside the folders, nor in hidden ones.
       (dolist (name '("../secret.md" "Notes/../secret.md" "secret" ".obsidian/workspace.md"
                       "Notes/.obsidian/workspace.md" "/etc/passwd" "" "workspace"))
