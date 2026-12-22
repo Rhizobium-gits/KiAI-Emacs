@@ -178,7 +178,17 @@ edits land in the worktree, and its commands wait for permission."
                   (funcall wait id4 "done")
                   (should (equal (funcall texts id4 "agent") '("Done: the work is finished.")))
                   (should (cl-some (lambda (s) (string-search "I should look first. Then answer." s))
-                                   (funcall texts id4 "thought")))))
+                                   (funcall texts id4 "thought"))))
+                ;; So is thinking whose </think> comes late, after it began
+                ;; to show as the answer; the report is the answer alone.
+                (let ((id6 (plist-get (kiai-rpc socket "task.create" (list :prompt "late-think-check" :agent "local")) :id)))
+                  (funcall wait id6 "done")
+                  (should (equal (funcall texts id6 "agent") '("Done: the bug is in the sort key.")))
+                  (should (cl-some (lambda (s) (and (string-prefix-p "I should look at the sort key first." s)
+                                                    (string-suffix-p "So the fix is there." s)))
+                                   (funcall texts id6 "thought")))
+                  (should (equal (plist-get (kiai-rpc socket "task.get" (list :id id6)) :summary)
+                                 "Done: the bug is in the sort key."))))
             (kiai-rpc socket "shutdown")
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
