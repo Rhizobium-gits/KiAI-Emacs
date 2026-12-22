@@ -413,6 +413,11 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
         (plist-put s :stats (list :steps 0 :in 0 :new 0 :out 0 :prefill-ms 0 :gen-ms 0 :start (float-time)))
         (plist-put s :recorded 0)
         (plist-put s :wrapping nil)
+        (plist-put s :made-room nil)
+        (when (kiai-local--nearly-full-p s (kiai-local-settings))
+          ;; A new turn in a full conversation: what the tools said in
+          ;; the turns before goes, so this one can use them too.
+          (kiai-local--make-room s 0))
         (cl-incf kiai-local--busy)
         (kiai-local-ensure-server
          (lambda (err)
@@ -445,48 +450,107 @@ CONN is the local agent, SID the session id, TASK the task id; DONE is
 called with (RESULT ERROR) when the turn ends."
   (let* ((st (plist-get s :stats))
          (settings (kiai-local-settings))
-         (limit (plist-get settings (if (kiai-local--checker-p task) :check-steps :steps))))
+         (limit (plist-get settings (if (kiai-local--checker-p task) :check-steps :steps)))
+         (full (kiai-local--nearly-full-p s settings)))
     (cond
      ((plist-get s :wrapping)
       (kiai-local--finish conn sid s done "max_turn_requests"))
      (t
-      (when (>= (plist-get st :steps) limit)
-        ;; Out of steps: one last request, with no tools, for the answer.
-        ;; The tools are still sent, so the prompt cache stays whole.
-        (plist-put s :wrapping t)
-        (plist-put s :messages (append (plist-get s :messages)
-                                       (list (list :role "user" :content (kiai-local--wrap-up-text task limit))))))
+      (when (or full (>= (plist-get st :steps) limit))
+        ;; Out of steps, or of room: one last request, with no tools,
+        ;; for the answer.
+        (kiai-local--wrap-up s task limit full))
       (plist-put st :steps (1+ (plist-get st :steps)))
-      (kiai-local--complete
-       conn sid s settings
-       (lambda (msg err)
+      (kiai-local--ask conn sid s task settings done)))))
+
+(defun kiai-local--ask (conn sid s task settings done)
+  "Ask the model of session S for its next message, and act on it.
+CONN is the local agent, SID the session id, TASK the task id and
+SETTINGS the local settings; DONE is called with (RESULT ERROR) when
+the turn ends."
+  (plist-put s :overflow nil)
+  (kiai-local--complete
+   conn sid s settings
+   (lambda (msg err)
+     (cond
+      ((plist-get s :cancelled) (funcall done (list :stopReason "cancelled") nil))
+      ((and err (plist-get s :overflow) (not (plist-get s :made-room)))
+       ;; The conversation no longer fits: shorten what the tools said
+       ;; before, and ask for the answer, once.
+       (plist-put s :made-room t)
+       (kiai-local--make-room s 2)
+       (unless (plist-get s :wrapping)
+         (kiai-local--wrap-up s task 0 t))
+       (kiai-local--ask conn sid s task settings done))
+      (err (funcall done nil err))
+      (t
+       (let ((calls (append (plist-get msg :tool_calls) nil)))
+         (when (and calls (plist-get s :wrapping))
+           ;; Calls it may no longer make: keep only what it said.
+           (setq msg (list :role "assistant" :content (or (plist-get msg :content) ""))
+                 calls nil))
+         (plist-put s :messages (append (plist-get s :messages) (list msg)))
          (cond
-          ((plist-get s :cancelled) (funcall done (list :stopReason "cancelled") nil))
-          (err (funcall done nil err))
-          (t
-           (let ((calls (append (plist-get msg :tool_calls) nil)))
-             (when (and calls (plist-get s :wrapping))
-               ;; Calls it may no longer make: keep only what it said.
-               (setq msg (list :role "assistant" :content (or (plist-get msg :content) ""))
-                     calls nil))
-             (plist-put s :messages (append (plist-get s :messages) (list msg)))
-             (cond
-              ((and (plist-get s :wrapping)
-                    (string-empty-p (string-trim (or (plist-get msg :content) ""))))
-               (kiai-local--finish conn sid s done "max_turn_requests"))
-              ((null calls) (kiai-local--finish conn sid s done "end_turn"))
-              (t (kiai-local--do-calls conn sid s task calls
-                                       (lambda () (kiai-local--step conn sid s task done))))))))))))))
+          ((and (plist-get s :wrapping)
+                (string-empty-p (string-trim (or (plist-get msg :content) ""))))
+           (kiai-local--finish conn sid s done "max_turn_requests"))
+          ((null calls) (kiai-local--finish conn sid s done "end_turn"))
+          (t (kiai-local--do-calls conn sid s task calls
+                                   (lambda () (kiai-local--step conn sid s task done)))))))))))
+
+(defun kiai-local--wrap-up (s task limit full)
+  "Ask the model of session S for its answer, with no more tools.
+TASK is its task and LIMIT its number of steps; FULL is non-nil when
+the reason is that its context is nearly full.  The tools are still
+sent, so the prompt cache stays whole."
+  (plist-put s :wrapping t)
+  (plist-put s :messages (append (plist-get s :messages)
+                                 (list (list :role "user" :content (kiai-local--wrap-up-text task limit full))))))
+
+(defun kiai-local--nearly-full-p (s settings)
+  "Non-nil if session S used 3/4 of its context at its last request.
+SETTINGS gives the size of the context."
+  (let ((used (plist-get s :context)))
+    (and (numberp used) (>= (* 4 used) (* 3 (plist-get settings :ctx))))))
+
+(defconst kiai-local--room-note
+  "(kiAI: this tool result was removed to make room in the model's context.)"
+  "What an old tool result says once it is removed to make room.")
+
+(defun kiai-local--make-room (s keep)
+  "Remove what the tools of session S said, but for the last KEEP results.
+The model keeps its own messages, so it still knows what it did."
+  (let ((n (cl-count-if (lambda (m) (equal (plist-get m :role) "tool")) (plist-get s :messages))))
+    (dolist (m (plist-get s :messages))
+      (when (equal (plist-get m :role) "tool")
+        (when (> n keep) (plist-put m :content kiai-local--room-note))
+        (setq n (1- n))))
+    (plist-put s :context nil)))
+
+(defun kiai-local--failure-text (e)
+  "Return the message of the error E from the server, or E itself."
+  (let ((m (and (consp e) (plist-get e :message))))
+    (cond ((stringp m) m)
+          ((stringp e) e)
+          (t (kiai-json-write e)))))
+
+(defun kiai-local--overflow-p (e)
+  "Non-nil if the error E from the server is a context that is too small."
+  (or (and (consp e) (equal (plist-get e :type) "exceed_context_size_error"))
+      (string-match-p "context \\(?:size\\|length\\|window\\)" (kiai-local--failure-text e))))
 
 (defun kiai-local--before-tool-call (text)
   "TEXT up to the first tool call written in it as text, if any."
   (let ((i (string-match "<tool_call>\\|<function=" text)))
     (if i (substring text 0 i) text)))
 
-(defun kiai-local--wrap-up-text (task limit)
+(defun kiai-local--wrap-up-text (task limit &optional full)
   "Return the request for an answer, to the model of TASK at its limit.
-LIMIT is the number of steps it had."
-  (concat (format "You have used the %d steps of this turn, so no more tools can run. Give your answer now, from what you have found." limit)
+LIMIT is the number of steps it had; FULL is non-nil when its context
+is nearly full instead."
+  (concat (if full
+              "Your conversation fills most of the model's context, so no more tools can run. Give your answer now, from what you have found."
+            (format "You have used the %d steps of this turn, so no more tools can run. Give your answer now, from what you have found." limit))
           (pcase (plist-get (kiai-kernel--task task) :role)
             ("verifier" " Start it with `VERDICT: PASS` or `VERDICT: FAIL`.")
             ("judge" " Start it with `MERGE: YES` or `MERGE: NO`.")
@@ -530,6 +594,7 @@ with (MESSAGE ERROR)."
                       :cache_prompt t
                       :chat_template_kwargs (list :enable_thinking (if (plist-get settings :thinking) t :false)))))
          (partial "") (raw "") (content "") (calls nil) (finish nil) (timings nil) (usage nil)
+         (failure nil)
          (said (plist-get s :said))
          ;; The reply is held back until it is clear whether it starts with
          ;; thinking the server did not separate (text that ends in </think>).
@@ -578,6 +643,24 @@ with (MESSAGE ERROR)."
                   (when (stringp (plist-get fn :name)) (setf (nth 2 cell) (concat (nth 2 cell) (plist-get fn :name))))
                   (when (stringp (plist-get fn :arguments))
                     (setf (nth 3 cell) (concat (nth 3 cell) (plist-get fn :arguments)))))))))
+         ;; One line of the reply.  An error comes as `data: {"error":…}',
+         ;; as `error: {…}', or, when the server fails before it streams,
+         ;; as one line of JSON with no newline after it.
+         (on-line
+          (lambda (line)
+            (cond ((string-prefix-p "data: " line)
+                   (let ((d (substring line 6)))
+                     (unless (equal d "[DONE]")
+                       (when-let* ((c (ignore-errors (kiai-json-read d))))
+                         (if (and (consp c) (plist-get c :error))
+                             (setq failure (plist-get c :error))
+                           (funcall on-chunk c))))))
+                  ((not (string-empty-p line))
+                   (setq raw (kiai-kernel--tail (concat raw line "\n") 2000))
+                   (let* ((sse (string-prefix-p "error: " line))
+                          (c (ignore-errors (kiai-json-read (if sse (substring line 7) line)))))
+                     (when (consp c)
+                       (setq failure (or (if sse c (plist-get c :error)) failure))))))))
          (proc
           (make-process
            :name "kiai-local-chat" :noquery t :connection-type 'pipe :coding 'utf-8-unix
@@ -588,15 +671,8 @@ with (MESSAGE ERROR)."
                      (setq partial (concat partial x))
                      (let ((start 0) nl)
                        (while (setq nl (string-search "\n" partial start))
-                         (let ((line (string-trim-right (substring partial start nl))))
-                           (setq start (1+ nl))
-                           (cond ((string-prefix-p "data: " line)
-                                  (let ((d (substring line 6)))
-                                    (unless (equal d "[DONE]")
-                                      (when-let* ((c (ignore-errors (kiai-json-read d))))
-                                        (funcall on-chunk c)))))
-                                 ((not (string-empty-p line))
-                                  (setq raw (kiai-kernel--tail (concat raw line "\n") 2000))))))
+                         (funcall on-line (string-trim-right (substring partial start nl)))
+                         (setq start (1+ nl)))
                        (setq partial (substring partial start))))
            :sentinel
            (lambda (p _e)
@@ -606,6 +682,15 @@ with (MESSAGE ERROR)."
                 (lambda ()
                   (plist-put s :process nil)
                   (kiai-local--touch)
+                  (unless (string-empty-p (string-trim partial))
+                    (funcall on-line (string-trim partial))
+                    (setq partial ""))
+                  (when (or usage timings)
+                    ;; How much of the context the conversation now takes.
+                    (plist-put s :context
+                               (or (plist-get usage :total_tokens)
+                                   (+ (kiai-kernel--num timings :cache_n) (kiai-kernel--num timings :prompt_n)
+                                      (kiai-kernel--num timings :predicted_n)))))
                   (let ((st (plist-get s :stats)))
                     (plist-put st :in (+ (plist-get st :in)
                                          (or (plist-get usage :prompt_tokens) (kiai-kernel--num timings :prompt_n))))
@@ -627,6 +712,9 @@ with (MESSAGE ERROR)."
                   (unless (string-empty-p content) (plist-put s :said t))
                   (cond
                    ((plist-get s :cancelled) (funcall callback nil nil))
+                   (failure
+                    (plist-put s :overflow (kiai-local--overflow-p failure))
+                    (funcall callback nil (kiai-t "Local model: %s" (kiai-local--failure-text failure))))
                    ((and (null finish) (string-empty-p content) (null calls))
                     (funcall callback nil (kiai-t "Local model: %s"
                                                   (let ((r (string-trim raw)))
