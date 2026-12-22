@@ -19,8 +19,11 @@
     KIAI_GH=/path/to/fake-gh.py FAKE_GH_LOG=/tmp/gh.jsonl ...
 
 It answers `issue create` and `pr create` with the URL of a new number,
-and `api` with an empty object.  Each call is added to FAKE_GH_LOG as
-one JSON object: the arguments, and the text of --body-file.
+and `api` with an empty object.  `pr view N` and `pr list` answer from
+the JSON file FAKE_GH_PRS (a list of pull requests).  `pr review` fails
+while the file FAKE_GH_NO_REVIEW names exists, as GitHub can refuse it.  Each
+call is added to FAKE_GH_LOG as one JSON object: the arguments, and the
+text of --body-file.
 """
 
 import json
@@ -50,6 +53,19 @@ def main():
         print(f"https://github.com/example/project/pull/{number}")
     elif args[:1] == ["api"]:
         print("{}")
+    elif args[:2] in (["pr", "view"], ["pr", "list"]):
+        prs = json.load(open(os.environ["FAKE_GH_PRS"], encoding="utf-8"))
+        if args[1] == "list":
+            print(json.dumps(prs))
+        else:
+            pr = next((p for p in prs if str(p["number"]) == args[2]), None)
+            if pr is None:
+                sys.stderr.write(f"no pull requests found for {args[2]}\n")
+                sys.exit(1)
+            print(json.dumps(pr))
+    elif args[:2] == ["pr", "review"] and os.path.exists(os.environ.get("FAKE_GH_NO_REVIEW", "/nonexistent")):
+        sys.stderr.write("Review cannot be requested from pull request author.\n")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

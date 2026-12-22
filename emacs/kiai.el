@@ -801,7 +801,8 @@ and drawn once."
   (pcase role
     ("general" (kiai-t "General")) ("architect" (kiai-t "Design")) ("implementer" (kiai-t "Implement"))
     ("researcher" (kiai-t "Research")) ("reviewer" (kiai-t "Review")) ("lead" (kiai-t "Lead"))
-    ("verifier" (kiai-t "Verify")) ("judge" (kiai-t "Judge")) (_ role)))
+    ("verifier" (kiai-t "Verify")) ("judge" (kiai-t "Judge")) ("pr-reviewer" (kiai-t "Review PR"))
+    (_ role)))
 
 (defun kiai--duration (secs)
   (let ((s (round (or secs 0))))
@@ -1028,6 +1029,25 @@ argument, choose the AGENT that does the work."
                   (if e (message "kiAI: %s" (plist-get e :message))
                     (message "%s" (kiai-t "kiAI: autopilot %s started: %s" (plist-get r :id) (plist-get r :title))))))))
 
+(defun kiai-review-pull-request (number &optional agent)
+  "Have an agent review pull request NUMBER and comment on it.
+The agent reads the pull request's head in a worktree of its own,
+runs the tests and changes nothing; what it found is posted on the
+pull request as a review comment.  The model on this Mac reviews
+when it is free.  With a prefix argument, choose the AGENT."
+  (interactive
+   (list (read-number (kiai-t "Pull request number: "))
+         (when current-prefix-arg
+           (completing-read (kiai-t "Agent: ")
+                            (mapcar (lambda (a) (plist-get a :name)) (kiai--conn-agents (kiai--conn t)))
+                            nil t))))
+  (let ((conn (kiai--conn t)))
+    (kiai--send conn "review.start" (list :number number :agent (or agent ""))
+                (lambda (r e)
+                  (if e (message "kiAI: %s" (plist-get e :message))
+                    (message "%s" (kiai-t "kiAI: %s is reviewing #%d; the review goes on the pull request"
+                                          (plist-get r :agent) (plist-get r :number))))))))
+
 (defun kiai--render-group (conn gid tasks)
   (insert (propertize (kiai--group-title conn gid tasks) 'face 'kiai-section) "\n")
   (let* ((ids (mapcar (lambda (x) (plist-get x :id)) tasks))
@@ -1059,7 +1079,8 @@ argument, choose the AGENT that does the work."
          (c-role (+ c-agent 8))
          (c-title (+ c-role (kiai--column-width
                              (mapcar #'kiai--role-label
-                                     '("general" "architect" "implementer" "researcher" "reviewer" "lead" "verifier" "judge"))
+                                     '("general" "architect" "implementer" "researcher" "reviewer" "lead" "verifier" "judge"
+                                       "pr-reviewer"))
                              14)))
          (c-diff (max (+ c-title 32) (- width 26)))
          (c-time (+ c-diff 13))
@@ -2210,7 +2231,8 @@ AGENT and ROLE are strings; AFTER is a list of task ids."
   "e" #'kiai-extensions
   "o" #'kiai-show-task
   "C" #'kiai-show-compare
-  "A" #'kiai-autopilot)
+  "A" #'kiai-autopilot
+  "R" #'kiai-review-pull-request)
 
 (provide 'kiai)
 

@@ -267,11 +267,52 @@ judging, a model on this Mac; not AVOID; the least busy.  Return
       (error "Git %s: %s" (car args) (kiai-kernel--err r)))
     (kiai-kernel--out r)))
 
+(defun kiai-autopilot-scrub (text)
+  "TEXT without the path of this Mac's home folder, for what kiAI posts.
+Agents report paths of their worktrees, under the home folder."
+  (replace-regexp-in-string (regexp-quote (directory-file-name (expand-file-name "~")))
+                            "~" (or text "") t t))
+
 (defun kiai-autopilot--body-file (text)
-  "TEXT in a file, for gh's --body-file."
+  "TEXT in a file, for gh's --body-file, without the home folder."
   (let ((f (kiai-kernel--run-file "auto-body.md")))
-    (kiai-kernel--write-file f text)
+    (kiai-kernel--write-file f (kiai-autopilot-scrub text))
     f))
+
+(defun kiai-autopilot-review-text (heading task)
+  "A review comment: HEADING, then the report of TASK and who wrote it."
+  (format "### %s\n\n%s\n\n%s\n" heading
+          (kiai-kernel--head (string-trim (plist-get task :summary)) 6000)
+          (kiai-t "By %s in kiAI (task %s)." (plist-get task :agent) (plist-get task :id))))
+
+(defun kiai-autopilot-post-review (dir number text)
+  "Post TEXT on pull request NUMBER as a review comment, running gh in DIR.
+Return nil, or what went wrong."
+  (let* ((file (kiai-autopilot--body-file text))
+         (n (number-to-string number))
+         (r (kiai-kernel--run dir (kiai-autopilot--gh) "pr" "review" n "--comment" "--body-file" file)))
+    (unless (kiai-kernel--ok r)
+      ;; Where a review is refused, a comment still shows.
+      (let ((c (kiai-kernel--run dir (kiai-autopilot--gh) "pr" "comment" n "--body-file" file)))
+        (unless (kiai-kernel--ok c)
+          (string-trim (concat (kiai-kernel--err r) "\n" (kiai-kernel--err c))))))))
+
+(defun kiai-autopilot--post (run task heading)
+  "Post the report of TASK on RUN's pull request, under HEADING.
+Without a pull request this does nothing; a failure is logged, and
+the run goes on."
+  (when (and (eq (plist-get run :github) t)
+             (let ((n (plist-get run :pr_number))) (and (integerp n) (> n 0))))
+    (let ((err (condition-case e
+                   (kiai-autopilot-post-review (plist-get run :worktree) (plist-get run :pr_number)
+                                               (kiai-autopilot-review-text heading task))
+                 (error (error-message-string e)))))
+      (kiai-autopilot--log run (if err (kiai-t "Could not post the review: %s" err)
+                                 (kiai-t "Posted on %s: %s" (plist-get run :pr) heading))))))
+
+(defun kiai-autopilot--check-heading (verdict)
+  "The heading of a posted check with VERDICT, \"pass\" or \"fail\"."
+  (if (equal verdict "pass") (kiai-t "Check: passed") (kiai-t "Check: found problems")))
 
 (defun kiai-autopilot--open-issue (run title body)
   "Open an issue for RUN, with TITLE and BODY; return #N or a memory id."
@@ -431,6 +472,8 @@ judging, a model on this Mac; not AVOID; the least busy.  Return
   "The check ID of RUN ended: ship the work, or send it back."
   (let* ((ck (kiai-kernel--task id))
          (verdict (and (equal (plist-get ck :status) "done") (kiai-team-verdict (plist-get ck :summary)))))
+    ;; Only a verdict is posted: anything else is no review.
+    (when verdict (kiai-autopilot--post run ck (kiai-autopilot--check-heading verdict)))
     (pcase verdict
       ("pass"
        (kiai-autopilot--log run (kiai-t "The check passed (%s)" id))
@@ -512,7 +555,7 @@ WHAT says who found it."
     (if (kiai-kernel--ok (kiai-kernel--git wt "diff" "--cached" "--quiet"))
         (when first (error "%s" (kiai-t "The work has no changes against %s" (plist-get run :base))))
       (when first
-        (plist-put run :body (kiai-kernel--head (string-trim (plist-get tk :summary)) 2000)))
+        (plist-put run :body (kiai-autopilot-scrub (kiai-kernel--head (string-trim (plist-get tk :summary)) 2000))))
       (plist-put run :commit
                  (kiai-autopilot--commit
                   wt (if first
@@ -520,7 +563,7 @@ WHAT says who found it."
                                  (kiai-autopilot--refs run))
                        (format "fix: address the problems in %s\n\n%s"
                                (let ((is (plist-get run :issues))) (if (> (length is) 0) (aref is (1- (length is))) ""))
-                               (kiai-kernel--head (string-trim (plist-get tk :summary)) 2000)))))
+                               (kiai-autopilot-scrub (kiai-kernel--head (string-trim (plist-get tk :summary)) 2000))))))
       (kiai-autopilot--log run (kiai-t "Committed %s on %s" (substring (plist-get run :commit) 0 8) (plist-get run :branch))))
     (when github
       (kiai-autopilot--git-out wt "push" "-q" "-u" "origin" (plist-get run :branch))
@@ -536,7 +579,10 @@ WHAT says who found it."
           (unless (string-match "/pull/\\([0-9]+\\)" out) (error "The GitHub CLI said: %s" out))
           (plist-put run :pr (car (last (split-string out "\n" t))))
           (plist-put run :pr_number (string-to-number (match-string 1 out)))
-          (kiai-autopilot--log run (kiai-t "Opened pull request %s" (plist-get run :pr))))))
+          (kiai-autopilot--log run (kiai-t "Opened pull request %s" (plist-get run :pr)))
+          (let ((c (plist-get run :checks)))
+            (kiai-autopilot--post run (kiai-kernel--task (aref c (1- (length c))))
+                                  (kiai-autopilot--check-heading "pass"))))))
     (plist-put run :step "judge")
     (kiai-autopilot--advance (plist-get run :id))))
 
@@ -557,8 +603,7 @@ WHAT says who found it."
      (kiai-kernel--head (string-trim (plist-get tk :summary)) 3000) "\n\n"
      "## " (kiai-t "How to test") "\n\n"
      (if (string-empty-p test) (kiai-t "No test command is set (:test).") (format "```sh\n%s\n```" test))
-     "\n\n" (kiai-t "The last check (%s, %s):" (plist-get ck :id) (plist-get ck :agent)) "\n\n"
-     (kiai-kernel--head (string-trim (plist-get ck :summary)) 1500) "\n\n"
+     "\n\n" (kiai-t "What each check and the judge found is posted below, as reviews.") "\n\n"
      "## " (kiai-t "Related issues") "\n\n" (kiai-autopilot--refs run) "\n")))
 
 (defun kiai-autopilot--step-judge (run)
@@ -589,6 +634,8 @@ WHAT says who found it."
   "The judge of RUN ended: merge, or send the work back."
   (let* ((jt (kiai-kernel--task (plist-get run :judge)))
          (decision (and (equal (plist-get jt :status) "done") (kiai-autopilot-decision (plist-get jt :summary)))))
+    (when decision
+      (kiai-autopilot--post run jt (if (equal decision "yes") (kiai-t "Judge: merge") (kiai-t "Judge: do not merge"))))
     (pcase decision
       ("yes"
        (kiai-autopilot--log run (kiai-t "The judge said merge (%s)" (plist-get jt :id)))

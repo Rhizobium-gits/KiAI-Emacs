@@ -358,6 +358,7 @@
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -371,6 +372,7 @@
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; qui vérifie le travail terminé : auto (le modèle de ce Mac), un agent, ou off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto : qui décide de fusionner (ai ou human), tours de corrections
+ ;; :review (:watch nil :every 10)  ; t : relire les nouvelles pull requests de GitHub toutes les 10 minutes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: vous décidez / allow: toujours
  ;;                   :mode \"acceptEdits\"))   ; mode de session ACP
@@ -824,9 +826,6 @@
  "No test command is set (:test)."
  "Aucune commande de test n'est définie (:test)."
 
- "The last check (%s, %s):"
- "La dernière vérification (%s, %s) :"
-
  "Related issues"
  "Issues liées"
 
@@ -888,7 +887,73 @@
  "Pilote automatique..."
 
  "Take a goal to a merged pull request: issue, work, checks, review, merge"
- "Mener un objectif jusqu'à une pull request fusionnée : issue, travail, vérifications, relecture, fusion")
+ "Mener un objectif jusqu'à une pull request fusionnée : issue, travail, vérifications, relecture, fusion"
+
+ "Posted a review on #%d: %s"
+ "Relecture publiée sur #%d : %s"
+
+ "Could not post the review: %s"
+ "Impossible de publier la relecture : %s"
+
+ "The review %s did not finish (%s)"
+ "La relecture %s ne s'est pas terminée (%s)"
+
+ "No agent can review now"
+ "Aucun agent ne peut relire pour l'instant"
+
+ "The head of pull request #%d (%s) could not be fetched"
+ "Impossible de récupérer la tête de la pull request #%d (%s)"
+
+ "Reviewing a pull request needs a GitHub origin and the GitHub CLI (gh)"
+ "Relire une pull request demande un origin sur GitHub et la CLI GitHub (gh)"
+
+ "Give the number of a pull request"
+ "Indiquez le numéro d'une pull request"
+
+ "Review: changes suggested"
+ "Relecture : changements suggérés"
+
+ "Review: looks good"
+ "Relecture : rien à redire"
+
+ "Judge: do not merge"
+ "Arbitrage : ne pas fusionner"
+
+ "Judge: merge"
+ "Arbitrage : fusionner"
+
+ "What each check and the judge found is posted below, as reviews."
+ "Ce qu'ont trouvé chaque vérification et l'arbitre est publié ci-dessous, sous forme de relectures."
+
+ "Check: found problems"
+ "Vérification : problèmes trouvés"
+
+ "Check: passed"
+ "Vérification : réussie"
+
+ "Posted on %s: %s"
+ "Publié sur %s : %s"
+
+ "By %s in kiAI (task %s)."
+ "Par %s dans kiAI (tâche %s)."
+
+ "kiAI: %s is reviewing #%d; the review goes on the pull request"
+ "kiAI: %s relit #%d ; la relecture sera publiée sur la pull request"
+
+ "Pull request number: "
+ "Numéro de la pull request : "
+
+ "Review PR"
+ "Relire la PR"
+
+ "Review Pull Request..."
+ "Relire une pull request..."
+
+ "Have an agent review a pull request and comment on it"
+ "Faire relire une pull request par un agent, qui la commente"
+
+ "The review %s gave no verdict, so nothing was posted"
+ "La relecture %s n'a rendu aucun verdict, rien n'a donc été publié")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

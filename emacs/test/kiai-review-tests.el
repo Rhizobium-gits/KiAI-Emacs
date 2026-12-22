@@ -1,0 +1,194 @@
+;;; kiai-review-tests.el --- Tests for kiAI's reviews of pull requests  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026 Auralune
+
+;; This file is not part of GNU Emacs.
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;; Run: emacs --batch -L emacs -l emacs/test/kiai-review-tests.el -f ert-run-tests-batch-and-exit
+;; The last test reviews a pull request with scripts/fake-llama.py in
+;; place of llama-server, scripts/fake-gh.py in place of the GitHub CLI,
+;; and a bare repository as the remote.
+
+;;; Code:
+
+(require 'ert)
+(require 'kiai-kernel)
+(require 'kiai-review)
+
+(defun kiai-review-test--repo ()
+  "A new git repository with one commit; return its root."
+  (let ((dir (directory-file-name (file-truename (make-temp-file "kiai-rt-" t)))))
+    (dolist (args '(("init" "-q" "-b" "main") ("config" "user.name" "t") ("config" "user.email" "t@t")))
+      (apply #'kiai-kernel--git dir args))
+    (with-temp-file (expand-file-name "a.txt" dir) (insert "one\n"))
+    (kiai-kernel--git dir "add" ".")
+    (kiai-kernel--git dir "commit" "-qm" "init")
+    dir))
+
+(ert-deftest kiai-review-verdicts-and-choices ()
+  "Verdicts, what is posted, and which pull request is reviewed next."
+  (should (equal (kiai-review-verdict "REVIEW: LOOKS GOOD\nFine.") "good"))
+  (should (equal (kiai-review-verdict "**REVIEW: CHANGES SUGGESTED**\n- a.py:3") "changes"))
+  (should-not (kiai-review-verdict "I looked at it."))
+  (should (equal (kiai-autopilot-scrub (concat "In " (expand-file-name "~/.kiai/x") ".")) "In ~/.kiai/x."))
+  (let ((text (kiai-autopilot-review-text "Review: looks good" '(:id "t9" :agent "local" :summary " Fine. "))))
+    (should (equal text "### Review: looks good\n\nFine.\n\nBy local in kiAI (task t9).\n")))
+  (let ((kiai-autopilot--runs '((:id "a1" :branch "feature/3-x")))
+        (kiai-review--reviews '((:number 4 :head "bbb")))
+        (prs '((:number 2 :headRefOid "aaa" :headRefName "draft" :isDraft t)
+               (:number 3 :headRefOid "ccc" :headRefName "feature/3-x" :isDraft :false)
+               (:number 4 :headRefOid "bbb" :headRefName "docs" :isDraft :false)
+               (:number 5 :headRefOid "ddd" :headRefName "fix/y" :isDraft :false))))
+    ;; Not a draft, not the autopilot's, not a head already reviewed.
+    (should (equal (plist-get (kiai-review-next prs) :number) 5))
+    ;; A new push to #4 is a new head: reviewed again.
+    (should (equal (plist-get (kiai-review-next (list (list :number 4 :headRefOid "eee" :headRefName "docs"
+                                                            :isDraft :false)))
+                              :number)
+                   4))
+    (should-not (kiai-review-next (seq-take prs 3)))))
+
+(ert-deftest kiai-review-reviews-a-pull-request-end-to-end ()
+  "Pull request #5 is fetched, reviewed in a worktree of its own by the
+model on this Mac, and the review is posted on it; where GitHub refuses
+a review, as a comment."
+  (let* ((repo (kiai-review-test--repo))
+         (origin (make-temp-file "kiai-rt-origin-" t))
+         (home (make-temp-file "kiai-rt-home-" t))
+         (scripts (expand-file-name "../scripts/" (directory-file-name kiai-lisp-directory)))
+         (fake (expand-file-name "fake-llama.py" scripts))
+         (gh-log (expand-file-name "gh.jsonl" home))
+         (prs (expand-file-name "prs.json" home))
+         (refuse (expand-file-name "no-review" home))
+         (log (expand-file-name "request.json" home))
+         (port (+ 47300 (random 600)))
+         (process-environment (append (list (concat "KIAI_HOME=" home)
+                                            (concat "KIAI_GH=" (expand-file-name "fake-gh.py" scripts))
+                                            (concat "FAKE_GH_LOG=" gh-log)
+                                            (concat "FAKE_GH_PRS=" prs)
+                                            (concat "FAKE_GH_NO_REVIEW=" refuse)
+                                            (concat "FAKE_LLAMA_LOG=" log))
+                                      process-environment))
+         (base (kiai-kernel-git-head repo))
+         (server nil) head)
+    (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (kiai-kernel--git origin "init" "-q" "--bare")
+    (kiai-kernel--git repo "remote" "add" "origin" origin)
+    (kiai-kernel--git repo "push" "-q" "-u" "origin" "main")
+    ;; Someone else's pull request: a branch on the remote, and GitHub's
+    ;; refs/pull/5/head.  This checkout has never seen it.
+    (kiai-kernel--git repo "switch" "-q" "-c" "feature/hello")
+    (with-temp-file (expand-file-name "hello.txt" repo) (insert "hello\n"))
+    (kiai-kernel--git repo "add" "hello.txt")
+    (kiai-kernel--git repo "commit" "-qm" "Add hello")
+    (setq head (kiai-kernel-git-head repo))
+    (kiai-kernel--git repo "push" "-q" "origin" "feature/hello" "HEAD:refs/pull/5/head" "HEAD:refs/pull/6/head")
+    (kiai-kernel--git repo "switch" "-q" "main")
+    (kiai-kernel--git repo "branch" "-q" "-D" "feature/hello")
+    (kiai-kernel--git repo "update-ref" "-d" "refs/remotes/origin/feature/hello")
+    (with-temp-file prs
+      (insert (kiai-json-write
+               (vector (list :number 5 :title "Add hello" :body "Says hello."
+                             :url "https://github.com/example/project/pull/5" :headRefOid head
+                             :baseRefName "main" :headRefName "feature/hello" :isDraft :false)
+                       (list :number 6 :title "silent-review: add hello" :body "The same."
+                             :url "https://github.com/example/project/pull/6" :headRefOid head
+                             :baseRefName "main" :headRefName "feature/hello" :isDraft :false)))))
+    (with-temp-file (expand-file-name "m.gguf" home))
+    (make-directory (expand-file-name ".kiai" repo))
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert (format "(:test \"cat hello.txt\"
+ :auto (:github t :agents (\"checker\"))
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-steps 4)
+ :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
+                      port (expand-file-name "m.gguf" home))))
+    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
+                               :noquery t :connection-type 'pipe))
+    (unwind-protect
+        (let* ((up (kiai-ensure-kernel repo))
+               (socket (cdr up))
+               (review (lambda (id) (seq-find (lambda (r) (equal (plist-get r :id) id))
+                                              (kiai-rpc socket "review.list"))))
+               (wait (lambda (id)
+                       (with-timeout (30 (error "review %s is still %s" id (plist-get (funcall review id) :status)))
+                         (while (equal (plist-get (funcall review id) :status) "reviewing") (sleep-for 0.1)))
+                       (funcall review id)))
+               (calls (lambda () (with-temp-buffer
+                                   (insert-file-contents gh-log)
+                                   (mapcar #'kiai-json-read (split-string (buffer-string) "\n" t))))))
+          (unwind-protect
+              (let* ((r (kiai-rpc socket "review.start" (list :number 5)))
+                     (tk (kiai-rpc socket "task.get" (list :id (plist-get r :task))))
+                     done)
+                (should (equal (plist-get r :agent) "checker"))
+                (should (equal (plist-get r :head) head))
+                (should (equal (plist-get r :since) base))
+                ;; The worktree is the pull request's head; the diff, from where it left main.
+                (should (equal (plist-get tk :role) "pr-reviewer"))
+                (should (equal (plist-get tk :title) "Review #5: Add hello"))
+                (should (string-search (format "compare them with commit `%s`" base) (plist-get tk :prompt)))
+                (should (string-search "Says hello." (plist-get tk :prompt)))
+                ;; It starts from the list of changed files.
+                (should (string-search "hello.txt | 1 +" (plist-get tk :prompt)))
+                (setq done (funcall wait (plist-get r :id)))
+                (setq tk (kiai-rpc socket "task.get" (list :id (plist-get r :task))))
+                (should (equal (plist-get tk :base) head))
+                (should (file-exists-p (expand-file-name "hello.txt" (plist-get tk :worktree))))
+                (should (equal (plist-get done :status) "posted"))
+                (should (equal (plist-get done :verdict) "changes"))
+                ;; Posted as a review comment, without the home folder.
+                (let* ((post (car (last (funcall calls))))
+                       (body (plist-get post :body)))
+                  (should (equal (seq-take (append (plist-get post :args) nil) 4) '("pr" "review" "5" "--comment")))
+                  (should (string-prefix-p "### Review: changes suggested\n" body))
+                  (should (string-search "hello.txt:1 says only \"hello\"" body))
+                  (should (string-search "Checked in ~/.kiai/workspaces/x/worktrees/t1." body))
+                  (should-not (string-search (expand-file-name "~") body))
+                  (should (string-search (format "By checker in kiAI (task %s)." (plist-get r :task)) body)))
+                ;; The reviewer could read and run, not write or record.
+                (let* ((req (with-temp-buffer (insert-file-contents log) (kiai-json-read (buffer-string))))
+                       (names (mapcar (lambda (tl) (plist-get (plist-get tl :function) :name)) (plist-get req :tools))))
+                  (should (member "run" names))
+                  (dolist (n '("write_file" "edit_file" "memory_update" "memory_add"))
+                    (should-not (member n names))))
+                ;; GitHub refuses the review: it goes on as a comment.
+                (with-temp-file refuse)
+                (let ((again (funcall wait (plist-get (kiai-rpc socket "review.start" (list :number 5)) :id))))
+                  (should (equal (plist-get again :status) "posted"))
+                  (should (equal (mapcar (lambda (c) (string-join (seq-take (append (plist-get c :args) nil) 2) " "))
+                                         (last (funcall calls) 2))
+                                 '("pr review" "pr comment"))))
+                ;; No verdict (a tool call written as text, when asked for the
+                ;; answer): nothing is posted, and the review failed.
+                (let* ((n (length (funcall calls)))
+                       (silent (funcall wait (plist-get (kiai-rpc socket "review.start" (list :number 6)) :id)))
+                       (tk (kiai-rpc socket "task.get" (list :id (plist-get silent :task)))))
+                  (should (equal (plist-get silent :status) "failed"))
+                  (should (string-search "gave no verdict, so nothing was posted" (plist-get silent :note)))
+                  (should-not (string-search "tool_call" (plist-get tk :summary)))
+                  (should (equal (mapcar (lambda (c) (string-join (seq-take (append (plist-get c :args) nil) 2) " "))
+                                         (nthcdr n (funcall calls)))
+                                 '("pr view"))))
+                (should (string-search "number of a pull request"
+                                       (condition-case e (progn (kiai-rpc socket "review.start" (list :number 0)) "")
+                                         (error (error-message-string e)))))
+                (should (= 3 (length (kiai-rpc socket "review.list")))))
+            (kiai-rpc socket "shutdown")
+            (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
+      (delete-process server))))
+
+(provide 'kiai-review-tests)
+;;; kiai-review-tests.el ends here

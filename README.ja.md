@@ -89,6 +89,7 @@ scripts/make-app.sh --install     # /Applications/kiAI Emacs.app ができる
 | `p` | `kiai-plan` | 目標を 設計 → 実装 → レビュー のタスクに分ける |
 | `c` / `C` | `kiai-compare` / `kiai-show-compare` | 同じ依頼を複数のエージェントへ / その結果 |
 | `A` | `kiai-autopilot` | 目標からマージまで、人の手なしで（自動運転） |
+| `R` | `kiai-review-pull-request` | プルリクエストをレビューしてコメントする |
 | `o` | `kiai-show-task` | タスクを開く |
 | `s` | `kiai-send` | 作業中のタスクに続きを送る |
 | `y` | `kiai-answer` | エージェントの許可の求めに答える |
@@ -141,6 +142,7 @@ Command キーの組み合わせ（`s-j` `s-b` `s-i` など）も使いたいと
 | 確認 | エージェントのタスクが変更を出して終わると、この Mac のモデルが別のタスクで試験を走らせ差分を読み、判定をタスクに付ける。クラウドのトークンを使わない（下） |
 | 宣言 | エージェント・人・kiAI の外の AI が「これをやる」を `.kiai/claims.md` に残し、同じ仕事を二重にしない（下） |
 | 自動運転 | `kiai auto "目標"` で、issue・作業・確認と直し・コミット・プルリクエスト・判定・squash マージまで。各段は手のあいた向いているエージェントへ（下） |
+| プルリクエストのレビュー | `kiai review 番号` で、誰が出したプルリクエストでもエージェントがレビューし、そこにコメントする。自動運転の確認と判定もプルリクエストに載る。新しいものを裏でレビューすることもできる（下） |
 
 ## 拡張（Emacs Lisp）
 
@@ -260,8 +262,8 @@ kiAI の外で同じリポジトリを触る Claude Code や Codex には、プ�
 | 作業 | `implementer`（実装）のタスク。`:roles` が指すエージェントか、動けるうちでいちばん手すきのもの |
 | 確認 | ほかのエージェント（この Mac のモデルが先）の `verifier`（確認）タスク。だめなら見つかったことを issue にして作業に戻す（`:rounds` 回まで） |
 | コミット | issue にちなんだブランチ（`feature/12-…`、`fix/12-…`）を既定のブランチから作り、Conventional Commits（`feat: …`、`fix: …`）で 1 つにまとめる |
-| プルリクエスト | push して開く。概要・背景・目的・変更内容・テスト方法・関連Issue（issue と見つかった問題を全部閉じる） |
-| 判定 | 別のセッションのエージェントの `judge`（判定）タスクが `MERGE: YES` か `MERGE: NO` で答える。NO は issue にして、もう一度直す |
+| プルリクエスト | push して開く。概要・背景・目的・変更内容・テスト方法・関連Issue（issue と見つかった問題を全部閉じる）。通した確認と、そのあとの確認は、レビューコメントとしてプルリクエストに載せる |
+| 判定 | 別のセッションのエージェントの `judge`（判定）タスクが `MERGE: YES` か `MERGE: NO` で答え、プルリクエストにも載せる。NO は issue にして、もう一度直す |
 | マージ | squash でマージし、ブランチを消す |
 
 ```elisp
@@ -280,7 +282,26 @@ kiai auto log a1
 kiai auto stop a1
 ```
 
-コミットとプルリクエストは、あなたの git の名前と `gh` のログインで作られます。
+コミットとプルリクエストは、あなたの git の名前と `gh` のログインで作られます。GitHub では自分のプルリクエストを承認できないので、確認と判定は承認ではなくレビューコメントで載せます（レビューを断られたら、ふつうのコメントで）。
+
+### プルリクエストのレビュー
+
+`kiai review 番号`（Emacs では `C-c k R` か `M-x kiai-review-pull-request`）で、誰が出したプルリクエストでもエージェントがレビューし、そのプルリクエストにコメントとして載せます。エージェントはプルリクエストの先頭のコミットを自分用の worktree に取り出し、プロジェクトの `:test` を走らせ、ブランチが分かれたところからの差分を読み、何も変えません。見るのは、バグ・足りない試験・安全の問題・説明に書いていない変更・説明どおりに動かないところ。そのうえで、読みやすく直しやすくする提案を 3 つまで。レビューは「レビュー: 問題なし」か「レビュー: 直したほうがよい点あり」で始まります（どちらも出せずに終わったレビューは載せず、そのことを人に知らせます）。担当は確認と同じ選び方で、手があいていればこの Mac のモデルです。
+
+```elisp
+(:review (:watch nil     ; t: 新しいものと更新されたものを、言われなくてもレビュー
+          :every 10      ; 開いているプルリクエストを見に行く間隔（分）
+          :agent ""))    ; レビューするエージェント。"" なら確認と同じ選び方
+```
+
+`:watch t` にすると、カーネルが `:every` 分ごとに開いているプルリクエストを見て、新しい先頭のコミットを 1 つずつレビューします。下書きと、自動運転が出したプルリクエストは除きます。人のプルリクエストに自動でコメントするので、既定は切ってあります。
+
+```sh
+kiai review 42
+kiai review list
+```
+
+kiAI が GitHub に載せる文には、ホームフォルダのパスを出しません（その下のパスは `~` で書きます）。
 
 `M-x kiai-doctor`（`C-c k d`）か `kiai doctor` で、それぞれの準備ができているかを確かめられます。
 
@@ -313,6 +334,7 @@ kiai mem search "タイブレーク" / mem brief
 kiai claims / claim "内容" --who 名前 / release ID
 kiai auto "目標" [--agent A] [--merge ai|human] [--rounds N]
 kiai auto list / auto log ID / auto stop ID
+kiai review 番号 [--agent A] / review list
 kiai watch
 ```
 
@@ -334,6 +356,7 @@ kiai watch
 | `emacs/kiai-local.el` | ローカルエージェント（llama.cpp のサーバー・エージェントの手順・ツール） |
 | `emacs/kiai-team.el` | 宣言と、終わった仕事の確認 |
 | `emacs/kiai-autopilot.el` | 自動運転（目標からマージまで） |
+| `emacs/kiai-review.el` | プルリクエストのレビュー（頼まれたとき、または来たとき） |
 | `emacs/kiai-kernel.el` | カーネル（タスク・計画・比較・許可・ACP・Codex・記憶・git） |
 | `emacs/kiai-mcp.el` | エージェント向け MCP サーバー |
 | `emacs/kiai-cli.el` `bin/kiai` | `kiai` コマンド |
@@ -356,6 +379,7 @@ emacs -Q --batch -L . -L lisp -l test/kiai-i18n-tests.el -f ert-run-tests-batch-
 emacs -Q --batch -L . -L lisp -l test/kiai-local-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-team-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-autopilot-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-review-tests.el -f ert-run-tests-batch-and-exit
 KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
 ```
 

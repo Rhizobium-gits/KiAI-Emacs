@@ -357,6 +357,7 @@
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -370,6 +371,7 @@
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; 谁来检查完成的工作：auto（这台 Mac 上的模型）、某个代理，或 off
  ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: 由谁决定合并（ai 或 human），修正轮数
+ ;; :review (:watch nil :every 10)  ; t：每 10 分钟审查 GitHub 上新的拉取请求
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 由你决定 / allow: 总是允许
  ;;                   :mode \"acceptEdits\"))   ; ACP 会话模式
@@ -823,9 +825,6 @@
  "No test command is set (:test)."
  "未设置测试命令（:test）。"
 
- "The last check (%s, %s):"
- "最后一次检查（%s，%s）："
-
  "Related issues"
  "相关 issue"
 
@@ -887,7 +886,73 @@
  "自动驾驶..."
 
  "Take a goal to a merged pull request: issue, work, checks, review, merge"
- "从目标到合并的拉取请求：issue、工作、检查、审查、合并")
+ "从目标到合并的拉取请求：issue、工作、检查、审查、合并"
+
+ "Posted a review on #%d: %s"
+ "已在 #%d 上发布审查：%s"
+
+ "Could not post the review: %s"
+ "无法发布审查：%s"
+
+ "The review %s did not finish (%s)"
+ "审查 %s 没有完成（%s）"
+
+ "No agent can review now"
+ "现在没有可以审查的智能体"
+
+ "The head of pull request #%d (%s) could not be fetched"
+ "无法获取拉取请求 #%d 的最新提交（%s）"
+
+ "Reviewing a pull request needs a GitHub origin and the GitHub CLI (gh)"
+ "审查拉取请求需要 GitHub 上的 origin 和 GitHub CLI（gh）"
+
+ "Give the number of a pull request"
+ "请给出拉取请求的编号"
+
+ "Review: changes suggested"
+ "审查：建议修改"
+
+ "Review: looks good"
+ "审查：没有问题"
+
+ "Judge: do not merge"
+ "裁定：不合并"
+
+ "Judge: merge"
+ "裁定：合并"
+
+ "What each check and the judge found is posted below, as reviews."
+ "每次检查和裁定的结果都作为审查发布在下面。"
+
+ "Check: found problems"
+ "检查：发现问题"
+
+ "Check: passed"
+ "检查：通过"
+
+ "Posted on %s: %s"
+ "已发布到 %s：%s"
+
+ "By %s in kiAI (task %s)."
+ "由 kiAI 中的 %s 撰写（任务 %s）。"
+
+ "kiAI: %s is reviewing #%d; the review goes on the pull request"
+ "kiAI: %s 正在审查 #%d；审查结果会发布到拉取请求上"
+
+ "Pull request number: "
+ "拉取请求编号: "
+
+ "Review PR"
+ "审查 PR"
+
+ "Review Pull Request..."
+ "审查拉取请求..."
+
+ "Have an agent review a pull request and comment on it"
+ "让智能体审查拉取请求并发表评论"
+
+ "The review %s gave no verdict, so nothing was posted"
+ "审查 %s 没有给出结论，所以没有发布任何内容")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here
