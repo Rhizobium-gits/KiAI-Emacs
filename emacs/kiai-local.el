@@ -85,6 +85,7 @@
           :slots (or (plist-get l :slots) 2)
           :thinking (eq (plist-get l :thinking) t)
           :idle (or (plist-get l :idle) 15)
+          :start-wait (or (plist-get l :start-wait) 15)
           :steps (or (plist-get l :steps) 60)
           :check-steps (or (plist-get l :check-steps) 30)
           :temperature (or (plist-get l :temperature) 0.6)
@@ -159,25 +160,64 @@
           ((kiai-local-unavailable) (funcall callback (kiai-local-unavailable)))
           (t
            ;; Another kernel may be starting it already.
-           (let* ((lock (kiai-local--run-file "llama-server.starting"))
-                  (age (and (file-exists-p lock)
-                            (- (float-time) (float-time (file-attribute-modification-time
-                                                         (file-attributes lock)))))))
-             (unless (and age (< age 300)) (kiai-local--start-server s)))
-           (let ((deadline (+ (float-time) 300)))
+           (unless (kiai-local--starting-p s) (kiai-local--start-server s))
+           ;; A big model on a busy computer can take minutes to load: wait
+           ;; while the server runs, and give up at once if it stops.
+           (let ((deadline (+ (float-time) (* 60 (plist-get s :start-wait))))
+                 (log (expand-file-name "logs/llama-server.log" (kiai-home)))
+                 (lock (kiai-local--run-file "llama-server.starting")))
              (cl-labels ((poll ()
                            (kiai-local--health
                             s (lambda (ok)
-                                (cond (ok (ignore-errors (delete-file (kiai-local--run-file "llama-server.starting")))
+                                (cond (ok (ignore-errors (delete-file lock))
                                           (kiai-local--touch)
                                           (funcall callback nil))
+                                      ((not (kiai-local--server-alive-p))
+                                       (ignore-errors (delete-file lock))
+                                       (funcall callback
+                                                (kiai-t "llama-server stopped while it was starting. The end of %s:\n\n%s"
+                                                        (abbreviate-file-name log)
+                                                        (if (file-readable-p log)
+                                                            (with-temp-buffer
+                                                              (insert-file-contents log)
+                                                              (kiai-kernel--tail (string-trim (buffer-string)) 1500))
+                                                          ""))))
                                       ((> (float-time) deadline)
                                        (funcall callback
-                                                (kiai-t "llama-server did not start in 5 minutes; see %s"
-                                                        (abbreviate-file-name
-                                                         (expand-file-name "logs/llama-server.log" (kiai-home))))))
+                                                (kiai-t "llama-server did not start in %d minutes%s; see %s"
+                                                        (plist-get s :start-wait) (kiai-local--busy-text)
+                                                        (abbreviate-file-name log))))
                                       (t (run-at-time 1 nil #'poll)))))))
                (run-at-time 1 nil #'poll)))))))))
+
+(defun kiai-local--starting-p (s)
+  "Non-nil if the server of settings S was started a short while ago.
+It may still be loading its model; it is neither started again nor
+stopped as idle."
+  (let ((lock (kiai-local--run-file "llama-server.starting")))
+    (and (file-exists-p lock)
+         (< (- (float-time) (float-time (file-attribute-modification-time (file-attributes lock))))
+            (* 60 (plist-get s :start-wait))))))
+
+(defun kiai-local--server-pid ()
+  "The process id of the server kiAI started, or nil."
+  (let ((pidf (kiai-local--run-file "llama-server.pid")))
+    (when (file-exists-p pidf)
+      (let ((pid (string-to-number (with-temp-buffer (insert-file-contents pidf) (buffer-string)))))
+        (and (> pid 0) pid)))))
+
+(defun kiai-local--server-alive-p ()
+  "Nil if the server kiAI started has stopped; t when it runs or is unknown."
+  (let ((pid (kiai-local--server-pid)))
+    (or (null pid) (and (process-attributes pid) t))))
+
+(defun kiai-local--busy-text ()
+  "Say that the computer is busy, if it is; or the empty string."
+  (let ((load (ignore-errors (car (load-average t))))
+        (cores (and (fboundp 'num-processors) (num-processors))))
+    (if (and (numberp load) cores (> load cores))
+        (kiai-t " (the computer is busy: a load of %.0f on %d cores)" load cores)
+      "")))
 
 (defun kiai-local--touch ()
   "Note that the server was used now."
@@ -193,6 +233,7 @@
          (pidf (kiai-local--run-file "llama-server.pid"))
          (used (kiai-local--run-file "llama-server.used")))
     (when (and (= kiai-local--busy 0) (file-exists-p pidf) (file-exists-p used)
+               (not (kiai-local--starting-p s))
                (> (- (float-time) (float-time (file-attribute-modification-time (file-attributes used))))
                   (* 60 (plist-get s :idle))))
       (kiai-local--kill-server))))
@@ -430,10 +471,54 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
         (cl-incf kiai-local--busy)
         (kiai-local-ensure-server
          (lambda (err)
-           (if err
-               (progn (cl-decf kiai-local--busy) (funcall callback nil err))
-             (kiai-local--step conn sid s task
-                               (lambda (r e) (cl-decf kiai-local--busy) (funcall callback r e))))))))))
+           (let ((done (lambda (r e) (cl-decf kiai-local--busy) (funcall callback r e))))
+             (cond ((and err (kiai-local--tests-instead-p task))
+                    (kiai-local--tests-instead conn sid s err done))
+                   (err (funcall done nil err))
+                   (t (kiai-local--step conn sid s task done))))))))))
+
+(defun kiai-local--tests-instead-p (task)
+  "Non-nil if TASK checks work and the project has a test command.
+When the model cannot run, such a check runs the tests itself."
+  (and (equal (plist-get (kiai-kernel--task task) :role) "verifier")
+       (not (string-empty-p (string-trim (kiai-kernel--str kiai-kernel--config :test))))))
+
+(defun kiai-local--tests-instead (conn sid s err done)
+  "Run the project's tests for the check of session S; the model cannot run.
+ERR says why.  Failing tests fail the check; passing tests give no
+verdict, since no one read the code.  CONN is the local agent, SID the
+session; DONE gets the result."
+  (let ((test (string-trim (kiai-kernel--str kiai-kernel--config :test)))
+        (why (car (split-string err "\n")))
+        (t0 (float-time)))
+    (kiai-local--update conn sid
+                        (list :sessionUpdate "agent_thought_chunk"
+                              :content (list :type "text" :text (concat err "\n"))))
+    (kiai-local--run-command
+     (plist-get s :cwd) test
+     (lambda (ok text)
+       (let* ((secs (- (float-time) t0))
+              (head (car (split-string text "\n")))
+              (out (string-trim (substring text (length head))))
+              (note (kiai-t "The local model could not run (%s), so kiAI ran only the project's tests; no one read the code."
+                            why))
+              (report
+               (if ok
+                   (concat (kiai-t "Tests run by kiAI (`%s`): passed in %.1f s." test secs) "\n\n" note)
+                 (concat "VERDICT: FAIL\n- "
+                         (if (string-match "\\`exit \\([0-9]+\\)" head)
+                             (kiai-t "Tests run by kiAI (`%s`): failed (exit %d) in %.1f s."
+                                     test (string-to-number (match-string 1 head)) secs)
+                           (format "`%s`: %s" test head))
+                         "\n\n" note
+                         (if (string-empty-p out) ""
+                           (concat "\n\n```\n" (kiai-kernel--tail out 1500) "\n```"))))))
+         (kiai-local--update conn sid
+                             (list :sessionUpdate "agent_message_chunk"
+                                   :content (list :type "text" :text report)))
+         (funcall done (list :stopReason "end_turn"
+                             :usage (list :totalTokens 0 :inputTokens 0 :outputTokens 0))
+                  nil))))))
 
 (defvar kiai-local--meta (make-hash-table :test #'eq :weakness 'key)
   "Conn -> alist of what the local agent needs to know (its task).")

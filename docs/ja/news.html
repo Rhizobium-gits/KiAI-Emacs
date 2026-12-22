@@ -41,6 +41,23 @@ window, the memory 10 seconds later and the size of the app.  The README
 gives what it measured on one Mac.  [#56]
 
 
+** A model on this computer
+
++++
+*** The local model's server may take its time to start.
+kiAI waits while the server loads the model, up to ':start-wait'
+minutes (15 by default) in ':local', and says if the computer is busy.
+A server that stops while it starts fails the task at once, with the end
+of its log.  kiAI no longer stops, as idle, a server that is starting.
+[#60]
+
++++
+*** A check whose model cannot run runs the project's tests.
+When the local model cannot run, a check of finished work runs the
+':test' command itself.  Failing tests fail the check; passing tests
+give no verdict, since no one read the code.  [#60]
+
+
 * Changes in kiAI Emacs 0.5
 
 ** Languages

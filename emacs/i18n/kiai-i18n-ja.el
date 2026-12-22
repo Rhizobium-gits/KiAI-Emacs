@@ -674,8 +674,17 @@
  "Install llama.cpp (`brew install llama.cpp`) for llama-server"
  "llama-server を使うために llama.cpp を入れてください（`brew install llama.cpp`）"
 
- "llama-server did not start in 5 minutes; see %s"
- "llama-server が 5 分たっても起動しませんでした。%s を見てください"
+ "llama-server did not start in %d minutes%s; see %s"
+ "llama-server が %d 分たっても起動しませんでした%s。%s を見てください"
+
+ " (the computer is busy: a load of %.0f on %d cores)"
+ "（コンピュータが忙しい状態です：負荷 %.0f、%d コア）"
+
+ "llama-server stopped while it was starting. The end of %s:\n\n%s"
+ "llama-server が起動の途中で止まりました。%s の最後：\n\n%s"
+
+ "The local model could not run (%s), so kiAI ran only the project's tests; no one read the code."
+ "ローカルモデルが動かなかったので（%s）、kiAI はプロジェクトの試験だけを走らせました。コードはだれも読んでいません。"
 
  "Local model: %d steps, read %d new tokens at %.0f/s (%d more from the cache), wrote %d at %.1f/s, %.0f s"
  "ローカルモデル: %d 手、新しく %d トークンを %.0f/秒で読み（ほかに %d はキャッシュから）、%d トークンを %.1f/秒で書いた、%.0f 秒"

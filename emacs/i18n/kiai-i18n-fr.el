@@ -675,8 +675,17 @@
  "Install llama.cpp (`brew install llama.cpp`) for llama-server"
  "Installez llama.cpp (`brew install llama.cpp`) pour llama-server"
 
- "llama-server did not start in 5 minutes; see %s"
- "llama-server n'a pas démarré en 5 minutes ; voir %s"
+ "llama-server did not start in %d minutes%s; see %s"
+ "llama-server n'a pas démarré en %d minutes%s ; voir %s"
+
+ " (the computer is busy: a load of %.0f on %d cores)"
+ " (l'ordinateur est occupé : charge de %.0f sur %d cœurs)"
+
+ "llama-server stopped while it was starting. The end of %s:\n\n%s"
+ "llama-server s'est arrêté pendant son démarrage. La fin de %s :\n\n%s"
+
+ "The local model could not run (%s), so kiAI ran only the project's tests; no one read the code."
+ "Le modèle local n'a pas pu tourner (%s) : kiAI n'a lancé que les tests du projet ; personne n'a lu le code."
 
  "Local model: %d steps, read %d new tokens at %.0f/s (%d more from the cache), wrote %d at %.1f/s, %.0f s"
  "Modèle local : %d étapes, %d nouveaux jetons lus à %.0f/s (%d de plus depuis le cache), %d écrits à %.1f/s, %.0f s"

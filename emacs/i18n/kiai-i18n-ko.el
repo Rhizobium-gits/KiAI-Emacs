@@ -674,8 +674,17 @@
  "Install llama.cpp (`brew install llama.cpp`) for llama-server"
  "llama-server를 쓰려면 llama.cpp를 설치하세요 (`brew install llama.cpp`)"
 
- "llama-server did not start in 5 minutes; see %s"
- "llama-server가 5분 안에 시작되지 않았습니다. 확인할 파일: %s"
+ "llama-server did not start in %d minutes%s; see %s"
+ "llama-server가 %d분 안에 시작되지 않았습니다%s. %s 를 보세요"
+
+ " (the computer is busy: a load of %.0f on %d cores)"
+ " (컴퓨터가 바쁩니다: 부하 %.0f, 코어 %d개)"
+
+ "llama-server stopped while it was starting. The end of %s:\n\n%s"
+ "llama-server가 시작하는 도중에 멈췄습니다. %s 의 끝:\n\n%s"
+
+ "The local model could not run (%s), so kiAI ran only the project's tests; no one read the code."
+ "로컬 모델을 실행할 수 없어서(%s) kiAI는 프로젝트의 테스트만 실행했습니다. 코드는 아무도 읽지 않았습니다."
 
  "Local model: %d steps, read %d new tokens at %.0f/s (%d more from the cache), wrote %d at %.1f/s, %.0f s"
  "로컬 모델: %d단계, 새 토큰 %d개를 초당 %.0f개로 읽음 (캐시에서 %d개 더), %d개를 초당 %.1f개로 생성, %.0f초"
