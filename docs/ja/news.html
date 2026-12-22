@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>変更点 — kiAI Emacs</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" hreflang="en" href="../news.html">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="name" href="../ja/index.html">kiAI Emacs</a><span class="tagline">AI エージェントと働くための Emacs</span><a class="lang" href="../news.html">English</a></div></header>
+<nav class="tabs"><div class="wrap"><a href="../ja/index.html">ホーム</a><a href="../ja/download.html">入手</a><a href="../ja/commands.html">コマンド</a><a href="../ja/news.html" class="here">変更点</a><a href="https://github.com/Rhizobium-gits/kiai-emacs">ソース</a></div></nav>
+<main class="wrap">
+<h1>変更点</h1>
+<p>目に見える変更の記録です。GNU Emacs と同じく英語で書いています。</p>
+<pre class="news">kiAI Emacs NEWS -- history of user-visible changes.
+
+Copyright (C) 2026 Auralune
+See the end of the file for license conditions.
+
+This file is about kiAI Emacs, a distribution of GNU Emacs.  For the
+changes in GNU Emacs itself, see its own etc/NEWS ('C-h n').
+
+Temporary note:
++++ indicates that README.md and README.ja.md describe the change.
+--- means no change in the README is needed.
+When a change is described in the README, mark it with +++.
+
+The numbers in brackets are pull requests on GitHub.
+
+
+* Changes in kiAI Emacs 0.5 (not released yet)
+
+** Languages
+
++++
+*** The interface is in English by default.
+It is also in Japanese, Chinese, Korean, Spanish, French and German.
+Set 'kiai-language' in Emacs, or ':language' in config.eld for the
+kernel; 'auto' follows the system.  What kiAI says to the agents stays
+in English.  [#15]
+
+** A model on this Mac
+
++++
+*** New agent 'local': a GGUF model run by llama.cpp, with no network.
+It works like the other agents: its own worktree and branch, the same
+permissions and the same project memory.  One llama-server serves every
+project; it starts when a local task needs it and stops after ':idle'
+minutes (15 by default).  'M-x kiai-local-stop' stops it at once.
+Settings are under ':local' in config.eld.  [#17]
+
++++
+*** A local model is asked for its answer when it runs out of room.
+When its steps run out (':steps' 60, ':check-steps' 30), or its
+conversation fills three quarters of ':ctx', the model is asked for its
+answer with no tools.  If the server still says the request does not
+fit, the older tool results are removed and the answer is asked for
+once more.  An error from the server is shown as the server gave it.
+[#26] [#37]
+
+---
+*** Thinking that ends late is shown as thinking.
+When the model writes its thinking in the reply and closes it with
+'&lt;/think&gt;' only after kiAI began to show the reply as the answer, what
+was shown moves into a thinking entry, and the task's report is the
+answer alone.  [#49]
+
+** Checks and claims
+
++++
+*** Finished work is checked by the model on this Mac.
+When a task of Claude, Codex or Gemini ends with changes, a 'verifier'
+task checks it, and leaves 'VERDICT: PASS' or 'VERDICT: FAIL' on the
+task.  The model on this Mac may run the project's ':test' command and
+git commands that only read, without asking you; it runs nothing else,
+and writes no file.
+':verify' says who checks: &quot;auto&quot; (the default), an agent, or &quot;off&quot;.
+A check judges the code only, not what kiAI's records say.  [#21] [#36]
+
++++
+*** Claims say who is doing what.
+Running tasks, 'kiai claim', and the MCP tools 'claim' and 'release'
+are written to '.kiai/claims.md', and shown first in the project brief
+the agents read, so no one does the same work twice.  [#21]
+
++++
+*** Commits leave out what tests and builds leave behind.
+New files under '__pycache__/', 'node_modules/' and the like are not
+committed; set the list with ':artifacts'.  [#26]
+
+** Autopilot
+
++++
+*** New command 'kiai auto &quot;GOAL&quot;', and 'C-c k A' in Emacs.
+It takes a goal to a merged pull request: an issue, the work, checks
+and fixes, one Conventional Commit, a pull request, and a squash merge
+when a judge agent agrees.  Each step goes to the agent that is free
+and fits it.  With ':auto (:merge &quot;human&quot;)' you merge yourself.
+Without GitHub, the work is squashed into your branch, when your
+checkout is on the base branch and its tracked files are unchanged.
+[#25]
+
+** Reviews of pull requests
+
++++
+*** New command 'kiai review N', and 'C-c k R' in Emacs.
+An agent reviews pull request N, whoever opened it, in a worktree of
+its own, and posts the review on it as a comment.  It is shown the
+diff, and changes nothing.  A review that ends with no verdict is not
+posted, and only the part from the verdict on is posted.  The
+autopilot posts its checks and its judge's decision on its pull
+request too.  [#30] [#42]
+
++++
+*** kiAI itself runs the tests of a reviewed pull request.
+When a review ends with a verdict, kiAI runs the project's ':test' in
+the review's worktree and posts the result above the review: passed,
+or failed with the end of the output, or that no test command is set.
+The reviewer is told it need not run the tests.  [#46]
+
++++
+*** New setting ':review (:watch t)' reviews new pull requests.
+The kernel looks at the open pull requests every ':every' minutes (10
+by default) and reviews each new head, one at a time.  It is off by
+default, because it comments on other people's pull requests.  [#30]
+
+---
+*** What kiAI posts on GitHub writes your home folder as '~'.
+
+
+* Changes in kiAI Emacs 0.4
+
++++
+** kiAI Emacs looks and works like GNU Emacs.
+kiAI's own theme, fonts, splash screen and icon are gone.  It adds the
+prefix 'C-c k', the menu Tools -&gt; kiAI, and a mark in the mode line
+while agents are connected.  Command-key chords are bound only if you
+call '(kiai-setup-keys)'.  [#11]
+
++++
+** Everything is Emacs Lisp.
+The Rust kernel of 0.3 was rewritten in Emacs Lisp, run by Emacs in
+batch mode, and so were the 'kiai' command and the MCP server.  The
+only other code is a small C launcher for the macOS app.  Tasks,
+conversations, worktrees and memory carry over.  [#11]
+
++++
+** Settings moved from 'config.toml' to 'config.eld', an Emacs Lisp plist.
+'kiai doctor' tells you when an old 'config.toml' is still there.  [#11]
+
++++
+** kiAI Emacs is free software under the GNU GPL, version 3 or later.
+[#13]
+
+</pre>
+</main>
+<footer><div class="wrap"><p>Copyright © 2026 Auralune. kiAI Emacs はフリーソフトウェアです（GNU GPL 第 3 版以降）。GNU Emacs のディストリビューションで、GNU プロジェクトの一部ではありません。</p><p>このサイトは site/build.el（Emacs Lisp）が書いています。</p></div></footer>
+</body>
+</html>

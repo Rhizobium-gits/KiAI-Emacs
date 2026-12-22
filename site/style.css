@@ -1,0 +1,80 @@
+/* The site of kiAI Emacs.  Written by hand; copied into docs/ by site/build.el. */
+
+:root {
+  --ink: #1a1a1a;
+  --sub: #5f6368;
+  --line: #d9d9d9;
+  --soft: #f6f6f6;
+  --accent: #5a3e8e;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #fff;
+  font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans",
+        "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+}
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+a { color: var(--accent); }
+code, kbd, pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+
+header.top { border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: baseline; gap: 14px; padding-top: 18px; padding-bottom: 14px; }
+header.top .name { font-weight: 700; font-size: 22px; color: var(--ink); text-decoration: none; }
+header.top .tagline { color: var(--sub); }
+header.top .lang { margin-left: auto; font-size: 14px; }
+
+nav.tabs { position: sticky; top: 0; z-index: 1; background: #fff; border-bottom: 1px solid var(--line); }
+nav.tabs .wrap { display: flex; overflow-x: auto; }
+nav.tabs a { padding: 10px 16px; color: var(--ink); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+nav.tabs a.here { border-bottom-color: var(--accent); font-weight: 600; }
+nav.tabs a:last-child { margin-left: auto; color: var(--sub); }
+
+main.wrap { padding-top: 28px; padding-bottom: 40px; }
+section.other h3 { font-size: 16px; margin: 22px 0 8px; }
+h1 { font-size: 26px; margin: 0 0 14px; }
+h2 { font-size: 19px; margin: 34px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+
+.lead { display: grid; grid-template-columns: 1fr 260px; gap: 32px; align-items: start; }
+aside.get { border: 1px solid var(--line); padding: 16px 18px; }
+aside.get .version { font-weight: 700; margin-top: 0; }
+aside.get .needs { color: var(--sub); font-size: 13px; margin-bottom: 0; }
+a.button { display: inline-block; background: var(--accent); color: #fff; padding: 8px 14px; text-decoration: none; font-weight: 600; }
+
+figure { margin: 28px 0; }
+figure img { width: 100%; height: auto; border: 1px solid var(--line); }
+figcaption { color: var(--sub); font-size: 13px; margin-top: 6px; }
+
+.features ul { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px; padding-left: 0; list-style: none; }
+.features li { border-top: 1px solid var(--line); padding-top: 8px; }
+
+table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { background: var(--soft); font-weight: 600; }
+kbd { display: inline-block; border: 1px solid var(--line); border-bottom-width: 2px; padding: 0 5px; background: #fff; white-space: nowrap; }
+table.keys td:first-child { width: 170px; }
+table.keys td:nth-child(2) { width: 290px; }
+table.cli td:first-child { width: 48%; }
+
+pre { background: var(--soft); border: 1px solid var(--line); padding: 12px 14px; overflow-x: auto; line-height: 1.5; }
+pre.news { white-space: pre-wrap; }
+
+.toc { display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { border: 1px solid var(--line); padding: 3px 10px; text-decoration: none; font-size: 14px; }
+
+section.step h2 .n { display: inline-block; background: var(--ink); color: #fff; font-size: 13px; padding: 2px 8px; margin-right: 8px; vertical-align: 2px; }
+
+footer { border-top: 1px solid var(--line); color: var(--sub); font-size: 13px; padding: 14px 0 28px; }
+footer p { margin: 4px 0; }
+
+@media (max-width: 760px) {
+  .lead, .features ul { grid-template-columns: 1fr; }
+  table.keys td:first-child, table.keys td:nth-child(2), table.cli td:first-child { width: auto; }
+  header.top .wrap { flex-wrap: wrap; row-gap: 2px; }
+  header.top .tagline { order: 3; flex-basis: 100%; font-size: 14px; }
+  table.keys, table.cli, main pre { overflow-x: auto; }
+  table.keys, table.cli { display: block; }
+}

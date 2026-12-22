@@ -1,0 +1,620 @@
+;;; build.el --- Build the kiAI Emacs site and command catalog  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026 Auralune
+
+;; Author: Auralune
+
+;; This file is not part of GNU Emacs.
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;; Writes the site of kiAI Emacs into docs/ (for GitHub Pages), in
+;; English and in Japanese, and the pages of the command catalog that
+;; site/build.sh prints to PDF.
+;;
+;; The keys, commands, command line and settings are read from kiAI's
+;; own Emacs Lisp; the longer text comes from README.md, README.ja.md
+;; and etc/NEWS.  The site says nothing they do not.
+;;
+;;   site/build.sh                                             pages and PDFs
+;;   emacs -Q --batch -L emacs -L emacs/lisp -l site/build.el  pages only
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'subr-x)
+(require 'kiai)
+(require 'kiai-kernel)
+(require 'kiai-cli)
+(require 'kiai-editor)
+(require 'kiai-doctor)
+
+(defconst kiai-site-root
+  (file-name-directory (directory-file-name (file-name-directory (or load-file-name buffer-file-name))))
+  "The top of the repository.")
+
+(defconst kiai-site-out (expand-file-name "docs/" kiai-site-root)
+  "Where the site is written.")
+
+(defconst kiai-site-repo "https://github.com/Rhizobium-gits/kiai-emacs"
+  "The repository on GitHub.")
+
+(defvar kiai-site--lang "en" "The language of the page being written: en or ja.")
+
+;;;; Text
+
+(defconst kiai-site--ja
+  '(("An Emacs for working with AI agents" . "AI エージェントと働くための Emacs")
+    ("Home" . "ホーム") ("Download" . "入手") ("Commands" . "コマンド") ("News" . "変更点")
+    ("Source" . "ソース")
+    ("Introduction" . "はじめに") ("Features" . "できること")
+    ("Version %s" . "版 %s")
+    ("Install kiAI Emacs" . "kiAI Emacs を入れる")
+    ("Command catalog (PDF)" . "コマンド一覧（PDF）")
+    ("What changed" . "変更点")
+    ("Requires macOS, GNU Emacs 30 and Git." . "macOS・GNU Emacs 30・Git が要ります。")
+    ("kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"
+     . "kiAI Emacs：プロジェクトのボードと、同じ依頼に対する Claude と Codex の比較")
+    ("Step %d" . "手順 %d")
+    ("What you need" . "必要なもの") ("Build and install the app" . "アプリを作って入れる")
+    ("Get the agents ready" . "エージェントを用意する")
+    ("Every key and command of kiAI Emacs, read from its Emacs Lisp."
+     . "kiAI Emacs のキーとコマンドの全部。Emacs Lisp から読み出したものです。")
+    ("Key" . "キー") ("Command" . "コマンド") ("What it does" . "すること")
+    ("Keys under C-c k" . "C-c k の下のキー")
+    ("On the board" . "ボードの上で") ("In a task" . "タスクのバッファで")
+    ("In the memory list" . "記憶の一覧で") ("In the sidebar" . "サイドバーで")
+    ("In a comparison" . "比較のバッファで") ("In a compose buffer" . "書くバッファで")
+    ("Reviewing an extension" . "提案された拡張を読むとき")
+    ("With M-x only" . "M-x だけで")
+    ("Command line" . "コマンドライン")
+    ("Settings" . "設定")
+    ("In %s or ~/.kiai/config.eld. The settings of the model on this Mac (:local) are in the README."
+     . "%s か ~/.kiai/config.eld に書きます。この Mac のモデルの設定（:local）は README にあります。")
+    ("The history of user-visible changes, in English, as in GNU Emacs."
+     . "目に見える変更の記録です。GNU Emacs と同じく英語で書いています。")
+    ("Commands of kiAI Emacs" . "kiAI Emacs のコマンド")
+    ("kiAI Emacs is free software: GNU GPL, version 3 or later. It is a distribution of GNU Emacs, not part of the GNU Project."
+     . "kiAI Emacs はフリーソフトウェアです（GNU GPL 第 3 版以降）。GNU Emacs のディストリビューションで、GNU プロジェクトの一部ではありません。")
+    ("This site is written by site/build.el, in Emacs Lisp." . "このサイトは site/build.el（Emacs Lisp）が書いています。"))
+  "The Japanese of the site's own text.")
+
+(defun kiai-site--t (s &rest args)
+  "S in the language of the page, formatted with ARGS."
+  (let ((x (if (equal kiai-site--lang "en") s
+             (or (cdr (assoc s kiai-site--ja)) (error "No Japanese for %S" s)))))
+    (if args (apply #'format x args) x)))
+
+(defconst kiai-site--ja-commands
+  '((kiai . "プロジェクトのボードを開く")
+    (kiai-new-task . "1 つのエージェントに新しいタスクを書く")
+    (kiai-ask . "選んだ範囲か、いまいる所について、新しいタスクでエージェントに聞く")
+    (kiai-plan . "目標を書くと、設計 → 実装 → レビューのタスクにする")
+    (kiai-compare . "同じ依頼を複数のエージェントに出し、結果を比べる")
+    (kiai-send . "タスクのエージェントに続きを書いて送る")
+    (kiai-answer . "許可の問い合わせに答える")
+    (kiai-diff . "タスクが変えたところを diff-mode で見る")
+    (kiai-memory . "プロジェクトの記憶の一覧（種類で絞れる）")
+    (kiai-memory-search . "記憶を探す（英語でも日本語でも）")
+    (kiai-memory-record . "決定・課題・実験・調べもの・メモを記録する")
+    (kiai-extensions . "プロジェクトの拡張のフォルダ（.kiai/ext）を Dired で開く")
+    (kiai-show-task . "タスクを専用のバッファで見る")
+    (kiai-show-compare . "比較を見る")
+    (kiai-autopilot . "目標を、マージされたプルリクエストまで任せる")
+    (kiai-review-pull-request . "プルリクエストをエージェントにレビューさせ、コメントを載せる")
+    (kiai-sidebar-toggle . "サイドバーを出す・しまう（出したらそこへ移る）")
+    (kiai-goto . "接続中のどのプロジェクトのタスクでも、状態と題名で選んで開く")
+    (kiai-quick . "いまいる所について聞く窓を下ろす")
+    (kiai-next-attention . "次に自分が見るべきところへ移る（接続中の全プロジェクト）")
+    (kiai-open-user-init . "kiAI Emacs の設定ファイル ~/.kiai/init.el を開く")
+    (kiai-doctor . "git・エージェント・エディタを調べる")
+    (kiai-visit . "その行のタスクを開く")
+    (kiai-visit-other-window . "その行のタスクを別の窓で開く")
+    (kiai-next-item . "次のタスク（記録）の行へ")
+    (kiai-previous-item . "前のタスク（記録）の行へ")
+    (kiai-start . "下書きのタスクを始める。止まった・失敗したタスクを再開する")
+    (kiai-cancel . "タスクを止める（待ちの列から外す）")
+    (kiai-delete . "タスクを worktree とブランチごと消す")
+    (kiai-adopt . "タスクのブランチを、まとめた 1 つのコミットとして今のブランチに取り込む")
+    (kiai-find-worktree . "タスクの worktree を Dired で開く")
+    (kiai-copy-branch . "タスクのブランチ名を写す")
+    (kiai-next-entry . "次の記録の項目へ")
+    (kiai-previous-entry . "前の記録の項目へ")
+    (kiai-toggle-entry . "ツールの出力や考えを開く・たたむ")
+    (kiai-show-prompt . "エージェントに送った最初の依頼の全文を見る")
+    (kiai-memory-visit . "その行の記録を開く（リポジトリの Markdown ファイル）")
+    (kiai-memory-visit-other-window . "その行の記録を別の窓で開く")
+    (kiai-memory-filter . "種類で絞る（空ならすべて）")
+    (kiai-memory-set-status . "記録の状態を変える")
+    (kiai-sidebar-visit . "その行のタスクを開く・問いに答える・プロジェクトにつなぐ")
+    (kiai-sidebar-next . "サイドバーの次の行へ")
+    (kiai-sidebar-previous . "サイドバーの前の行へ")
+    (kiai-sidebar-board . "その行のプロジェクトのボード")
+    (kiai-sidebar-new-task . "その行のプロジェクトに新しいタスク")
+    (kiai-sidebar-answer . "その行のタスクの問いに答える")
+    (kiai-sidebar-diff . "その行のタスクの変更")
+    (kiai-sidebar-refresh . "サイドバーを描き直す")
+    (kiai-sidebar-hide . "サイドバーをしまう")
+    (kiai-sidebar-click . "クリックしたものを開く")
+    (kiai-sidebar-show . "サイドバーを出す（移らない）")
+    (kiai-connect . "プロジェクトのカーネルにつなぐ（動いていなければ起こす）")
+    (kiai-refresh . "カーネルから状態を取り直して描き直す")
+    (kiai-local-stop . "この Mac のモデルのサーバーをすぐ止め、メモリを返す")
+    (kiai-setup-keys . "kiai-super-keys を全体のキーにする")
+    (kiai-previous-window . "前の窓を選ぶ（Ghostty の goto_split:previous と同じ）")
+    (kiai-compose-send . "書いたものを kiAI に送る")
+    (kiai-compose-abort . "書いたものを捨てる")
+    (kiai-extension-accept . "提案された拡張を保存して読み込む")
+    (kiai-extension-reject . "提案された拡張のファイルを消す"))
+  "The Japanese of what each command does.")
+
+(defconst kiai-site--cli
+  '(("kiai edit" "Open PATH in kiAI Emacs.app (-t: in this terminal)." "PATH を kiAI Emacs.app で開く（-t: この端末の中で）")
+    ("kiai doctor" "Check git, the agents and the editor." "git・エージェント・エディタを調べる")
+    ("kiai version" "Print the version." "版を表示する")
+    ("kiai serve" "Run the kernel in the foreground." "カーネルを前面で動かす")
+    ("kiai up" "Start or stop the kernel in the background." "カーネルを裏で起こす・止める")
+    ("kiai status" "Tasks, agents and memory." "タスク・エージェント・記憶")
+    ("kiai task" "Give a task to one agent." "1 つのエージェントにタスクを出す")
+    ("kiai plan" "Turn a goal into tasks that run in order." "目標を、順に動くタスクにする")
+    ("kiai compare" "Give the same request to several agents, and compare." "同じ依頼を複数のエージェントに出して比べる")
+    ("kiai send" "Follow up on a task; start, stop or remove it." "タスクに続きを送る・始める・止める・消す")
+    ("kiai log" "A task's transcript or diff; bring its branch in." "タスクの記録・差分を見る。ブランチを取り込む")
+    ("kiai mem" "Record, search, brief or list the project memory." "プロジェクトの記憶に記録する・探す・まとめる・一覧する")
+    ("kiai auto \"" "Take GOAL to a merged pull request: issue, work, checks and fixes, commit, pull request, judge, merge."
+     "目標を、マージされたプルリクエストまで進める：issue・作業・確認と直し・コミット・プルリクエスト・判定・マージ")
+    ("kiai auto list" "List, read or stop autopilot runs." "自動運転を一覧する・記録を見る・止める")
+    ("kiai review N" "Review pull request N and post the review on it." "プルリクエスト N をレビューし、そこに載せる")
+    ("kiai review list" "List the reviews." "レビューの一覧")
+    ("kiai claims" "Who is doing what (also in .kiai/claims.md)." "誰が何をしているか（.kiai/claims.md にも）")
+    ("kiai claim \"" "Say you take WHAT on, so no one does it twice." "WHAT を引き受けたと宣言し、二重の作業を防ぐ")
+    ("kiai release" "Withdraw a claim." "宣言を取り下げる")
+    ("kiai ext" "The project's extensions (.kiai/ext/*.el, loaded by Emacs)." "プロジェクトの拡張（.kiai/ext/*.el、Emacs が読み込む）")
+    ("kiai wait" "Wait until a task finishes, is done, or waits for an answer; for scripts."
+     "タスクが終わる・済む・答えを待つまで待つ（スクリプト用）")
+    ("kiai watch" "Stream the kernel's events." "カーネルの出来事を流す")
+    ("kiai call" "Send a raw request to the kernel." "カーネルにそのまま要求を送る"))
+  "What each line of `kiai-cli--help' does: (PREFIX ENGLISH JAPANESE).")
+
+;;;; HTML
+
+(defun kiai-site--esc (s)
+  "S with the characters HTML gives a meaning escaped."
+  (replace-regexp-in-string
+   "[&<>\"]" (lambda (c) (pcase c ("&" "&amp;") ("<" "&lt;") (">" "&gt;") ("\"" "&quot;")))
+   (or s "") t t))
+
+(defun kiai-site--inline (s refs)
+  "Markdown inline S as HTML; REFS are the link references of its file."
+  (let ((x (kiai-site--esc s)))
+    ;; Code first, so that what is inside it stays as it is.
+    (let ((codes nil))
+      (setq x (replace-regexp-in-string
+               "`\\([^`]+\\)`" (lambda (m) (push (match-string 1 m) codes)
+                                 (format "\0%d\0" (1- (length codes))))
+               x t t))
+      (setq x (replace-regexp-in-string "\\*\\*\\([^*]+\\)\\*\\*" "<strong>\\1</strong>" x t))
+      (setq x (replace-regexp-in-string "\\(?:^\\|[^*\\w]\\)\\*\\([^* ][^*]*\\)\\*" (lambda (m) (concat (substring m 0 (- (length m) (length (match-string 1 m)) 2)) "<em>" (match-string 1 m) "</em>")) x t t))
+      (setq x (replace-regexp-in-string
+               "\\[\\([^]]+\\)\\](\\([^)]+\\))"
+               (lambda (m) (format "<a href=\"%s\">%s</a>" (kiai-site--href (match-string 2 m)) (match-string 1 m)))
+               x t t))
+      (setq x (replace-regexp-in-string
+               "\\[\\([^]]+\\)\\]\\(?:\\[\\([^]]*\\)\\]\\)?"
+               (lambda (m)
+                 (let* ((text (match-string 1 m))
+                        (ref (cdr (assoc (if (and (match-string 2 m) (not (string-empty-p (match-string 2 m))))
+                                             (match-string 2 m) text)
+                                         refs))))
+                   (if ref (format "<a href=\"%s\">%s</a>" ref text) m)))
+               x t t))
+      (replace-regexp-in-string
+       "\0\\([0-9]+\\)\0" (lambda (m) (format "<code>%s</code>" (nth (- (length codes) 1 (string-to-number (match-string 1 m))) codes)))
+       x t t))))
+
+(defvar kiai-site--anchors nil
+  "The ids of the page being written that the README's own links may point to.")
+
+(defun kiai-site--href (url)
+  "URL as a link from the site: the README's own links go to the repository."
+  (cond ((string-match-p "\\`[a-z]+:" url) url)
+        ((member (substring url 1) kiai-site--anchors) url)
+        ((string-prefix-p "#" url) (concat kiai-site-repo url))
+        (t (concat kiai-site-repo "/blob/main/" url))))
+
+(defun kiai-site--refs (text)
+  "The link references ([name]: url) of the Markdown TEXT."
+  (let (refs (start 0))
+    (while (string-match "^\\[\\([^]]+\\)\\]: \\(\\S-+\\)$" text start)
+      (push (cons (match-string 1 text) (match-string 2 text)) refs)
+      (setq start (match-end 0)))
+    refs))
+
+(defun kiai-site--md (text refs)
+  "The Markdown TEXT as HTML: paragraphs, lists, tables and code.
+REFS are its link references."
+  (let ((lines (split-string text "\n")) (out nil) (para nil) (items nil) (table nil))
+    (cl-labels
+        ((flush-para () (when para
+                          (push (format "<p>%s</p>" (kiai-site--inline (string-join (nreverse para) " ") refs)) out)
+                          (setq para nil)))
+         (flush-items () (when items
+                           (push (concat "<ul>"
+                                         (mapconcat (lambda (it)
+                                                      (format "<li>%s%s</li>"
+                                                              (kiai-site--inline (car it) refs)
+                                                              (if (cdr it)
+                                                                  (concat "<ul>" (mapconcat (lambda (s) (format "<li>%s</li>" (kiai-site--inline s refs)))
+                                                                                            (reverse (cdr it)) "")
+                                                                          "</ul>")
+                                                                "")))
+                                                    (reverse items) "")
+                                         "</ul>")
+                                 out)
+                           (setq items nil)))
+         (flush-table () (when table
+                           (let* ((rows (mapcar (lambda (l) (mapcar #'string-trim (split-string (string-trim l "|" "|") "|")))
+                                                (seq-remove (lambda (l) (string-match-p "\\`|[-| :]+|\\'" l)) (nreverse table)))))
+                             (push (concat "<table><thead><tr>"
+                                           (mapconcat (lambda (c) (format "<th>%s</th>" (kiai-site--inline c refs))) (car rows) "")
+                                           "</tr></thead><tbody>"
+                                           (mapconcat (lambda (r) (concat "<tr>" (mapconcat (lambda (c) (format "<td>%s</td>" (kiai-site--inline c refs))) r "") "</tr>"))
+                                                      (cdr rows) "")
+                                           "</tbody></table>")
+                                   out))
+                           (setq table nil)))
+         (flush () (flush-para) (flush-items) (flush-table)))
+      (while lines
+        (let ((l (pop lines)))
+          (cond
+           ((string-match "\\````\\(\\w*\\)" l)
+            (flush)
+            (let (code)
+              (while (and lines (not (string-prefix-p "```" (car lines))))
+                (push (pop lines) code))
+              (pop lines)
+              (push (format "<pre><code>%s</code></pre>" (kiai-site--esc (string-join (nreverse code) "\n"))) out)))
+           ((string-match-p "\\`\\s-*\\'" l) (flush))
+           ((string-prefix-p ">" l) (flush))          ; GitHub notes: left out
+           ((string-prefix-p "|" l) (flush-para) (flush-items) (push l table))
+           ((string-match "\\`[-+] \\(.*\\)" l)
+            (flush-para) (flush-table) (push (list (match-string 1 l)) items))
+           ((and items (string-match "\\`  +[-+] \\(.*\\)" l))
+            (setcdr (car items) (cons (match-string 1 l) (cdar items))))
+           ((and items (string-match "\\`  +\\(.*\\)" l))
+            (if (cdar items)
+                (setcar (cdar items) (concat (cadar items) " " (match-string 1 l)))
+              (setcar (car items) (concat (caar items) " " (match-string 1 l)))))
+           ((string-match-p "\\`#" l) (flush))        ; headings are the page's
+           ((string-match-p "\\`!\\[" l) (flush))     ; pictures are the page's
+           ((string-match-p "\\`\\[[^]]+\\]: " l) nil)
+           (t (flush-items) (flush-table) (push (string-trim l) para)))))
+      (flush)
+      (string-join (nreverse out) "\n"))))
+
+(defun kiai-site--read (file)
+  "The text of FILE, under the top of the repository."
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name file kiai-site-root))
+    (buffer-string)))
+
+(defun kiai-site--section (text heading &optional own)
+  "The part of the Markdown TEXT under HEADING, up to the next heading as high.
+With OWN, only the text before the next heading of any level."
+  (unless (string-match (format "^\\(#+\\) %s *$" (regexp-quote heading)) text)
+    (error "No section %S" heading))
+  (let* ((level (if own 6 (length (match-string 1 text))))
+         (start (match-end 0))
+         (end (and (string-match (format "^#\\{1,%d\\} " level) text start) (match-beginning 0))))
+    (substring text start end)))
+
+(defun kiai-site--between (text from to)
+  "The part of TEXT after the line FROM and before the line TO."
+  (let* ((a (or (string-search from text) (error "No %S" from)))
+         (b (or (string-search to text a) (error "No %S" to))))
+    (substring text (+ a (length from)) b)))
+
+;;;; Commands
+
+(defun kiai-site--doc (cmd)
+  "What CMD does, in the language of the page."
+  (if (equal kiai-site--lang "ja")
+      (or (cdr (assq cmd kiai-site--ja-commands)) (error "No Japanese for the command %s" cmd))
+    (let ((d (car (split-string (or (documentation cmd t) "") "\n"))))
+      (replace-regexp-in-string "`\\([^`']+\\)'" "\\1" (replace-regexp-in-string "[‘’]" "'" d)))))
+
+(defun kiai-site--keys (map &optional prefix)
+  "The kiAI commands in MAP with their keys: ((COMMAND KEY…) …).
+PREFIX goes before each key."
+  (let (out)
+    (map-keymap (lambda (ev cmd)
+                  (let ((k (concat (or prefix "") (key-description (vector ev)))))
+                    (cond
+                     ;; A prefix key, such as C-c in C-c C-c: the keys under it.
+                     ((keymapp cmd)
+                      (dolist (sub (kiai-site--keys cmd (concat k " ")))
+                        (let ((cell (assq (car sub) out)))
+                          (if cell (setcdr cell (append (cdr cell) (cdr sub))) (push sub out)))))
+                     ((and (symbolp cmd) (string-prefix-p "kiai" (symbol-name cmd)))
+                      (let ((cell (assq cmd out)))
+                        (if cell (setcdr cell (append (cdr cell) (list k))) (push (list cmd k) out)))))))
+                map)
+    (nreverse out)))
+
+(defconst kiai-site--maps
+  '((kiai-board-mode-map "On the board")
+    (kiai-task-mode-map "In a task")
+    (kiai-memory-mode-map "In the memory list")
+    (kiai-sidebar-mode-map "In the sidebar")
+    (kiai-compare-mode-map "In a comparison")
+    (kiai-compose-mode-map "In a compose buffer")
+    (kiai-extension-review-mode-map "Reviewing an extension"))
+  "The modes whose keys the catalog shows.")
+
+(defun kiai-site--groups ()
+  "The groups of the catalog: ((ID TITLE ROWS) …), ROWS being (KEYS COMMAND)."
+  (let* ((global (sort (kiai-site--keys kiai-command-map "C-c k ")
+                       (lambda (a b) (string< (downcase (cadr a)) (downcase (cadr b))))))
+         (by-key (lambda (a b) (string< (downcase (cadr a)) (downcase (cadr b)))))
+         (modes (mapcar (lambda (m) (list (car m) (cadr m) (sort (kiai-site--keys (symbol-value (car m))) by-key)))
+                        (seq-filter (lambda (m) (boundp (car m))) kiai-site--maps)))
+         (bound (append (mapcar #'car global) (mapcan (lambda (m) (mapcar #'car (nth 2 m))) modes)))
+         (mx nil))
+    (mapatoms (lambda (s)
+                (when (and (commandp s) (string-prefix-p "kiai" (symbol-name s))
+                           (not (string-search "--" (symbol-name s)))
+                           (not (string-suffix-p "-mode" (symbol-name s)))
+                           (not (memq s bound))
+                           (assq s kiai-site--ja-commands))
+                  (push (list s) mx))))
+    (append (list (list "keys" "Keys under C-c k" global))
+            (mapcar (lambda (m) (list (replace-regexp-in-string "-mode-map\\'" "" (symbol-name (car m)))
+                                      (nth 1 m) (nth 2 m)))
+                    modes)
+            (list (list "mx" "With M-x only" (sort mx (lambda (a b) (string< (car a) (car b)))))))))
+
+(defun kiai-site--cli-rows ()
+  "The lines of the command line: ((USAGE ENGLISH JAPANESE) …)."
+  (let* ((usage (kiai-site--between kiai-cli--help "USAGE\n" "\n\n"))
+         (lines (seq-filter (lambda (l) (string-prefix-p "  kiai " l)) (split-string usage "\n"))))
+    (mapcar (lambda (l)
+              (let* ((u (string-trim (car (split-string (string-trim l) "  +"))))
+                     (row (seq-find (lambda (r) (string-prefix-p (car r) u)) kiai-site--cli)))
+                (unless row (error "No description for %S" u))
+                (cons u (cdr row))))
+            lines)))
+
+(defun kiai-site--settings ()
+  "The settings template, in the language of the page."
+  (let ((kiai-language (intern kiai-site--lang)))
+    (kiai-t kiai-kernel--config-template)))
+
+;;;; Pages
+
+(defconst kiai-site--pages
+  '(("index" "Home") ("download" "Download") ("commands" "Commands") ("news" "News"))
+  "The pages, in the order of the tabs.")
+
+(defun kiai-site--path (page lang)
+  "The path of PAGE in LANG, from the top of the site."
+  (concat (if (equal lang "en") "" "ja/") page ".html"))
+
+(defun kiai-site--page (page title body)
+  "The whole HTML of PAGE, with TITLE and BODY, in the language of the page."
+  (let* ((lang kiai-site--lang)
+         (up (if (equal lang "en") "" "../"))
+         (other (if (equal lang "en") "ja" "en")))
+    (concat
+     "<!DOCTYPE html>\n<html lang=\"" lang "\">\n<head>\n<meta charset=\"utf-8\">\n"
+     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+     (format "<title>%s</title>\n" (kiai-site--esc (if (equal page "index") (concat "kiAI Emacs — " (kiai-site--t "An Emacs for working with AI agents"))
+                                                     (concat title " — kiAI Emacs"))))
+     (format "<link rel=\"stylesheet\" href=\"%sstyle.css\">\n" up)
+     (format "<link rel=\"alternate\" hreflang=\"%s\" href=\"%s%s\">\n" other up (kiai-site--path page other))
+     "</head>\n<body>\n<header class=\"top\"><div class=\"wrap\">"
+     (format "<a class=\"name\" href=\"%s\">kiAI Emacs</a>" (concat up (kiai-site--path "index" lang)))
+     (format "<span class=\"tagline\">%s</span>" (kiai-site--t "An Emacs for working with AI agents"))
+     (format "<a class=\"lang\" href=\"%s%s\">%s</a>" up (kiai-site--path page other) (if (equal lang "en") "日本語" "English"))
+     "</div></header>\n<nav class=\"tabs\"><div class=\"wrap\">"
+     (mapconcat (lambda (p)
+                  (format "<a href=\"%s%s\"%s>%s</a>" up (kiai-site--path (car p) lang)
+                          (if (equal (car p) page) " class=\"here\"" "")
+                          (kiai-site--t (cadr p))))
+                kiai-site--pages "")
+     (format "<a href=\"%s\">%s</a>" kiai-site-repo (kiai-site--t "Source"))
+     "</div></nav>\n<main class=\"wrap\">\n" body "\n</main>\n"
+     "<footer><div class=\"wrap\">"
+     (format "<p>Copyright © 2026 Auralune. %s</p>" (kiai-site--t "kiAI Emacs is free software: GNU GPL, version 3 or later. It is a distribution of GNU Emacs, not part of the GNU Project."))
+     (format "<p>%s</p>" (kiai-site--t "This site is written by site/build.el, in Emacs Lisp."))
+     "</div></footer>\n</body>\n</html>\n")))
+
+(defun kiai-site--home ()
+  "The body of the home page."
+  (let* ((en (equal kiai-site--lang "en"))
+         (readme (kiai-site--read (if en "README.md" "README.ja.md")))
+         (refs (kiai-site--refs readme))
+         (up (if en "" "../"))
+         (intro (if en (kiai-site--section readme "Introduction")
+                  (kiai-site--between readme "](docs/screenshot.png)\n" "\n## ")))
+         (features (if en (kiai-site--section readme "Features")
+                     (kiai-site--section readme "できること"))))
+    (concat
+     "<div class=\"lead\">\n<section class=\"intro\">\n"
+     (format "<h1>%s</h1>\n" (kiai-site--t "Introduction"))
+     (kiai-site--md intro refs)
+     "\n</section>\n<aside class=\"get\">\n"
+     (format "<p class=\"version\">%s</p>\n" (kiai-site--t "Version %s" kiai-version))
+     (format "<p><a class=\"button\" href=\"%s\">%s</a></p>\n" (kiai-site--path "download" "en")
+             (kiai-site--t "Install kiAI Emacs"))
+     (format "<p><a href=\"%skiai-emacs-commands%s.pdf\">%s</a></p>\n" up (if en "" "-ja")
+             (kiai-site--t "Command catalog (PDF)"))
+     (format "<p><a href=\"%s\">%s</a></p>\n" (kiai-site--path "news" "en") (kiai-site--t "What changed"))
+     (format "<p class=\"needs\">%s</p>\n" (kiai-site--t "Requires macOS, GNU Emacs 30 and Git."))
+     "</aside>\n</div>\n"
+     (format "<figure><img src=\"%sscreenshot.png\" alt=\"%s\"><figcaption>%s</figcaption></figure>\n"
+             up (kiai-site--esc (kiai-site--t "kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"))
+             (kiai-site--t "kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"))
+     (format "<section class=\"features\">\n<h2>%s</h2>\n" (kiai-site--t "Features"))
+     (kiai-site--md features refs)
+     "\n</section>")))
+
+(defun kiai-site--download ()
+  "The body of the download page."
+  (let* ((en (equal kiai-site--lang "en"))
+         (readme (kiai-site--read (if en "README.md" "README.ja.md")))
+         (refs (kiai-site--refs readme))
+         (steps (if en
+                    (list (list "What you need" (kiai-site--section readme "Prerequisites" t))
+                          (list "Build and install the app" (kiai-site--section readme "Install" t)))
+                  (list (list "Build and install the app" (kiai-site--section readme "入れ方（macOS）" t))
+                        (list "Get the agents ready" (kiai-site--section readme "エージェントの準備" t)))))
+         ;; Other ways to run it: (ID HEADING), from the README's own headings.
+         (others (and en '(("try-it-without-installing" "Try it without installing")
+                           ("only-the-agents-in-your-own-emacs" "Only the agents, in your own Emacs"))))
+         (kiai-site--anchors (mapcar #'car others)))
+    (concat
+     (format "<h1>%s</h1>\n" (kiai-site--t "Download"))
+     (let ((n 0))
+       (mapconcat (lambda (s)
+                    (setq n (1+ n))
+                    (format "<section class=\"step\">\n<h2><span class=\"n\">%s</span> %s</h2>\n%s\n</section>"
+                            (kiai-site--t "Step %d" n) (kiai-site--t (car s)) (kiai-site--md (cadr s) refs)))
+                  steps "\n"))
+     (when others
+       (format "\n<section class=\"other\">\n<h2>%s</h2>\n%s</section>" (kiai-site--t "Other ways")
+               (mapconcat (lambda (o)
+                            (format "<h3 id=\"%s\">%s</h3>\n%s\n" (car o) (cadr o)
+                                    (kiai-site--md (kiai-site--section readme (cadr o) t) refs)))
+                          others ""))))))
+
+(defun kiai-site--table (rows)
+  "A table of the catalog for ROWS: (COMMAND KEY…) or (COMMAND)."
+  (concat "<table class=\"keys\"><thead><tr>"
+          (format "<th>%s</th><th>%s</th><th>%s</th>" (kiai-site--t "Key") (kiai-site--t "Command") (kiai-site--t "What it does"))
+          "</tr></thead><tbody>"
+          (mapconcat (lambda (r)
+                       (format "<tr><td>%s</td><td><code>%s</code></td><td>%s</td></tr>"
+                               (if (cdr r)
+                                   (mapconcat (lambda (k) (format "<kbd>%s</kbd>" (kiai-site--esc k))) (cdr r) " ")
+                                 "<kbd>M-x</kbd>")
+                               (car r) (kiai-site--esc (kiai-site--doc (car r)))))
+                     rows "")
+          "</tbody></table>"))
+
+(defun kiai-site--cli-table ()
+  "The table of the command line."
+  (concat "<table class=\"cli\"><thead><tr>"
+          (format "<th>%s</th><th>%s</th>" (kiai-site--t "Command") (kiai-site--t "What it does"))
+          "</tr></thead><tbody>"
+          (mapconcat (lambda (r)
+                       (format "<tr><td><code>%s</code></td><td>%s</td></tr>"
+                               (kiai-site--esc (car r))
+                               (kiai-site--esc (if (equal kiai-site--lang "ja") (nth 2 r) (nth 1 r)))))
+                     (kiai-site--cli-rows) "")
+          "</tbody></table>"))
+
+(defun kiai-site--commands ()
+  "The body of the commands page."
+  (let ((groups (kiai-site--groups)))
+    (concat
+     (format "<h1>%s</h1>\n<p>%s</p>\n" (kiai-site--t "Commands")
+             (kiai-site--t "Every key and command of kiAI Emacs, read from its Emacs Lisp."))
+     "<p class=\"toc\">"
+     (mapconcat (lambda (g) (format "<a href=\"#%s\">%s</a>" (car g) (kiai-site--t (nth 1 g)))) groups "")
+     (format "<a href=\"#cli\">%s</a><a href=\"#settings\">%s</a>" (kiai-site--t "Command line") (kiai-site--t "Settings"))
+     "</p>\n"
+     (mapconcat (lambda (g) (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>"
+                                    (car g) (kiai-site--t (nth 1 g)) (kiai-site--table (nth 2 g))))
+                groups "\n")
+     (format "\n<section id=\"cli\">\n<h2>%s</h2>\n%s\n</section>\n" (kiai-site--t "Command line") (kiai-site--cli-table))
+     (format "<section id=\"settings\">\n<h2>%s</h2>\n<p>%s</p>\n<pre><code>%s</code></pre>\n</section>"
+             (kiai-site--t "Settings")
+             (kiai-site--t "In %s or ~/.kiai/config.eld. The settings of the model on this Mac (:local) are in the README."
+                           "<code>.kiai/config.eld</code>")
+             (kiai-site--esc (kiai-site--settings))))))
+
+(defun kiai-site--news ()
+  "The body of the news page."
+  (let ((news (kiai-site--read "etc/NEWS")))
+    (concat (format "<h1>%s</h1>\n<p>%s</p>\n" (kiai-site--t "News")
+                    (kiai-site--t "The history of user-visible changes, in English, as in GNU Emacs."))
+            (format "<pre class=\"news\">%s</pre>"
+                    (kiai-site--esc (substring news 0 (string-search "\n------" news)))))))
+
+(defun kiai-site--catalog-group (g)
+  "The box of the catalog for the group G."
+  (format "<section><h2>%s</h2><table>%s</table></section>"
+          (kiai-site--t (nth 1 g))
+          (mapconcat (lambda (r)
+                       (if (cdr r)
+                           (format "<tr><td class=\"k\">%s</td><td>%s</td></tr>"
+                                   (kiai-site--esc (string-join (cdr r) " ")) (kiai-site--esc (kiai-site--doc (car r))))
+                         (format "<tr><td colspan=\"2\"><span class=\"c\">%s</span> %s</td></tr>"
+                                 (car r) (kiai-site--esc (kiai-site--doc (car r))))))
+                     (nth 2 g) "")))
+
+(defun kiai-site--catalog ()
+  "The page of the command catalog that is printed to PDF."
+  (let ((groups (kiai-site--groups)))
+    (concat
+     "<!DOCTYPE html>\n<html lang=\"" kiai-site--lang "\">\n<head>\n<meta charset=\"utf-8\">\n"
+     (format "<title>%s</title>\n" (kiai-site--t "Commands of kiAI Emacs"))
+     "<link rel=\"stylesheet\" href=\"catalog.css\">\n</head>\n<body>\n"
+     "<header><h1>kiAI Emacs</h1>"
+     (format "<p>%s · %s · %s</p></header>\n" (kiai-site--t "Commands of kiAI Emacs") (kiai-site--t "Version %s" kiai-version)
+             kiai-site-repo)
+     "<div class=\"cols\">\n"
+     (mapconcat #'kiai-site--catalog-group (seq-remove (lambda (g) (equal (car g) "mx")) groups) "\n")
+     "\n</div>\n<div class=\"cols two\">\n"
+     (format "<section><h2>%s</h2><table>%s</table></section>"
+             (kiai-site--t "Command line")
+             (mapconcat (lambda (r) (format "<tr><td><span class=\"u\">%s</span><br>%s</td></tr>"
+                                            (kiai-site--esc (car r))
+                                            (kiai-site--esc (if (equal kiai-site--lang "ja") (nth 2 r) (nth 1 r)))))
+                        (kiai-site--cli-rows) ""))
+     (kiai-site--catalog-group (assoc "mx" groups))
+     "\n</div>\n"
+     (format "<section class=\"settings\"><h2>%s</h2><pre>%s</pre></section>\n" (kiai-site--t "Settings")
+             (kiai-site--esc (kiai-site--settings)))
+     (format "<footer>Copyright © 2026 Auralune. %s</footer>\n"
+             (kiai-site--t "kiAI Emacs is free software: GNU GPL, version 3 or later. It is a distribution of GNU Emacs, not part of the GNU Project."))
+     "</body>\n</html>\n")))
+
+(defun kiai-site--write (file text)
+  "Write TEXT to FILE under the site's folder."
+  (let ((f (expand-file-name file kiai-site-out)))
+    (make-directory (file-name-directory f) t)
+    (with-temp-file f
+      (set-buffer-file-coding-system 'utf-8-unix)
+      (insert text))
+    (message "wrote %s" (file-relative-name f kiai-site-root))))
+
+(defun kiai-site-build ()
+  "Write every page of the site, in each language."
+  (dolist (lang '("en" "ja"))
+    (let ((kiai-site--lang lang))
+      (dolist (p kiai-site--pages)
+        (kiai-site--write (kiai-site--path (car p) lang)
+                          (kiai-site--page (car p) (kiai-site--t (cadr p))
+                                           (funcall (intern (concat "kiai-site--" (if (equal (car p) "index") "home" (car p))))))))
+      (kiai-site--write (format "catalog%s.html" (if (equal lang "en") "" "-ja")) (kiai-site--catalog))))
+  (dolist (f '("style.css" "catalog.css"))
+    (copy-file (expand-file-name (concat "site/" f) kiai-site-root) (expand-file-name f kiai-site-out) t)
+    (message "wrote docs/%s" f)))
+
+(kiai-site-build)
+
+;;; build.el ends here
