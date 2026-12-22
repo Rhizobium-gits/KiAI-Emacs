@@ -60,6 +60,16 @@ It used to print both as {}, and sent a false in its own parameters as
 :false and :null.  [#70]
 
 
+** Kernel
+
+---
+*** A kernel listens on TCP when the path of its socket is too long.
+A kiAI folder deep in the disk made the path of a kernel's socket longer
+than a Unix-domain socket allows (104 bytes on macOS, 108 on GNU/Linux),
+and the kernel did not start.  It now listens on a TCP port of
+127.0.0.1, with a secret, as it does on MS-Windows.  [#79]
+
+
 * Changes in kiAI Emacs 0.6
 
 ** Other systems

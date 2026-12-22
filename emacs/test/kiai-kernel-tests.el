@@ -139,6 +139,23 @@
     (with-temp-file (expand-file-name ".kiai/config.toml" repo) (insert "test = \"x\"\n"))
     (should (string-search "config.toml" (car (cdr (kiai-kernel-load-config repo)))))))
 
+(ert-deftest kiai-kernel-listens-on-tcp-when-the-socket-path-is-too-long ()
+  "A kiAI folder so deep that the path of a kernel's socket is too long
+for a Unix-domain socket: the kernel listens on TCP, and answers."
+  (let* ((repo (kiai-kernel-test--repo))
+         (home (expand-file-name (make-string 110 ?d) (make-temp-file "kiai-kt-long-" t)))
+         (process-environment (cons (concat "KIAI_HOME=" home) process-environment)))
+    (make-directory home t)
+    (let* ((up (kiai-ensure-kernel repo))
+           (socket (cdr up)))
+      (unwind-protect
+          (progn
+            (should (> (string-bytes socket) kiai-socket-path-max))
+            (should (kiai--tcp-endpoint socket))
+            (should (equal (plist-get (kiai-rpc socket "state") :workspace) (car up))))
+        (kiai-rpc socket "shutdown")
+        (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))))
+
 (ert-deftest kiai-kernel-serves-a-task-end-to-end ()
   "A kernel in its own Emacs runs a task with a pretend agent, survives
 clients that hang up, asks for permission, and stops its agents."
