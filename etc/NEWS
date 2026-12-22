@@ -32,6 +32,15 @@ A section, "What is new", sums up what kiAI adds to Emacs and how,
 with the measurements behind it.  [#69]
 
 ---
+*** The site is laid out as the site of GNU Emacs is.
+A banner of the latest version, the links, a header with the downloads
+for each system and a screenshot, a band of what is new, "New to kiAI?",
+the cheatsheet, and the releases, read from this file.  Its colors and
+typefaces (Fira Sans and Fira Mono, under the SIL Open Font License
+1.1) are those of www.gnu.org/software/emacs.  It does not use the
+logos of GNU or of GNU Emacs.  [#74]
+
+---
 *** The repository is now Rhizobium-gits/KiAI-Emacs on GitHub.
 The links in the README, the site and 'kiai.el' point there.  GitHub
 sends the old address on.  [#69]

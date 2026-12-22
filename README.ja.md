@@ -567,6 +567,8 @@ Copyright (C) 2026 Auralune
 
 kiAI Emacs.app には GNU Emacs（GPL 3.0 以降）がそのまま入っています。kiAI Emacs.app を人に渡すことは GNU Emacs を配布することになるので、GPL に従ってソースコードを入手できるようにする必要があります。kiAI Emacs.app の About には、GNU Emacs と emacsformacosx.com の出どころを書いています。
 
+`docs/` のサイトは、書体 Fira Sans と Fira Mono（Copyright (c) 2012-2015, The Mozilla Foundation and Telefonica S.A.）を SIL Open Font License 1.1 のもとで使っています。全文は [site/fonts/OFL.txt](site/fonts/OFL.txt) にあります。
+
 ## まだないもの
 
 - Apple の公証（Developer ID の署名）。いまは macOS が開くのを止めることがある
