@@ -2210,7 +2210,7 @@ AGENT and ROLE are strings; AFTER is a list of task ids."
   "e" #'kiai-extensions
   "o" #'kiai-show-task
   "C" #'kiai-show-compare
-  "g" #'kiai-autopilot)
+  "A" #'kiai-autopilot)
 
 (provide 'kiai)
 

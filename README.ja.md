@@ -88,6 +88,7 @@ scripts/make-app.sh --install     # /Applications/kiAI Emacs.app ができる
 | `a` | `kiai-ask` | 選んだ範囲（なければ今のファイル）を添えてタスクにする |
 | `p` | `kiai-plan` | 目標を 設計 → 実装 → レビュー のタスクに分ける |
 | `c` / `C` | `kiai-compare` / `kiai-show-compare` | 同じ依頼を複数のエージェントへ / その結果 |
+| `A` | `kiai-autopilot` | 目標からマージまで、人の手なしで（自動運転） |
 | `o` | `kiai-show-task` | タスクを開く |
 | `s` | `kiai-send` | 作業中のタスクに続きを送る |
 | `y` | `kiai-answer` | エージェントの許可の求めに答える |
@@ -250,7 +251,7 @@ kiAI の外で同じリポジトリを触る Claude Code や Codex には、プ�
 
 ### 自動運転
 
-`kiai auto "目標"`（Emacs では `C-c k g` か `M-x kiai-autopilot`）は、1 つの目標を人の手なしでマージまで運びます。
+`kiai auto "目標"`（Emacs では `C-c k A` か `M-x kiai-autopilot`）は、1 つの目標を人の手なしでマージまで運びます。
 
 | 段 | すること |
 |---|---|

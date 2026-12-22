@@ -176,6 +176,7 @@ background. Everything else starts from `C-c k`:
 | `C-c k a` | `kiai-ask` | A task about the region (or the current file) |
 | `C-c k p` | `kiai-plan` | Split a goal into design → implement → review |
 | `C-c k c` | `kiai-compare` | The same prompt to several agents |
+| `C-c k A` | `kiai-autopilot` | A goal to a merged pull request, without you |
 | `C-c k b` | `kiai-sidebar-toggle` | Every project and task, most urgent first |
 | `C-c k j` | `kiai-next-attention` | Go to what needs you next (repeat with `j`) |
 | `C-c k i` | `kiai-quick` | Ask about where you are |
@@ -344,7 +345,7 @@ outside kiAI, a line in the project's `AGENTS.md` or `CLAUDE.md` is enough:
 what you take on with `kiai claim "WHAT" --who NAME`.*
 
 ### Autopilot
-`kiai auto "GOAL"` (in Emacs `C-c k g`, or `M-x kiai-autopilot`) takes one
+`kiai auto "GOAL"` (in Emacs `C-c k A`, or `M-x kiai-autopilot`) takes one
 goal to a merged pull request without you:
 
 | Step | What happens |
