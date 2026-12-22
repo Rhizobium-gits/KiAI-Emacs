@@ -954,6 +954,12 @@
 
  "The review %s gave no verdict, so nothing was posted"
  "La relecture %s n'a rendu aucun verdict, rien n'a donc été publié"
+ "No test command is set (`:test` in .kiai/config.eld), so kiAI ran no tests."
+ "Aucune commande de test n'est définie (`:test` dans .kiai/config.eld), donc kiAI n'a lancé aucun test."
+ "Tests run by kiAI (`%s`): passed in %.1f s."
+ "Tests lancés par kiAI (`%s`) : réussis en %.1f s."
+ "Tests run by kiAI (`%s`): failed (exit %d) in %.1f s."
+ "Tests lancés par kiAI (`%s`) : échec (code %d) en %.1f s."
 
  "Problems in %s: %s"
  "Problèmes dans %s : %s"

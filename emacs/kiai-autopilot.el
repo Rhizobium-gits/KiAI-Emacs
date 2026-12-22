@@ -286,9 +286,11 @@ part of its answer."
   (let ((i (string-match "^.*\\(?:VERDICT\\|MERGE\\|REVIEW\\):" text)))
     (if i (substring text i) text)))
 
-(defun kiai-autopilot-review-text (heading task)
-  "A review comment: HEADING, then the report of TASK and who wrote it."
-  (format "### %s\n\n%s\n\n%s\n" heading
+(defun kiai-autopilot-review-text (heading task &optional facts)
+  "A review comment: HEADING, then the report of TASK and who wrote it.
+FACTS, if given, is what kiAI saw itself (how the tests went); it goes
+first."
+  (format "### %s\n\n%s%s\n\n%s\n" heading (if facts (concat facts "\n\n") "")
           (kiai-kernel--head (string-trim (kiai-autopilot--from-verdict (or (plist-get task :summary) ""))) 6000)
           (kiai-t "By %s in kiAI (task %s)." (plist-get task :agent) (plist-get task :id))))
 

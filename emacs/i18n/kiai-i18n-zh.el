@@ -953,6 +953,12 @@
 
  "The review %s gave no verdict, so nothing was posted"
  "审查 %s 没有给出结论，所以没有发布任何内容"
+ "No test command is set (`:test` in .kiai/config.eld), so kiAI ran no tests."
+ "未设置测试命令（.kiai/config.eld 中的 `:test`），所以 kiAI 没有运行测试。"
+ "Tests run by kiAI (`%s`): passed in %.1f s."
+ "kiAI 运行的测试（`%s`）：%.1f 秒内通过。"
+ "Tests run by kiAI (`%s`): failed (exit %d) in %.1f s."
+ "kiAI 运行的测试（`%s`）：失败（退出码 %d，%.1f 秒）。"
 
  "Problems in %s: %s"
  "%s 中的问题：%s"
