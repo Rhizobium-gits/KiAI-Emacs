@@ -75,6 +75,8 @@ files past it are named."
     (with-temp-file (expand-file-name "b.txt" repo) (insert "two\n"))
     (kiai-kernel--git repo "add" ".")
     (kiai-kernel--git repo "commit" "-qm" "Two files")
+    ;; Whatever the person's git prints by default.
+    (kiai-kernel--git repo "config" "diff.noprefix" "true")
     (let ((head (kiai-kernel-git-head repo)))
       (pcase-let ((`(,text . ,left) (kiai-review--diff repo since head 100000)))
         (should (string-prefix-p "diff --git a/a.txt b/a.txt\n" text))

@@ -96,7 +96,9 @@ The changes to the files past it are named, for the reviewer to read.")
 That is (TEXT . LEFT): the diff of the files that fit, and the names of
 the files left out."
   (let ((shown "") (left nil))
-    (dolist (part (split-string (kiai-autopilot--git-out dir "diff" since head) "^diff --git " t))
+    ;; The prefixes are given, so that diff.noprefix cannot hide the names.
+    (dolist (part (split-string (kiai-autopilot--git-out dir "diff" "--src-prefix=a/" "--dst-prefix=b/" since head)
+                                "^diff --git " t))
       (let* ((first (car (split-string part "\n")))
              (file (and (string-match " b/\\(.*\\)\\'" first) (match-string 1 first)))
              (text (concat "diff --git " part)))
