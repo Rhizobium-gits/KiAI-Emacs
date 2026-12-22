@@ -29,6 +29,7 @@
 (require 'kiai-test-lib (expand-file-name "test/kiai-test-lib" kiai-lisp-directory))
 (require 'kiai-local)
 (require 'kiai-mcp)
+(require 'kiai-cli)
 
 (defun kiai-brain-test--repo ()
   "A new git repository with one commit; return its root."
@@ -193,6 +194,11 @@ keeps them from an agent in the cloud."
                 ;; Who may read: the model on this computer, not Claude.
                 (should (eq t (plist-get (kiai-rpc socket "brain.allowed" (list :task id)) :allowed)))
                 (should-not (plist-get (kiai-rpc socket "brain.allowed" (list :task cloud)) :allowed))
+                ;; `kiai call' shows the answer as the kernel wrote it (#68).
+                (should (string-match-p "\"allowed\": *false"
+                                        (kiai-cli--call socket "brain.allowed" (format "{\"task\":%S}" cloud))))
+                (should (string-match-p "\"allowed\": *true"
+                                        (kiai-cli--call socket "brain.allowed" (format "{\"task\":%S}" id))))
                 (should (member "brain_search" (funcall listed id)))
                 (should-not (member "brain_search" (funcall listed cloud)))
                 (should (member "memory_search" (funcall listed cloud)))

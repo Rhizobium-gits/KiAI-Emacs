@@ -117,10 +117,16 @@ otherwise signal `kiai-not-a-repository'."
 
 ;;;; JSON
 
+(defvar kiai-json-as-is nil
+  "Non-nil: `kiai-json-read' keeps null and false, as :null and :false.
+For JSON that is written out again as it came, as `kiai call' does.")
+
 (defun kiai-json-read (string)
-  "Parse STRING: objects become plists and arrays vectors; null and false nil."
+  "Parse STRING: objects become plists and arrays vectors; null and false nil.
+With `kiai-json-as-is', null and false become :null and :false."
   (json-parse-string string :object-type 'plist :array-type 'array
-                     :null-object nil :false-object nil))
+                     :null-object (and kiai-json-as-is :null)
+                     :false-object (and kiai-json-as-is :false)))
 
 (defun kiai-json-write (object)
   "OBJECT as JSON text (a multibyte string).
@@ -318,7 +324,7 @@ kernel's message when the call fails."
                                     (let ((m (kiai-json-read line)))
                                       (when (equal (plist-get m :id) 1)
                                         (setq result (plist-get m :result)
-                                              err (plist-get m :error)
+                                              err (let ((e (plist-get m :error))) (and (consp e) e))
                                               done t))))))))
                  (file-error (error "kiAI: no kernel at %s (%s)" socket (error-message-string e))))))
     (unwind-protect

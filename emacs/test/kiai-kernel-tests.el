@@ -39,6 +39,12 @@
     (kiai-kernel--git dir "commit" "-qm" "init")
     dir))
 
+(ert-deftest kiai-json-as-is-keeps-false-and-null ()
+  "JSON read with `kiai-json-as-is' is written out as it came (#68)."
+  (let ((text "{\"a\":false,\"b\":null,\"c\":true,\"d\":[false]}"))
+    (should (equal (let ((kiai-json-as-is t)) (kiai-json-write (kiai-json-read text))) text))
+    (should (equal (kiai-json-read text) '(:a nil :b nil :c t :d [nil])))))
+
 (ert-deftest kiai-kernel-path-hash-is-stable ()
   ;; FNV-1a (64 bits, low 48 kept), as the kernel has always computed it,
   ;; so sockets and state carry over between versions.
