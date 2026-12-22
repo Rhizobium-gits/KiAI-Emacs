@@ -356,6 +356,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -368,6 +369,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; 끝난 작업을 확인할 주체: auto(이 Mac의 모델), 에이전트 이름, 또는 off
+ ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: 병합을 결정하는 쪽(ai 또는 human), 수정 횟수
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 직접 결정 / allow: 항상 허용
  ;;                   :mode \"acceptEdits\"))   ; ACP 세션 모드
@@ -699,7 +701,193 @@
  "확인 중"
 
  "no verdict"
- "판정 없음")
+ "판정 없음"
+
+ "named in :roles"
+ ":roles에 지정됨"
+
+ "runs on this Mac"
+ "이 Mac에서 실행됨"
+
+ "the least busy that can run"
+ "실행 가능한 것 중 가장 한가함"
+
+ "%s is busy"
+ "%s은(는) 바쁨"
+
+ "%s cannot run now"
+ "%s은(는) 지금 실행할 수 없음"
+
+ "in a session of its own"
+ "별도 세션에서"
+
+ "%d tasks at work"
+ "진행 중인 작업 %d개"
+
+ "Started: %s"
+ "시작: %s"
+
+ "Stopped by a person"
+ "수동으로 중지했습니다"
+
+ "Autopilot"
+ "오토파일럿"
+
+ "Stopped: %s"
+ "중지됨: %s"
+
+ "Opened by the kiAI autopilot (run %s)."
+ "kiAI 오토파일럿이 열었습니다 (실행 %s)."
+
+ "Opened issue %s"
+ "이슈 %s을(를) 열었습니다"
+
+ "chosen by a person"
+ "수동으로 선택함"
+
+ "No agent can work now"
+ "지금 작업할 수 있는 에이전트가 없습니다"
+
+ "Implementing: %s"
+ "구현: %s"
+
+ "The implementer stopped (%s)"
+ "구현 에이전트가 중지되었습니다 (%s)"
+
+ "The implementer changed nothing"
+ "구현 에이전트가 아무것도 바꾸지 않았습니다"
+
+ "The fix changed nothing"
+ "수정으로 바뀐 것이 없습니다"
+
+ "No agent can check the work now"
+ "지금 작업을 확인할 수 있는 에이전트가 없습니다"
+
+ "Checking: %s"
+ "확인: %s"
+
+ "The check passed (%s)"
+ "확인 통과 (%s)"
+
+ "The check found problems"
+ "확인에서 문제가 발견되었습니다"
+
+ "The check %s gave no verdict"
+ "확인 %s에서 판정이 나오지 않았습니다"
+
+ "The check %s did not finish (%s)"
+ "확인 %s이(가) 끝나지 않았습니다 (%s)"
+
+ "%s, and %d rounds of fixes are used up"
+ "%s. 수정 %d회를 모두 사용했습니다"
+
+ "Problems in %s, round %d"
+ "%s의 문제 (%d회차)"
+
+ "Found by kiAI task %s (%s) for %s."
+ "kiAI 작업 %s(%s)이(가) %s에 대해 찾았습니다."
+
+ "%s, recorded as %s; fixing, round %d"
+ "%s. %s(으)로 기록하고 수정 중 (%d회차)"
+
+ "The work does not merge cleanly into %s: %s"
+ "작업을 %s에 깔끔하게 병합할 수 없습니다: %s"
+
+ "The work has no changes against %s"
+ "작업에 %s 대비 변경 사항이 없습니다"
+
+ "Committed %s on %s"
+ "%s을(를) %s에 커밋했습니다"
+
+ "Pushed the fixes to %s"
+ "수정 사항을 %s에 푸시했습니다"
+
+ "Opened pull request %s"
+ "풀 리퀘스트 %s을(를) 열었습니다"
+
+ "Summary"
+ "개요"
+
+ "Background"
+ "배경"
+
+ "Issue %s, taken on by the kiAI autopilot (run %s): %s implemented it and %s checked it."
+ "이슈 %s. kiAI 오토파일럿(실행 %s)이 맡아 %s이(가) 구현하고 %s이(가) 확인했습니다."
+
+ "Changes"
+ "변경 내용"
+
+ "How to test"
+ "테스트 방법"
+
+ "No test command is set (:test)."
+ "테스트 명령이 설정되어 있지 않습니다 (:test)."
+
+ "The last check (%s, %s):"
+ "마지막 확인 (%s, %s):"
+
+ "Related issues"
+ "관련 이슈"
+
+ "Ready for you to merge: %s"
+ "직접 병합하세요: %s"
+
+ "No agent can judge the work now"
+ "지금 작업을 판정할 수 있는 에이전트가 없습니다"
+
+ "Judge"
+ "판정"
+
+ "Judging: %s"
+ "판정: %s"
+
+ "The judge said merge (%s)"
+ "판정 결과 병합 (%s)"
+
+ "The judge said do not merge"
+ "판정 결과 병합하지 않음"
+
+ "The judge %s gave no decision"
+ "판정 %s이(가) 결정을 내리지 않았습니다"
+
+ "Ready to merge %s into %s, but your checkout is not on it or has changes"
+ "%s을(를) %s에 병합할 수 있지만, 작업 사본이 그 브랜치에 있지 않거나 변경 사항이 있습니다"
+
+ "Merged into %s%s"
+ "%s에 병합했습니다%s"
+
+ "Autopilot %s  %s"
+ "오토파일럿 %s  %s"
+
+ "opening the issue"
+ "이슈 여는 중"
+
+ "working"
+ "작업 중"
+
+ "fixing, round %d"
+ "수정 중, %d회차"
+
+ "judging"
+ "판정 중"
+
+ "merging"
+ "병합 중"
+
+ "Goal for the autopilot: "
+ "오토파일럿 목표: "
+
+ "Agent: "
+ "에이전트: "
+
+ "kiAI: autopilot %s started: %s"
+ "kiAI: 오토파일럿 %s을(를) 시작했습니다: %s"
+
+ "Autopilot..."
+ "오토파일럿..."
+
+ "Take a goal to a merged pull request: issue, work, checks, review, merge"
+ "목표를 병합된 풀 리퀘스트까지: 이슈, 작업, 확인, 리뷰, 병합")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

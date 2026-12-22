@@ -30,7 +30,9 @@ text.  "loop-check" makes it call `memory_search` until kiAI refuses;
 until kiAI refuses.
 "claim-check" makes it `claim` work before it writes; a verifier (the
 role kiAI gives it) tries `ls -la`, runs `echo tests-ok` and answers
-"VERDICT: FAIL".
+"VERDICT: FAIL".  "auto-check" plays an autopilot run: it writes
+hello.txt, and again when told of problems; its verifier passes it only
+once it says "fixed", and its judge says merge only once it says "judged".
 The last request body is kept in FAKE_LLAMA_LOG, if that is set.
 """
 
@@ -52,6 +54,25 @@ def answer(messages):
     last = messages[-1]
     first = next(m["content"] for m in messages if m["role"] == "user")
     tools_done = sum(1 for m in messages if m["role"] == "tool")
+    if "Role: **judge**" in first:
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        if "judged" in last["content"]:
+            return text_answer("MERGE: YES\nIt does what the issue asks.")
+        return text_answer("MERGE: NO\nhello.txt does not say it was judged.")
+    if "auto-check" in first and "Role: **verifier**" in first:
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        verdict = "VERDICT: PASS\nhello.txt is fixed." if "fixed" in last["content"] else "VERDICT: FAIL\nhello.txt is not fixed yet."
+        return text_answer(verdict)
+    if "auto-check" in first and last["role"] == "user":
+        if "judge (task" in last["content"]:
+            content = "hello, fixed, judged\n"
+        elif "found problems" in last["content"]:
+            content = "hello, fixed\n"
+        else:
+            content = "hello\n"
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": content}), len(messages))
     if "loop-check" in first and not (last["role"] == "tool" and "Not run" in last["content"]):
         # A model stuck on one tool: kiAI must stop it.
         args = json.dumps({"query": "anything"})
@@ -92,6 +113,11 @@ def answer(messages):
     else:
         name, args = "write_file", json.dumps({"path": "hello.txt", "content": "hello from the local model\n"})
     return tool_call(name, args, len(messages))
+
+
+def text_answer(text):
+    """An answer in text."""
+    return [chunk({"role": "assistant", "content": text}), chunk(finish="stop")]
 
 
 def tool_call(name, args, n):

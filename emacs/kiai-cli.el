@@ -52,6 +52,10 @@ USAGE
   kiai send ID \"TEXT\" | start ID | cancel ID | rm ID
   kiai log ID | diff ID | adopt ID
   kiai mem add KIND \"TITLE\" [\"BODY\"] | mem search \"Q\" | mem brief | mem list [KIND]
+  kiai auto \"GOAL\" [--agent A] [--merge ai|human] [--rounds N]
+                                       take GOAL to a merged pull request: issue, work,
+                                       checks and fixes, commit, pull request, judge, merge
+  kiai auto list | auto log ID | auto stop ID
   kiai claims                         who is doing what (also in .kiai/claims.md)
   kiai claim \"WHAT\" [--who NAME]      say you take WHAT on, so no one does it twice
   kiai release ID                     withdraw claim ID
@@ -306,6 +310,27 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
            ("list" (seq-doseq (r (funcall call "memory.list" (list :kind (kiai-cli--arg 2)))) (funcall line r)))
            ("brief" (kiai-cli--out "%s" (plist-get (funcall call "memory.brief") :brief)))
            (_ (kiai-cli--die "usage: kiai mem add|search|list|brief")))))
+      ("auto"
+       (pcase (kiai-cli--arg 1)
+         ("list"
+          (let ((runs (funcall call "auto.list")))
+            (if (= (length runs) 0) (kiai-cli--out "No autopilot runs.")
+              (seq-doseq (r runs)
+                (kiai-cli--out "%s  %-9s %-8s round %d  %s  %s%s" (plist-get r :id) (plist-get r :status)
+                               (plist-get r :step) (plist-get r :round) (plist-get r :issue) (plist-get r :title)
+                               (if (string-empty-p (plist-get r :pr)) "" (concat "  " (plist-get r :pr))))))))
+         ("log"
+          (let ((r (seq-find (lambda (r) (equal (plist-get r :id) (kiai-cli--arg 2))) (funcall call "auto.list"))))
+            (unless r (kiai-cli--die "no run %s" (kiai-cli--arg 2)))
+            (seq-doseq (e (plist-get r :log))
+              (kiai-cli--out "%s  %s" (substring (plist-get e :ts) 11 19) (plist-get e :text)))))
+         ("stop" (funcall call "auto.stop" (list :id (kiai-cli--arg 2))))
+         (_ (let ((r (funcall call "auto.start"
+                              (list :goal (kiai-cli--arg 1) :agent (or (kiai-cli--flag "agent") "")
+                                    :merge (or (kiai-cli--flag "merge") "")
+                                    :rounds (and (kiai-cli--flag "rounds") (string-to-number (kiai-cli--flag "rounds")))))))
+              (kiai-cli--out "%s %s (`kiai auto log %s' to follow it)" (plist-get r :id) (plist-get r :title)
+                             (plist-get r :id))))))
       ("claims"
        (let ((cs (funcall call "claims.list")))
          (if (= (length cs) 0) (kiai-cli--out "Nothing is claimed.")

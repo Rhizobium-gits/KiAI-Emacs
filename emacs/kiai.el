@@ -159,7 +159,7 @@ Each gets the event plist (:permission PERM).")
 
 (cl-defstruct (kiai--conn (:constructor kiai--conn-create) (:copier nil))
   root name socket process (partial "") (pending (make-hash-table)) (next-id 0)
-  branch tasks perms compares agents roles memory-counts extensions test claims
+  branch tasks perms compares agents roles memory-counts extensions test claims autos
   (transcripts (make-hash-table :test #'equal))
   (dirty nil) timer
   ;; Task id -> index of the first transcript entry that changed since the
@@ -375,6 +375,7 @@ Return the result."
         (kiai--conn-test conn) (plist-get s :test)
         (kiai--conn-extensions conn) (plist-get s :extensions)
         (kiai--conn-claims conn) (append (plist-get s :claims) nil)
+        (kiai--conn-autos conn) (append (plist-get s :autos) nil)
         (kiai--conn-memory-counts conn) (plist-get (plist-get s :memory) :counts))
   (kiai--schedule-refresh conn t))
 
@@ -443,6 +444,9 @@ Return the result."
     ("memory.reloaded" (kiai--refresh-memory-buffers conn))
     ("claims"
      (setf (kiai--conn-claims conn) (append (plist-get ev :claims) nil))
+     (kiai--schedule-refresh conn t))
+    ("auto"
+     (setf (kiai--conn-autos conn) (kiai--upsert (kiai--conn-autos conn) (plist-get ev :run) :id))
      (kiai--schedule-refresh conn t))
     ("notice" (message "kiAI: %s" (plist-get ev :text)))
     ("extension.proposed" (run-at-time 0 nil #'kiai--review-extension conn ev))
@@ -797,7 +801,7 @@ and drawn once."
   (pcase role
     ("general" (kiai-t "General")) ("architect" (kiai-t "Design")) ("implementer" (kiai-t "Implement"))
     ("researcher" (kiai-t "Research")) ("reviewer" (kiai-t "Review")) ("lead" (kiai-t "Lead"))
-    ("verifier" (kiai-t "Verify")) (_ role)))
+    ("verifier" (kiai-t "Verify")) ("judge" (kiai-t "Judge")) (_ role)))
 
 (defun kiai--duration (secs)
   (let ((s (round (or secs 0))))
@@ -978,10 +982,51 @@ field in the compose buffers (Agent, After, Test...)."
       (kiai-t "Compare %s  %s  %s%s" gid (or (plist-get c :title) "")
               (kiai--status-label (or (plist-get c :status) ""))
               (if (string-empty-p (or (plist-get c :memory_id) "")) "" (format "  → %s" (plist-get c :memory_id))))))
+   ((string-prefix-p "a" gid)
+    (let ((r (cl-find gid (kiai--conn-autos conn) :key (lambda (x) (plist-get x :id)) :test #'equal)))
+      (concat (kiai-t "Autopilot %s  %s" gid (or (plist-get r :title) ""))
+              "  " (kiai--autopilot-state r))))
    ((string-prefix-p "p" gid)
     (let ((title (plist-get (car tasks) :title)))
       (kiai-t "Plan %s  %s" gid (if (string-match ": \\(.*\\)" title) (match-string 1 title) title))))
    (t (kiai-t "From %s" gid))))
+
+(defun kiai--autopilot-state (run)
+  "Where RUN is, in a few words."
+  (let ((status (or (plist-get run :status) "")))
+    (concat
+     (if (equal status "running")
+         (pcase (plist-get run :step)
+           ("issue" (kiai-t "opening the issue"))
+           ("work" (if (> (or (plist-get run :round) 0) 0)
+                       (kiai-t "fixing, round %d" (plist-get run :round))
+                     (kiai-t "working")))
+           ("check" (kiai-t "checking"))
+           ("judging" (kiai-t "judging"))
+           ((or "ship" "judge" "merge") (kiai-t "merging"))
+           (s s))
+       (kiai--status-label status))
+     (let ((pr (or (plist-get run :pr) "")))
+       (if (string-empty-p pr) "" (concat "  " pr))))))
+
+(defun kiai-autopilot (goal &optional agent)
+  "Take GOAL to a merged pull request, without you.
+kiAI opens an issue, has an agent do the work and another check it,
+sends it back with what the check found (each problem an issue too),
+makes one commit on a branch named after the issue, opens a pull
+request, and squash-merges it if a judge agrees.  With a prefix
+argument, choose the AGENT that does the work."
+  (interactive
+   (list (read-string (kiai-t "Goal for the autopilot: "))
+         (when current-prefix-arg
+           (completing-read (kiai-t "Agent: ")
+                            (mapcar (lambda (a) (plist-get a :name)) (kiai--conn-agents (kiai--conn t)))
+                            nil t))))
+  (let ((conn (kiai--conn t)))
+    (kiai--send conn "auto.start" (list :goal goal :agent (or agent ""))
+                (lambda (r e)
+                  (if e (message "kiAI: %s" (plist-get e :message))
+                    (message "%s" (kiai-t "kiAI: autopilot %s started: %s" (plist-get r :id) (plist-get r :title))))))))
 
 (defun kiai--render-group (conn gid tasks)
   (insert (propertize (kiai--group-title conn gid tasks) 'face 'kiai-section) "\n")
@@ -1014,7 +1059,7 @@ field in the compose buffers (Agent, After, Test...)."
          (c-role (+ c-agent 8))
          (c-title (+ c-role (kiai--column-width
                              (mapcar #'kiai--role-label
-                                     '("general" "architect" "implementer" "researcher" "reviewer" "lead" "verifier"))
+                                     '("general" "architect" "implementer" "researcher" "reviewer" "lead" "verifier" "judge"))
                              14)))
          (c-diff (max (+ c-title 32) (- width 26)))
          (c-time (+ c-diff 13))
@@ -2164,7 +2209,8 @@ AGENT and ROLE are strings; AFTER is a list of task ids."
   "r" #'kiai-memory-record
   "e" #'kiai-extensions
   "o" #'kiai-show-task
-  "C" #'kiai-show-compare)
+  "C" #'kiai-show-compare
+  "g" #'kiai-autopilot)
 
 (provide 'kiai)
 

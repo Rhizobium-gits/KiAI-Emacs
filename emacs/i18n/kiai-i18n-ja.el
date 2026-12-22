@@ -356,6 +356,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -368,6 +369,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; 終わった仕事を確かめる係: auto（この Mac のモデル）、エージェント名、または off
+ ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: マージを決めるのは ai か human、直しの回数
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 許可は人が決める / allow: 自動で許可
  ;;                   :mode \"acceptEdits\"))   ; ACP のセッションモード
@@ -699,7 +701,193 @@
  "確認中"
 
  "no verdict"
- "判定なし")
+ "判定なし"
+
+ "named in :roles"
+ ":roles で指定"
+
+ "runs on this Mac"
+ "この Mac で動く"
+
+ "the least busy that can run"
+ "動けるうちでいちばん手すき"
+
+ "%s is busy"
+ "%s は手がふさがっている"
+
+ "%s cannot run now"
+ "%s はいま動けない"
+
+ "in a session of its own"
+ "別のセッションで"
+
+ "%d tasks at work"
+ "作業中のタスク %d 件"
+
+ "Started: %s"
+ "開始: %s"
+
+ "Stopped by a person"
+ "人が止めました"
+
+ "Autopilot"
+ "自動運転"
+
+ "Stopped: %s"
+ "止まりました: %s"
+
+ "Opened by the kiAI autopilot (run %s)."
+ "kiAI の自動運転（%s）が開きました。"
+
+ "Opened issue %s"
+ "issue %s を開きました"
+
+ "chosen by a person"
+ "人が選んだ"
+
+ "No agent can work now"
+ "いま動けるエージェントがいません"
+
+ "Implementing: %s"
+ "実装: %s"
+
+ "The implementer stopped (%s)"
+ "実装役が止まりました（%s）"
+
+ "The implementer changed nothing"
+ "実装役は何も変えませんでした"
+
+ "The fix changed nothing"
+ "直しで何も変わりませんでした"
+
+ "No agent can check the work now"
+ "いま確認できるエージェントがいません"
+
+ "Checking: %s"
+ "確認: %s"
+
+ "The check passed (%s)"
+ "確認で問題なし（%s）"
+
+ "The check found problems"
+ "確認で問題が見つかりました"
+
+ "The check %s gave no verdict"
+ "確認 %s が判定を出しませんでした"
+
+ "The check %s did not finish (%s)"
+ "確認 %s が終わりませんでした（%s）"
+
+ "%s, and %d rounds of fixes are used up"
+ "%s。直しの %d 回を使い切りました"
+
+ "Problems in %s, round %d"
+ "%s の問題（%d 回目）"
+
+ "Found by kiAI task %s (%s) for %s."
+ "kiAI のタスク %s（%s）が %s について見つけました。"
+
+ "%s, recorded as %s; fixing, round %d"
+ "%s。%s に記録して直しています（%d 回目）"
+
+ "The work does not merge cleanly into %s: %s"
+ "作業が %s にきれいに合わさりません: %s"
+
+ "The work has no changes against %s"
+ "作業に %s との違いがありません"
+
+ "Committed %s on %s"
+ "%s を %s にコミットしました"
+
+ "Pushed the fixes to %s"
+ "直しを %s に push しました"
+
+ "Opened pull request %s"
+ "プルリクエスト %s を開きました"
+
+ "Summary"
+ "概要"
+
+ "Background"
+ "背景・目的"
+
+ "Issue %s, taken on by the kiAI autopilot (run %s): %s implemented it and %s checked it."
+ "issue %s。kiAI の自動運転（%s）が引き受け、%s が実装し、%s が確認しました。"
+
+ "Changes"
+ "変更内容"
+
+ "How to test"
+ "テスト方法"
+
+ "No test command is set (:test)."
+ "試験のコマンドが設定されていません（:test）。"
+
+ "The last check (%s, %s):"
+ "最後の確認（%s、%s）:"
+
+ "Related issues"
+ "関連Issue"
+
+ "Ready for you to merge: %s"
+ "マージを人の判断で: %s"
+
+ "No agent can judge the work now"
+ "いま判定できるエージェントがいません"
+
+ "Judge"
+ "判定"
+
+ "Judging: %s"
+ "判定: %s"
+
+ "The judge said merge (%s)"
+ "判定はマージする（%s）"
+
+ "The judge said do not merge"
+ "判定はマージしない"
+
+ "The judge %s gave no decision"
+ "判定 %s が答えを出しませんでした"
+
+ "Ready to merge %s into %s, but your checkout is not on it or has changes"
+ "%s を %s にマージできますが、手元の作業コピーがそのブランチにないか、変更があります"
+
+ "Merged into %s%s"
+ "%s にマージしました%s"
+
+ "Autopilot %s  %s"
+ "自動運転 %s  %s"
+
+ "opening the issue"
+ "issue を開いています"
+
+ "working"
+ "作業中"
+
+ "fixing, round %d"
+ "直し %d 回目"
+
+ "judging"
+ "判定中"
+
+ "merging"
+ "マージ中"
+
+ "Goal for the autopilot: "
+ "自動運転の目標: "
+
+ "Agent: "
+ "エージェント: "
+
+ "kiAI: autopilot %s started: %s"
+ "kiAI: 自動運転 %s を始めました: %s"
+
+ "Autopilot..."
+ "自動運転..."
+
+ "Take a goal to a merged pull request: issue, work, checks, review, merge"
+ "目標からマージまで: issue・作業・確認・判定・マージ")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

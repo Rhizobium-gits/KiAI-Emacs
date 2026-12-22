@@ -356,6 +356,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this Mac), an agent, or off
+ ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -368,6 +369,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; 谁来检查完成的工作：auto（这台 Mac 上的模型）、某个代理，或 off
+ ;; :auto (:merge \"ai\" :rounds 3)  ; kiai auto: 由谁决定合并（ai 或 human），修正轮数
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 由你决定 / allow: 总是允许
  ;;                   :mode \"acceptEdits\"))   ; ACP 会话模式
@@ -699,7 +701,193 @@
  "检查中"
 
  "no verdict"
- "无结论")
+ "无结论"
+
+ "named in :roles"
+ "由 :roles 指定"
+
+ "runs on this Mac"
+ "在这台 Mac 上运行"
+
+ "the least busy that can run"
+ "可运行的智能体中最空闲的"
+
+ "%s is busy"
+ "%s 正忙"
+
+ "%s cannot run now"
+ "%s 现在无法运行"
+
+ "in a session of its own"
+ "在独立的会话中"
+
+ "%d tasks at work"
+ "%d 个任务进行中"
+
+ "Started: %s"
+ "已开始：%s"
+
+ "Stopped by a person"
+ "已手动停止"
+
+ "Autopilot"
+ "自动驾驶"
+
+ "Stopped: %s"
+ "已停止：%s"
+
+ "Opened by the kiAI autopilot (run %s)."
+ "由 kiAI 自动驾驶创建（运行 %s）。"
+
+ "Opened issue %s"
+ "已创建 issue %s"
+
+ "chosen by a person"
+ "手动指定"
+
+ "No agent can work now"
+ "现在没有可以工作的智能体"
+
+ "Implementing: %s"
+ "实现：%s"
+
+ "The implementer stopped (%s)"
+ "负责实现的智能体已停止（%s）"
+
+ "The implementer changed nothing"
+ "负责实现的智能体没有做任何更改"
+
+ "The fix changed nothing"
+ "修复没有带来任何更改"
+
+ "No agent can check the work now"
+ "现在没有可以检查这项工作的智能体"
+
+ "Checking: %s"
+ "检查：%s"
+
+ "The check passed (%s)"
+ "检查通过（%s）"
+
+ "The check found problems"
+ "检查发现了问题"
+
+ "The check %s gave no verdict"
+ "检查 %s 没有给出结论"
+
+ "The check %s did not finish (%s)"
+ "检查 %s 未完成（%s）"
+
+ "%s, and %d rounds of fixes are used up"
+ "%s，%d 轮修复已用完"
+
+ "Problems in %s, round %d"
+ "%s 中的问题（第 %d 轮）"
+
+ "Found by kiAI task %s (%s) for %s."
+ "由 kiAI 任务 %s（%s）针对 %s 发现。"
+
+ "%s, recorded as %s; fixing, round %d"
+ "%s，已记录为 %s；正在修复，第 %d 轮"
+
+ "The work does not merge cleanly into %s: %s"
+ "这项工作无法干净地合并到 %s：%s"
+
+ "The work has no changes against %s"
+ "这项工作与 %s 相比没有更改"
+
+ "Committed %s on %s"
+ "已将 %s 提交到 %s"
+
+ "Pushed the fixes to %s"
+ "已将修复推送到 %s"
+
+ "Opened pull request %s"
+ "已创建拉取请求 %s"
+
+ "Summary"
+ "概要"
+
+ "Background"
+ "背景"
+
+ "Issue %s, taken on by the kiAI autopilot (run %s): %s implemented it and %s checked it."
+ "issue %s 由 kiAI 自动驾驶接手（运行 %s）：%s 负责实现，%s 负责检查。"
+
+ "Changes"
+ "变更内容"
+
+ "How to test"
+ "测试方法"
+
+ "No test command is set (:test)."
+ "未设置测试命令（:test）。"
+
+ "The last check (%s, %s):"
+ "最后一次检查（%s，%s）："
+
+ "Related issues"
+ "相关 issue"
+
+ "Ready for you to merge: %s"
+ "待你合并：%s"
+
+ "No agent can judge the work now"
+ "现在没有可以裁定这项工作的智能体"
+
+ "Judge"
+ "裁定"
+
+ "Judging: %s"
+ "裁定：%s"
+
+ "The judge said merge (%s)"
+ "裁定为合并（%s）"
+
+ "The judge said do not merge"
+ "裁定为不合并"
+
+ "The judge %s gave no decision"
+ "裁定 %s 没有给出结论"
+
+ "Ready to merge %s into %s, but your checkout is not on it or has changes"
+ "可以将 %s 合并到 %s，但你的工作副本不在该分支上，或有未提交的更改"
+
+ "Merged into %s%s"
+ "已合并到 %s%s"
+
+ "Autopilot %s  %s"
+ "自动驾驶 %s  %s"
+
+ "opening the issue"
+ "正在创建 issue"
+
+ "working"
+ "工作中"
+
+ "fixing, round %d"
+ "修复中，第 %d 轮"
+
+ "judging"
+ "裁定中"
+
+ "merging"
+ "合并中"
+
+ "Goal for the autopilot: "
+ "自动驾驶的目标: "
+
+ "Agent: "
+ "智能体: "
+
+ "kiAI: autopilot %s started: %s"
+ "kiAI: 自动驾驶 %s 已开始：%s"
+
+ "Autopilot..."
+ "自动驾驶..."
+
+ "Take a goal to a merged pull request: issue, work, checks, review, merge"
+ "从目标到合并的拉取请求：issue、工作、检查、审查、合并")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

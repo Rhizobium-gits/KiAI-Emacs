@@ -373,10 +373,10 @@ CALLBACK gets (RESULT ERROR)."
        (let ((sid (kiai-kernel--short-id "lc-")))
          (puthash sid (list :cwd (kiai-kernel--str params :cwd) :messages nil
                             :process nil :cancelled nil :always nil
-                            ;; A verifier reads and runs, and changes nothing.
-                            :banned (and (equal (plist-get (kiai-kernel--task (alist-get 'task (kiai-local--conn-meta conn)))
-                                                           :role)
-                                                "verifier")
+                            ;; A verifier or a judge reads and runs, and changes nothing.
+                            :banned (and (member (plist-get (kiai-kernel--task (alist-get 'task (kiai-local--conn-meta conn)))
+                                                            :role)
+                                                 '("verifier" "judge"))
                                          (list "write_file" "edit_file")))
                   (kiai-kernel--conn-sessions conn))
          (funcall answer (list :sessionId sid))))
