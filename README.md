@@ -64,8 +64,8 @@ Its design is guided by these rules:
   lines of settings.
 
 > [!NOTE]
-> The interface text (board labels, prompts and messages) is in Japanese for
-> now.
+> The interface is in English by default, and also in Japanese, Chinese,
+> Korean, Spanish, French and German (see [Language](#language)).
 
 
 # Features
@@ -96,8 +96,8 @@ Its design is guided by these rules:
   llama.cpp, with no network: same tasks, worktrees, permissions and memory as
   the other agents.
 - **Checks without cloud tokens.** When an agent's task ends with changes, the
-  local model runs the tests and reads the diff in a task of its own, and
-  leaves its verdict on the task.
+  local model is asked, in a task of its own, to run the tests and read the
+  diff, and it leaves its verdict on the task.
 - **Claims.** Agents, people and AIs outside kiAI say what they are doing in
   `.kiai/claims.md`, so no one does it twice.
 - **Autopilot.** `kiai auto "GOAL"` takes a goal to a merged pull request:
@@ -550,6 +550,12 @@ kiai watch                          stream the kernel's events
 
 `kiai help` lists everything. `kiai wait` exits 0 when the state is reached, 1
 if the task ended some other way, and 2 on timeout.
+
+Every key and command is also in a two-page sheet to print,
+[docs/kiai-emacs-commands.pdf](docs/kiai-emacs-commands.pdf) (in Japanese:
+[docs/kiai-emacs-commands-ja.pdf](docs/kiai-emacs-commands-ja.pdf)). The sheet
+and the web pages in `docs/` are written by `site/build.el` from the Emacs Lisp,
+the README and `etc/NEWS`; run `site/build.sh` after changing a command.
 
 
 # Upgrading from 0.3
