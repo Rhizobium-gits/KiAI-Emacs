@@ -193,6 +193,55 @@ edits land in the worktree, and its commands wait for permission."
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
 
+(ert-deftest kiai-local-a-reply-that-runs-on-is-cut-off ()
+  "A reply stops at :max-tokens; the model is then asked, once, for its
+answer in a few lines; a second reply cut off ends the turn (#80)."
+  (let* ((repo (kiai-local-test--repo))
+         (home (make-temp-file "kiai-lt-home-" t))
+         (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
+         (port nil)
+         (log (expand-file-name "request.json" home))
+         (process-environment (append (list (concat "KIAI_HOME=" home) (concat "FAKE_LLAMA_LOG=" log))
+                                      process-environment))
+         (server nil))
+    (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (setq server (kiai-test-fake-llama fake) port (process-get server :port))
+    (with-temp-file (expand-file-name "m.gguf" home))
+    (make-directory (expand-file-name ".kiai" repo))
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert (format "(:local (:port %d :model %S :server \"python3\" :idle 1 :max-tokens 300))" port
+                      (expand-file-name "m.gguf" home))))
+    (unwind-protect
+        (let* ((up (kiai-ensure-kernel repo))
+               (socket (cdr up))
+               (get (lambda (id) (kiai-rpc socket "task.get" (list :id id))))
+               (wait (lambda (id want)
+                       (with-timeout (30 (error "task %s did not become %s (it is %s)"
+                                                id want (plist-get (funcall get id) :status)))
+                         (while (not (equal (plist-get (funcall get id) :status) want)) (sleep-for 0.1)))))
+               (texts (lambda (id kind)
+                        (delq nil (mapcar (lambda (e) (and (equal (plist-get e :kind) kind) (plist-get e :text)))
+                                          (kiai-rpc socket "task.transcript" (list :id id))))))
+               (sent (lambda () (with-temp-buffer (insert-file-contents log) (kiai-json-read (buffer-string))))))
+          (unwind-protect
+              (progn
+                (let ((id (plist-get (kiai-rpc socket "task.create" (list :prompt "ramble-check" :agent "local")) :id)))
+                  (funcall wait id "done")
+                  (should (member "Done: in short." (funcall texts id "agent")))
+                  (should (cl-some (lambda (x) (string-search "the reply ran past 300 tokens and was cut off" x))
+                                   (funcall texts id "thought")))
+                  (let ((req (funcall sent)))
+                    (should (= (plist-get req :max_tokens) 300))
+                    (should (equal (plist-get req :tool_choice) "none"))
+                    (should (string-prefix-p "Your reply ran past 300 tokens and was cut off."
+                                             (plist-get (car (last (append (plist-get req :messages) nil))) :content)))))
+                (let ((id (plist-get (kiai-rpc socket "task.create" (list :prompt "runaway-check" :agent "local")) :id)))
+                  (funcall wait id "done")
+                  (should (= 2 (cl-count-if (lambda (x) (string-search "was cut off" x)) (funcall texts id "thought"))))))
+            (kiai-rpc socket "shutdown")
+            (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
+      (delete-process server))))
+
 (ert-deftest kiai-local-a-full-context-still-answers ()
   "A model is asked for its answer when its conversation fills 3/4 of the
 context; when the server says it no longer fits, old tool results are

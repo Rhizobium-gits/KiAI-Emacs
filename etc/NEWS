@@ -70,6 +70,17 @@ and the kernel did not start.  It now listens on a TCP port of
 127.0.0.1, with a secret, as it does on MS-Windows.  [#79]
 
 
+** The model on this computer
+
+---
+*** A reply of the local model stops at ':local (:max-tokens N)', 8192.
+kiAI sent no limit, and a check of a real backlog wrote a single reply
+of more than 46,000 tokens, about 35 minutes, going over the same code
+again and again.  A reply cut off at the limit is asked once to give its
+answer in a few lines, with no more tools; when that one is cut off too,
+the turn ends.  [#81]
+
+
 * Changes in kiAI Emacs 0.6
 
 ** Other systems

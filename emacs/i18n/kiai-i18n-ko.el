@@ -993,7 +993,9 @@
  "내 노트 검색..."
 
  "Search your own notes (Obsidian or another folder), read only"
- "내 노트(Obsidian 또는 다른 폴더)를 검색합니다. 읽기 전용")
+ "내 노트(Obsidian 또는 다른 폴더)를 검색합니다. 읽기 전용"
+ "Local model: the reply ran past %d tokens and was cut off"
+ "로컬 모델: 답이 %d 토큰을 넘어 잘랐습니다")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

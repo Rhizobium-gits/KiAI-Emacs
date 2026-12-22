@@ -403,9 +403,14 @@ kiai-local-stop` stops it at once. Give a role to it, or pick it in a task's
          :ctx 65536 :slots 2                 ; context per task, tasks at once
          :thinking nil                       ; t: let the model reason first
          :steps 60 :check-steps 30           ; steps of a turn, of a check or judgment
+         :max-tokens 8192                    ; tokens of one reply, at most
          :start-wait 15                      ; minutes to wait while it loads the model
          :idle 15))                          ; minutes before the server stops
 ```
+
+A reply stops at `:max-tokens`. A model that runs on to it, going over the
+same ground again, is asked once to give its answer in a few lines, with no
+more tools; when that reply is cut off too, the turn ends.
 
 A big model on a busy computer can take minutes to load. kiAI waits as
 long as the server runs, up to `:start-wait`, and says if the computer is

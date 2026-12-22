@@ -51,6 +51,9 @@ and suggests changes, naming a path under the home folder; for a
 no tools, writes a tool call as text; a "plan-review" tries `ls -a` six
 times, runs `cat hello.txt`, and when the request allows no tools,
 answers with a plan, and with its verdict only when asked again.
+"ramble-check" runs on until the request's max_tokens cuts it off, and
+answers "Done: in short." when asked to answer; "runaway-check" runs on
+every time.  Without max_tokens they answer "No limit was sent.".
 "dispute-check" writes hello.txt; its verifier fails it, until it is told
 that the implementer answered without changing anything; the implementer
 answers the problems without changing anything; its judge says merge.
@@ -287,7 +290,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        chunks = answer(req["messages"], choice)
+        first = next(m["content"] for m in req["messages"] if m["role"] == "user")
+        last = req["messages"][-1]["content"] or ""
+        if ("ramble-check" in first and not last.startswith("Your reply ran past")) or "runaway-check" in first:
+            if req.get("max_tokens"):
+                chunks = [chunk({"role": "assistant", "content": "Let me look at it once more. " * 40}),
+                          chunk(finish="length")]
+            else:
+                chunks = text_answer("No limit was sent.")
+        elif "ramble-check" in first:
+            chunks = text_answer("Done: in short.")
+        else:
+            chunks = answer(req["messages"], choice)
         chunks.append(chunk(usage=usage(req["messages"]),
                             timings={"prompt_n": 120, "prompt_ms": 300.0, "predicted_n": 12, "predicted_ms": 400.0}))
         for c in chunks:

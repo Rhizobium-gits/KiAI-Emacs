@@ -994,7 +994,9 @@
  "Meine Notizen durchsuchen..."
 
  "Search your own notes (Obsidian or another folder), read only"
- "Deine eigenen Notizen durchsuchen (Obsidian oder ein anderer Ordner), nur lesend")
+ "Deine eigenen Notizen durchsuchen (Obsidian oder ein anderer Ordner), nur lesend"
+ "Local model: the reply ran past %d tokens and was cut off"
+ "Lokales Modell: die Antwort ging über %d Tokens hinaus und wurde abgeschnitten")
 
 (provide 'kiai-i18n-de)
 ;;; kiai-i18n-de.el ends here

@@ -993,7 +993,9 @@
  "搜索我的笔记..."
 
  "Search your own notes (Obsidian or another folder), read only"
- "搜索你自己的笔记（Obsidian 或其他文件夹），只读")
+ "搜索你自己的笔记（Obsidian 或其他文件夹），只读"
+ "Local model: the reply ran past %d tokens and was cut off"
+ "本地模型：回复超过 %d 个词元，已截断")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here
