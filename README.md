@@ -285,6 +285,13 @@ kiai-local-stop` stops it at once. Give a role to it, or pick it in a task's
          :idle 15))                          ; minutes before the server stops
 ```
 
+When a task's conversation fills three quarters of `:ctx`, the model is
+asked for its answer with no tools, as when its steps run out. If the
+server still says the request does not fit, kiAI removes the older tool
+results (the model keeps its own messages) and asks once more. A new turn
+in a full conversation starts without the tool results of the turns
+before.
+
 Measured on an Apple M4 with 24 GB of memory, with
 [Nemotron-Labs Cascade-3-30B-A3B](https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B)
 quantized to 13.8 GB (the LayerFit Q2_0_M file from

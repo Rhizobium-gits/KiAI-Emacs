@@ -214,6 +214,8 @@ Command キーの組み合わせ（`s-j` `s-b` `s-i` など）も使いたいと
          :idle 15))                          ; サーバーを止めるまでの分
 ```
 
+タスクの会話が `:ctx` の 4 分の 3 に達すると、手数が尽きたときと同じく、道具なしで答えを求めます。それでもサーバーが入らないと言えば、古いツールの結果を消して（モデル自身の発言は残す）もう一度だけ求めます。いっぱいの会話で次の往復を始めるときは、前の往復のツールの結果を消してから始めます。
+
 Apple M4・メモリ 24 GB、[Nemotron-Labs Cascade-3-30B-A3B](https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B) を 13.8 GB に量子化したもの（`netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF` の LayerFit Q2_0_M）、llama.cpp 1.2.0 での実測:
 
 | | |

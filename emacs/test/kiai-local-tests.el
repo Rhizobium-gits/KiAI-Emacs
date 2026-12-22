@@ -181,5 +181,87 @@ edits land in the worktree, and its commands wait for permission."
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
 
+(ert-deftest kiai-local-a-full-context-still-answers ()
+  "A model is asked for its answer when its conversation fills 3/4 of the
+context; when the server says it no longer fits, old tool results are
+removed and the answer asked for, once; and an error from the server
+is shown as the server said it."
+  (let* ((repo (kiai-local-test--repo))
+         (home (make-temp-file "kiai-lt-home-" t))
+         (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
+         (port (+ 47300 (random 600)))
+         (log (expand-file-name "request.json" home))
+         (process-environment (append (list (concat "KIAI_HOME=" home) (concat "FAKE_LLAMA_LOG=" log))
+                                      process-environment))
+         (server nil))
+    (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (with-temp-file (expand-file-name "m.gguf" home))
+    (make-directory (expand-file-name ".kiai" repo))
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert (format "(:local (:port %d :model %S :server \"python3\" :idle 1 :ctx 4000))" port
+                      (expand-file-name "m.gguf" home))))
+    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
+                               :noquery t :connection-type 'pipe))
+    (unwind-protect
+        (let* ((up (kiai-ensure-kernel repo))
+               (socket (cdr up))
+               (get (lambda (id) (kiai-rpc socket "task.get" (list :id id))))
+               (wait (lambda (id want)
+                       (with-timeout (30 (error "task %s did not become %s (it is %s)"
+                                                id want (plist-get (funcall get id) :status)))
+                         (while (not (equal (plist-get (funcall get id) :status) want)) (sleep-for 0.1)))))
+               (texts (lambda (id kind)
+                        (delq nil (mapcar (lambda (e) (and (equal (plist-get e :kind) kind) (plist-get e :text)))
+                                          (kiai-rpc socket "task.transcript" (list :id id))))))
+               (sent (lambda ()
+                       (let ((req (with-temp-buffer (insert-file-contents log) (kiai-json-read (buffer-string)))))
+                         (list (plist-get req :tool_choice)
+                               (mapcar (lambda (m) (plist-get m :content))
+                                       (seq-filter (lambda (m) (equal (plist-get m :role) "tool"))
+                                                   (append (plist-get req :messages) nil)))
+                               (plist-get (car (last (append (plist-get req :messages) nil))) :content)))))
+               (removed (lambda (x) (string-prefix-p "(kiAI: this tool result was removed" x))))
+          (unwind-protect
+              (progn
+                ;; At 3/4 of the context (3500 of 4000 tokens, after four
+                ;; tool results), the model is asked for its answer.
+                (let ((id (plist-get (kiai-rpc socket "task.create" (list :prompt "fill-check" :agent "local")) :id)))
+                  (funcall wait id "done")
+                  (should (member "Done: I read a.txt 4 times." (funcall texts id "agent")))
+                  (pcase-let ((`(,choice ,tools ,last) (funcall sent)))
+                    (should (equal choice "none"))
+                    (should (= 4 (length tools)))
+                    (should-not (seq-some removed tools))
+                    (should (string-prefix-p "Your conversation fills most of the model's context" last)))
+                  ;; The next turn starts in a full conversation: the old
+                  ;; tool results go, and this turn can use tools again.
+                  (kiai-rpc socket "task.send" (list :id id :text "fill-check, once more"))
+                  (with-timeout (30 (error "the second turn did not end"))
+                    (while (not (cl-some (lambda (x) (string-search "Done: I read a.txt 8 times." x))
+                                         (funcall texts id "agent")))
+                      (sleep-for 0.1)))
+                  (funcall wait id "done")
+                  (pcase-let ((`(,choice ,tools ,last) (funcall sent)))
+                    (should (equal choice "none"))
+                    (should (= 8 (length tools)))
+                    (should (equal (mapcar removed tools) '(t t t t nil nil nil nil)))
+                    (should (string-prefix-p "Your conversation fills most" last))))
+                ;; When the server says the request no longer fits, the
+                ;; old tool results go, and the answer is asked for.
+                (let ((id (plist-get (kiai-rpc socket "task.create" (list :prompt "spill-check" :agent "local")) :id)))
+                  (funcall wait id "done")
+                  (should (member "Done: I read a.txt 3 times." (funcall texts id "agent")))
+                  (pcase-let ((`(,choice ,tools ,last) (funcall sent)))
+                    (should (equal choice "none"))
+                    (should (equal (mapcar removed tools) '(t nil nil)))
+                    (should (string-prefix-p "Your conversation fills most" last))))
+                ;; A server that fails before it streams: what it said.
+                (let ((id (plist-get (kiai-rpc socket "task.create" (list :prompt "error-check" :agent "local")) :id)))
+                  (funcall wait id "failed")
+                  (should (equal (plist-get (funcall get id) :error) "Local model: Loading model"))))
+            (kiai-rpc socket "shutdown")
+            (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
+      (delete-process server))))
+
 (provide 'kiai-local-tests)
 ;;; kiai-local-tests.el ends here

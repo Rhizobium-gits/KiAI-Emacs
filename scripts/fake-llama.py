@@ -43,6 +43,12 @@ no tools, writes a tool call as text.
 "dispute-check" writes hello.txt; its verifier fails it, until it is told
 that the implementer answered without changing anything; the implementer
 answers the problems without changing anything; its judge says merge.
+"fill-check" reads a.txt without end, and says the conversation grows by
+1000 tokens with each tool result kiAI has not removed; "spill-check"
+reads it too, and the server refuses the request as too long for its
+context once three such results are in it; both answer when the request
+allows no tools.  For "error-check" the server fails before it streams,
+as llama-server does, with one line of JSON and no newline.
 The last request body is kept in FAKE_LLAMA_LOG, if that is set.
 """
 
@@ -59,11 +65,44 @@ def chunk(delta=None, finish=None, **extra):
     return c
 
 
+ROOM_NOTE = "(kiAI: this tool result was removed to make room"
+
+
+def kept_tools(messages):
+    """How many tool results in MESSAGES kiAI has not removed."""
+    return sum(1 for m in messages if m["role"] == "tool" and not m["content"].startswith(ROOM_NOTE))
+
+
+def failure(messages, choice):
+    """The (status, error) the server answers MESSAGES with, or None."""
+    first = next(m["content"] for m in messages if m["role"] == "user")
+    if "error-check" in first:
+        return 500, {"code": 500, "message": "Loading model", "type": "unavailable_error"}
+    if "spill-check" in first and choice != "none" and kept_tools(messages) >= 3:
+        n = 70000 + len(messages)
+        return 400, {"code": 400, "type": "exceed_context_size_error", "n_prompt_tokens": n, "n_ctx": 65536,
+                     "message": f"request ({n} tokens) exceeds the available context size (65536 tokens), "
+                                "try increasing it"}
+    return None
+
+
+def usage(messages):
+    """How many tokens the conversation MESSAGES takes, by the server's count."""
+    first = next(m["content"] for m in messages if m["role"] == "user")
+    prompt = 500 + 1000 * kept_tools(messages) if "fill-check" in first else 120
+    return {"prompt_tokens": prompt, "completion_tokens": 12, "total_tokens": prompt + 12}
+
+
 def answer(messages, choice="auto"):
     """The chunks that answer MESSAGES, with the tool_choice CHOICE."""
     last = messages[-1]
     first = next(m["content"] for m in messages if m["role"] == "user")
     tools_done = sum(1 for m in messages if m["role"] == "tool")
+    if "fill-check" in first or "spill-check" in first:
+        if choice == "none":
+            return text_answer(f"Done: I read a.txt {tools_done} times.")
+        return tool_call("read_file", json.dumps({"path": "a.txt", "start_line": tools_done % 3 + 1,
+                                                  "end_line": tools_done % 3 + 1}), len(messages))
     if "Role: **pr-reviewer**" in first and "silent-review" in first:
         if choice == "none":
             return text_answer("<tool_call>\n<function=read_file>\n<parameter=path>\nhello.txt\n</parameter>\n"
@@ -189,11 +228,21 @@ class Handler(BaseHTTPRequestHandler):
         if os.environ.get("FAKE_LLAMA_LOG"):
             with open(os.environ["FAKE_LLAMA_LOG"], "w") as f:
                 json.dump(req, f)
+        choice = req.get("tool_choice", "auto")
+        fail = failure(req["messages"], choice)
+        if fail:
+            body = json.dumps({"error": fail[1]}).encode()
+            self.send_response(fail[0])
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        chunks = answer(req["messages"], req.get("tool_choice", "auto"))
-        chunks.append(chunk(usage={"prompt_tokens": 120, "completion_tokens": 12, "total_tokens": 132},
+        chunks = answer(req["messages"], choice)
+        chunks.append(chunk(usage=usage(req["messages"]),
                             timings={"prompt_n": 120, "prompt_ms": 300.0, "predicted_n": 12, "predicted_ms": 400.0}))
         for c in chunks:
             self.wfile.write(b"data: " + json.dumps(c).encode() + b"\n\n")
