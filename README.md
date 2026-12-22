@@ -314,6 +314,14 @@ tokens; who fixes what it found is up to you.
 Only `implementer` and `general` tasks are checked, once for each state of
 their work: a later turn that changes it is checked again.
 
+Measured with the model and Mac of the table above, on the same bug-fixing
+task: the local agent fixed the bug in each of 5 runs (50 to 127 s). The
+first four checks of that work showed what the rules above now handle: two
+waited for permission (to read the diff, and to run the tests on one file)
+and two recorded notes until they ran out of steps. The fifth, with those
+rules, read the diff, ran the tests and passed the work with the right
+reasons in 102 s (11 steps). That is one run, not yet a rate.
+
 A claim says who is doing what. Every queued or running task is a claim of its
 agent. Agents add more with the `claim` tool, and people and AIs outside kiAI
 with `kiai claim`. Claims are listed at the top of `project_brief`, in each
