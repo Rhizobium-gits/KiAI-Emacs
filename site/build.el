@@ -64,6 +64,17 @@
     ("Compared with other editors" . "他のエディタとの比べ")
     ("With real agents" . "本物のエージェントで")
     ("What is new" . "何が新しいか")
+    ("Releases" . "リリース")
+    ("<em>kiAI Emacs %s is out</em>, get it <a href=\"%s\">here</a>!"
+     . "<em>kiAI Emacs %s</em> が出ました。入手は<a href=\"%s\">こちら</a>。")
+    ("GNU Emacs, unchanged, for working with AI agents." . "AI エージェントと働くための、そのままの GNU Emacs。")
+    ("At its core is a kernel written in Emacs Lisp, which runs a team of AI agents on your project, each task in its own git worktree."
+     . "中心にあるのは Emacs Lisp で書いたカーネルです。プロジェクトで AI エージェントのチームを動かし、タスクごとに専用の git worktree を渡します。")
+    ("With GNU Emacs 30 and Git." . "GNU Emacs 30 と Git が要ります。")
+    ("New to kiAI?" . "kiAI は初めて？")
+    ("→ Read the cheatsheet!" . "→ チートシートを読む！")
+    ("kiAI Emacs %s has these new features, among others:" . "kiAI Emacs %s のおもな新しい点（etc/NEWS の見出し、英語）：")
+    ("Every change, in etc/NEWS" . "すべての変更点（etc/NEWS）")
     ("Cheatsheet" . "チートシート")
     ("Cheatsheet (PDF)" . "チートシート（PDF）")
     ("Two pages to print: the keys and commands, with pictures of how kiAI works."
@@ -427,8 +438,25 @@ PREFIX goes before each key."
   "The path of PAGE in LANG, from the top of the site."
   (concat (if (equal lang "en") "" "ja/") page ".html"))
 
+(defconst kiai-site--nav
+  '(("index" "Home" "index") ("new" "What is new" "index" "what-is-new")
+    ("releases" "Releases" "index" "releases") ("download" "Download" "download")
+    ("commands" "Commands" "commands") ("cheatsheet" "Cheatsheet" pdf))
+  "The links at the top of each page: (ID LABEL PAGE [ANCHOR]), PAGE pdf for the cheatsheet.")
+
+(defun kiai-site--nav-link (n up)
+  "The link N of `kiai-site--nav', from a page UP from docs/."
+  (let ((lang kiai-site--lang))
+    (format "<a href=\"%s\">%s</a>"
+            (if (eq (nth 2 n) 'pdf)
+                (format "%skiai-emacs-cheatsheet%s.pdf" up (if (equal lang "en") "" "-ja"))
+              (concat up (kiai-site--path (nth 2 n) lang) (if (nth 3 n) (concat "#" (nth 3 n)) "")))
+            (kiai-site--t (nth 1 n)))))
+
 (defun kiai-site--page (page title body)
-  "The whole HTML of PAGE, with TITLE and BODY, in the language of the page."
+  "The whole HTML of PAGE, with TITLE and BODY, in the language of the page.
+The page is laid out as the site of GNU Emacs is: a banner of the latest
+version, the links, a header, the body in bands, and a dark footer."
   (let* ((lang kiai-site--lang)
          (up (if (equal lang "en") "" "../"))
          (other (if (equal lang "en") "ja" "en")))
@@ -439,22 +467,71 @@ PREFIX goes before each key."
                                                      (concat title " — kiAI Emacs"))))
      (format "<link rel=\"stylesheet\" href=\"%sstyle.css\">\n" up)
      (format "<link rel=\"alternate\" hreflang=\"%s\" href=\"%s%s\">\n" other up (kiai-site--path page other))
-     "</head>\n<body>\n<header class=\"top\"><div class=\"wrap\">"
-     (format "<a class=\"name\" href=\"%s\">kiAI Emacs</a>" (concat up (kiai-site--path "index" lang)))
-     (format "<span class=\"tagline\">%s</span>" (kiai-site--t "An Emacs for working with AI agents"))
-     (format "<a class=\"lang\" href=\"%s%s\">%s</a>" up (kiai-site--path page other) (if (equal lang "en") "日本語" "English"))
-     "</div></header>\n<nav class=\"tabs\"><div class=\"wrap\">"
-     (mapconcat (lambda (p)
-                  (format "<a href=\"%s%s\"%s>%s</a>" up (kiai-site--path (car p) lang)
-                          (if (equal (car p) page) " class=\"here\"" "")
-                          (kiai-site--t (cadr p))))
-                kiai-site--pages "")
+     "</head>\n<body>\n"
+     (format "<div class=\"release-banner\"><div class=\"container\"><p>%s</p></div></div>\n"
+             (kiai-site--t "<em>kiAI Emacs %s is out</em>, get it <a href=\"%s\">here</a>!"
+                           kiai-version (concat up (kiai-site--path "download" lang))))
+     "<div class=\"header\">\n<nav class=\"main\">"
+     (mapconcat (lambda (n) (kiai-site--nav-link n up)) kiai-site--nav "")
      (format "<a href=\"%s\">%s</a>" kiai-site-repo (kiai-site--t "Source"))
-     "</div></nav>\n<main class=\"wrap\">\n" body "\n</main>\n"
-     "<footer><div class=\"wrap\">"
-     (format "<p>Copyright © 2026 Auralune. %s</p>" (kiai-site--t "kiAI Emacs is free software: GNU GPL, version 3 or later. It is a distribution of GNU Emacs, not part of the GNU Project."))
-     (format "<p>%s</p>" (kiai-site--t "This site is written by site/build.el, in Emacs Lisp."))
-     "</div></footer>\n</body>\n</html>\n")))
+     (format "<a class=\"lang\" href=\"%s%s\" hreflang=\"%s\">%s</a>" up (kiai-site--path page other) other
+             (if (equal lang "en") "日本語" "English"))
+     "</nav>\n<div class=\"container\">\n"
+     (if (equal page "index")
+         (kiai-site--hero up)
+       (format "<div class=\"logo\"><a href=\"%s\">kiAI Emacs</a><h1>%s</h1></div>\n"
+               (concat up (kiai-site--path "index" lang)) (kiai-site--esc title)))
+     "</div>\n</div>\n"
+     (if (equal page "index") body
+       (format "<div class=\"page\"><div class=\"container\">\n%s\n</div></div>" body))
+     "\n<div class=\"footer\"><div class=\"container\">\n"
+     (format "<div class=\"left\"><p>Copyright © 2026 Auralune.</p><p>%s</p></div>\n"
+             (kiai-site--t "kiAI Emacs is free software: GNU GPL, version 3 or later. It is a distribution of GNU Emacs, not part of the GNU Project."))
+     "<div class=\"right\"><nav>"
+     (format "<a href=\"%s\">%s</a>" kiai-site-repo (kiai-site--t "Source"))
+     (format "<a href=\"%s%s\">%s</a>" up (kiai-site--path "news" lang) (kiai-site--t "News"))
+     (format "<a href=\"%skiai-emacs-commands%s.pdf\">%s</a>" up (if (equal lang "en") "" "-ja") (kiai-site--t "Command catalog (PDF)"))
+     "</nav>"
+     (format "<p>%s</p></div>\n" (kiai-site--t "This site is written by site/build.el, in Emacs Lisp."))
+     "</div></div>\n</body>\n</html>\n")))
+
+(defun kiai-site--hero (up)
+  "The header of the home page, as on the site of GNU Emacs; UP leads to docs/."
+  (let ((dl (concat up (kiai-site--path "download" kiai-site--lang))))
+    (concat
+     "<div class=\"logo\"><h1>kiAI Emacs</h1></div>\n"
+     (format "<h2>%s</h2>\n" (kiai-site--t "GNU Emacs, unchanged, for working with AI agents."))
+     (format "<p>%s</p>\n" (kiai-site--t "At its core is a kernel written in Emacs Lisp, which runs a team of AI agents on your project, each task in its own git worktree."))
+     "<div class=\"download-btns\">"
+     (mapconcat (lambda (os) (format "<a href=\"%s#%s\">&darr; %s</a>" dl (car os) (cdr os)))
+                '(("macos" . "macOS") ("gnu-linux" . "GNU/Linux") ("ms-windows" . "MS-Windows")) "")
+     "</div>\n"
+     (format "<p class=\"needs\">%s · %s</p>\n" (kiai-site--t "Version %s" kiai-version)
+             (kiai-site--t "With GNU Emacs 30 and Git."))
+     (format "<img class=\"teaser\" src=\"%sscreenshot.png\" alt=\"%s\">\n" up
+             (kiai-site--esc (kiai-site--t "kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"))))))
+
+(defun kiai-site--releases (n)
+  "The N latest released versions in etc/NEWS, newest first: ((VERSION TITLE...)...)."
+  (let* ((news (kiai-site--read "etc/NEWS"))
+         (stop (or (string-match "^-----" news) (length news)))
+         (pos 0) out)
+    (while (and (string-match "^\\* Changes in kiAI Emacs \\([0-9.]+\\)\\(.*\\)$" news pos) (< (match-beginning 0) stop))
+      (let* ((v (match-string 1 news)) (rest (match-string 2 news)) (start (match-end 0))
+             (end (min stop (or (string-match "^\\* " news start) stop)))
+             (body (substring news start end)) (p 0) titles)
+        (setq pos end)
+        (unless (string-match-p "not released" rest)
+          (while (string-match "^\\*\\*\\* \\(.*\\)$" body p)
+            (push (match-string 1 body) titles)
+            (setq p (match-end 0)))
+          (push (cons v (nreverse titles)) out))))
+    (seq-take (nreverse out) n)))
+
+(defun kiai-site--news-title (s)
+  "S, a heading of etc/NEWS, as HTML: 'quoted' names become code."
+  (replace-regexp-in-string "'\\([^' ]+\\)'" "<code>\\1</code>"
+                            (kiai-site--esc (string-remove-suffix "." s)) t))
 
 (defun kiai-site--sheet-pictures (up)
   "The two pages of the cheatsheet, each a link to its PDF; UP leads to docs/."
@@ -467,7 +544,7 @@ PREFIX goes before each key."
             "</div>")))
 
 (defun kiai-site--home ()
-  "The body of the home page."
+  "The body of the home page: the bands under the header, as on the site of GNU Emacs."
   (let* ((en (equal kiai-site--lang "en"))
          (readme (kiai-site--read (if en "README.md" "README.ja.md")))
          (refs (kiai-site--refs readme))
@@ -484,39 +561,34 @@ PREFIX goes before each key."
          (compared (kiai-site--section readme (if en "Compared with other editors" "他のエディタとの比べ")))
          (real (kiai-site--section readme (if en "With real agents" "本物のエージェントで"))))
     (concat
-     "<div class=\"lead\">\n<section class=\"intro\">\n"
-     (format "<h1>%s</h1>\n" (kiai-site--t "Introduction"))
-     (kiai-site--md intro refs)
-     "\n</section>\n<aside class=\"get\">\n"
-     (format "<p class=\"version\">%s</p>\n" (kiai-site--t "Version %s" kiai-version))
-     (format "<p><a class=\"button\" href=\"%s\">%s</a></p>\n" (kiai-site--path "download" "en")
-             (kiai-site--t "Install kiAI Emacs"))
-     (format "<p><a href=\"%skiai-emacs-cheatsheet%s.pdf\">%s</a></p>\n" up (if en "" "-ja")
-             (kiai-site--t "Cheatsheet (PDF)"))
-     (format "<p><a href=\"%skiai-emacs-commands%s.pdf\">%s</a></p>\n" up (if en "" "-ja")
-             (kiai-site--t "Command catalog (PDF)"))
-     (format "<p><a href=\"%s\">%s</a></p>\n" (kiai-site--path "news" "en") (kiai-site--t "What changed"))
-     (format "<p class=\"needs\">%s</p>\n" (kiai-site--t "For macOS, GNU/Linux and MS-Windows, with GNU Emacs 30 and Git."))
-     "</aside>\n</div>\n"
-     (format "<figure><img src=\"%sscreenshot.png\" alt=\"%s\"><figcaption>%s</figcaption></figure>\n"
-             up (kiai-site--esc (kiai-site--t "kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"))
-             (kiai-site--t "kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"))
-     (format "<section class=\"new\">\n<h2>%s</h2>\n" (kiai-site--t "What is new"))
-     (kiai-site--md new refs)
-     "\n</section>\n"
-     (format "<section class=\"sheet\">\n<h2>%s</h2>\n<p>%s</p>\n%s\n</section>\n"
+     (format "<div class=\"features\" id=\"what-is-new\"><div class=\"container\">\n<h2>%s</h2>\n%s\n</div></div>\n"
+             (kiai-site--t "What is new") (kiai-site--md new refs))
+     (format "<div class=\"tour-banner\"><div class=\"container\">%s <a href=\"%skiai-emacs-cheatsheet%s.pdf\">%s</a></div></div>\n"
+             (kiai-site--t "New to kiAI?") up (if en "" "-ja") (kiai-site--t "→ Read the cheatsheet!"))
+     (format "<div class=\"videos\" id=\"cheatsheet\"><div class=\"container\">\n<h2>%s</h2>\n<p>%s</p>\n%s\n</div></div>\n"
              (kiai-site--t "Cheatsheet")
              (kiai-site--t "Two pages to print: the keys and commands, with pictures of how kiAI works.")
              (kiai-site--sheet-pictures up))
-     (format "<section class=\"features\">\n<h2>%s</h2>\n" (kiai-site--t "Features"))
-     (kiai-site--md features refs)
-     "\n</section>\n"
-     (format "<section class=\"compared\" id=\"%s\">\n<h2>%s</h2>\n" compared-id (kiai-site--t "Compared with other editors"))
-     (kiai-site--md compared refs)
-     "\n</section>\n"
-     (format "<section class=\"compared\" id=\"%s\">\n<h2>%s</h2>\n" real-id (kiai-site--t "With real agents"))
-     (kiai-site--md real refs)
-     "\n</section>")))
+     "<div class=\"content\"><div class=\"container\">\n"
+     (format "<section class=\"intro\">\n<h2>%s</h2>\n%s\n</section>\n" (kiai-site--t "Introduction") (kiai-site--md intro refs))
+     (format "<section class=\"list\">\n<h2>%s</h2>\n%s\n</section>\n" (kiai-site--t "Features") (kiai-site--md features refs))
+     (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" compared-id (kiai-site--t "Compared with other editors") (kiai-site--md compared refs))
+     (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" real-id (kiai-site--t "With real agents") (kiai-site--md real refs))
+     "</div></div>\n"
+     "<div class=\"releases\" id=\"releases\"><div class=\"container\">\n"
+     (mapconcat (lambda (r)
+                  (format "<h2>kiAI Emacs %s</h2>\n<p>%s</p>\n<ul>%s</ul>\n" (car r)
+                          (kiai-site--t "kiAI Emacs %s has these new features, among others:" (car r))
+                          (mapconcat (lambda (h) (format "<li>%s</li>" (kiai-site--news-title h)))
+                                     (seq-take (cdr r) 8) "")))
+                (kiai-site--releases 2) "")
+     (format "<p><a href=\"%s%s\">%s</a></p>\n" up (kiai-site--path "news" kiai-site--lang)
+             (kiai-site--t "Every change, in etc/NEWS"))
+     "</div></div>")))
+
+(defun kiai-site--id (s)
+  "An id for the heading S: macOS is macos, GNU/Linux gnu-linux."
+  (replace-regexp-in-string "[^a-z0-9]+" "-" (downcase s)))
 
 (defun kiai-site--download ()
   "The body of the download page."
@@ -539,14 +611,13 @@ PREFIX goes before each key."
                            ("only-the-agents-in-your-own-emacs" "Only the agents, in your own Emacs"))))
          (kiai-site--anchors (mapcar #'car others)))
     (concat
-     (format "<h1>%s</h1>\n" (kiai-site--t "Download"))
      (let ((n 0))
        (mapconcat (lambda (s)
                     (setq n (1+ n))
                     (format "<section class=\"step\">\n<h2><span class=\"n\">%s</span> %s</h2>\n%s\n</section>"
                             (kiai-site--t "Step %d" n) (kiai-site--t (car s))
                             (mapconcat (lambda (part)
-                                         (concat (if (car part) (format "<h3>%s</h3>\n" (kiai-site--t (car part))) "")
+                                         (concat (if (car part) (format "<h3 id=\"%s\">%s</h3>\n" (kiai-site--id (car part)) (kiai-site--t (car part))) "")
                                                  (kiai-site--md (cadr part) refs)))
                                        (cdr s) "\n")))
                   steps "\n"))
@@ -587,8 +658,7 @@ PREFIX goes before each key."
   "The body of the commands page."
   (let ((groups (kiai-site--groups)))
     (concat
-     (format "<h1>%s</h1>\n<p>%s</p>\n" (kiai-site--t "Commands")
-             (kiai-site--t "Every key and command of kiAI Emacs, read from its Emacs Lisp."))
+     (format "<p>%s</p>\n" (kiai-site--t "Every key and command of kiAI Emacs, read from its Emacs Lisp."))
      (format "<section class=\"sheet\">\n<p>%s</p>\n%s\n</section>\n"
              (kiai-site--t "The ones used most are also on two pages to print, with pictures of how kiAI works.")
              (kiai-site--sheet-pictures (if (equal kiai-site--lang "en") "" "../")))
@@ -609,8 +679,7 @@ PREFIX goes before each key."
 (defun kiai-site--news ()
   "The body of the news page."
   (let ((news (kiai-site--read "etc/NEWS")))
-    (concat (format "<h1>%s</h1>\n<p>%s</p>\n" (kiai-site--t "News")
-                    (kiai-site--t "The history of user-visible changes, in English, as in GNU Emacs."))
+    (concat (format "<p>%s</p>\n" (kiai-site--t "The history of user-visible changes, in English, as in GNU Emacs."))
             (format "<pre class=\"news\">%s</pre>"
                     (kiai-site--esc (substring news 0 (string-search "\n------" news)))))))
 
@@ -674,7 +743,14 @@ PREFIX goes before each key."
   (kiai-sheet-write)
   (dolist (f '("style.css" "catalog.css" "sheet.css"))
     (copy-file (expand-file-name (concat "site/" f) kiai-site-root) (expand-file-name f kiai-site-out) t)
-    (message "wrote docs/%s" f)))
+    (message "wrote docs/%s" f))
+  ;; Fira Sans and Fira Mono, as on the site of GNU Emacs (SIL OFL 1.1).
+  (let ((from (expand-file-name "site/fonts" kiai-site-root))
+        (to (expand-file-name "fonts" kiai-site-out)))
+    (make-directory to t)
+    (dolist (f (directory-files from nil "\\.\\(woff2\\|txt\\)\\'"))
+      (copy-file (expand-file-name f from) (expand-file-name f to) t))
+    (message "wrote docs/fonts/")))
 
 (load (expand-file-name "site/sheet.el" kiai-site-root) nil t)
 (kiai-site-build)

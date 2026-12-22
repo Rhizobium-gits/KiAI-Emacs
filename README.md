@@ -869,6 +869,10 @@ someone else means distributing GNU Emacs, so its source must be made available
 as the GPL requires. The app's About window names GNU Emacs and
 emacsformacosx.com.
 
+The site in `docs/` uses the typefaces Fira Sans and Fira Mono (Copyright (c)
+2012-2015, The Mozilla Foundation and Telefonica S.A.), under the SIL Open Font
+License 1.1: see [site/fonts/OFL.txt](site/fonts/OFL.txt).
+
 
 [GNU Emacs]: https://www.gnu.org/software/emacs/
 [emacsformacosx.com]: https://emacsformacosx.com
