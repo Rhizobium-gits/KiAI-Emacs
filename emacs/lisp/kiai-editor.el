@@ -58,31 +58,46 @@ Only projects that already have a .kiai folder; nothing is asked."
 (keymap-set kiai-command-map "," #'kiai-open-user-init)
 (keymap-set kiai-command-map "d" #'kiai-doctor)
 
-(defvar kiai-menu-map
-  (easy-menu-create-menu
-   "kiAI"
-   '(["次の要対応へ" kiai-next-attention :help "あなたを待っている質問、終わって未確認のタスクへ"]
-     ["サイドバー" kiai-sidebar-toggle :help "つながっている全プロジェクトのエージェント"]
-     ["すぐ聞く" kiai-quick :help "いまの場所について、上から出る窓で聞く"]
-     ["タスクへ移る..." kiai-goto]
-     "---"
-     ["ボード" kiai :help "このプロジェクトのタスクと確認待ち"]
-     ["新しいタスク..." kiai-new-task]
-     ["選んだところについて聞く..." kiai-ask]
-     ["計画を立てる..." kiai-plan]
-     ["エージェントを比べる..." kiai-compare]
-     ["確認待ちに答える" kiai-answer]
-     "---"
-     ["記憶の一覧" kiai-memory]
-     ["記憶を探す..." kiai-memory-search]
-     ["記憶に残す..." kiai-memory-record]
-     "---"
-     ["拡張のフォルダ" kiai-extensions]
-     ["点検" kiai-doctor]
-     ["設定を開く" kiai-open-user-init]))
-  "The kiAI submenu of the Tools menu.")
+(defconst kiai-menu-items
+  '(("What needs you next" kiai-next-attention "Questions waiting for you, then finished tasks you have not seen")
+    ("Sidebar" kiai-sidebar-toggle "The agents of every connected project")
+    ("Quick question" kiai-quick "Ask about where you are, in a window from the top")
+    ("Go to a task..." kiai-goto)
+    "---"
+    ("Board" kiai "The tasks and questions of this project")
+    ("New task..." kiai-new-task)
+    ("Ask about the selection..." kiai-ask)
+    ("Plan..." kiai-plan)
+    ("Compare agents..." kiai-compare)
+    ("Answer a question" kiai-answer)
+    "---"
+    ("Memory" kiai-memory)
+    ("Search memory..." kiai-memory-search)
+    ("Record in memory..." kiai-memory-record)
+    "---"
+    ("Extensions folder" kiai-extensions)
+    ("Check the setup" kiai-doctor)
+    ("Open my settings" kiai-open-user-init))
+  "The items of the kiAI menu: (NAME COMMAND [HELP]) in English, or \"---\".")
 
-(easy-menu-add-item global-map '("menu-bar" "tools") kiai-menu-map "games")
+(defvar kiai-menu-map nil "The kiAI submenu of the Tools menu.")
+
+(defun kiai-editor--build-menu ()
+  "Build the kiAI menu in the current language and put it under Tools."
+  (setq kiai-menu-map
+        (easy-menu-create-menu
+         "kiAI"
+         (mapcar (lambda (item)
+                   (if (stringp item) item
+                     (vconcat (list (kiai-t (nth 0 item)) (nth 1 item))
+                              (and (nth 2 item) (list :help (kiai-t (nth 2 item)))))))
+                 kiai-menu-items)))
+  (easy-menu-add-item global-map '("menu-bar" "tools") kiai-menu-map "games"))
+
+(kiai-editor--build-menu)
+(add-hook 'kiai-language-change-hook #'kiai-editor--build-menu)
+;; Again once your init file has run, in case it set `kiai-language' with setq.
+(add-hook 'after-init-hook #'kiai-editor--build-menu)
 
 ;;;; Connecting by itself
 
@@ -119,6 +134,7 @@ Only projects that already have a .kiai folder; nothing is asked."
 ;; line to use it.  C-h v explains a variable; M-x kiai-doctor checks your setup.
 
 ;;; Agents (C-c k is the kiAI prefix; C-c k C-h lists its keys)
+;; (setopt kiai-language 'ja)          ; en (the default) ja zh ko es fr de, or auto
 ;; (setq kiai-auto-connect nil)        ; connect only when you open the board (C-c k k)
 ;; (setq kiai-notify t)                ; notify even while Emacs is in front (nil: never)
 ;; (setq kiai-sidebar-side 'right)     ; the sidebar on the right

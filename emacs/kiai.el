@@ -188,7 +188,7 @@ Each gets the event plist (:permission PERM).")
         (unless (string-empty-p line)
           (condition-case err
               (kiai--handle conn (kiai--parse line))
-            (error (message "kiAI: bad message from kernel: %S" err))))))))
+            (error (message "%s" (kiai-t "kiAI: bad message from kernel: %S" err)))))))))
 
 (defun kiai--sentinel (proc event)
   (let ((conn (process-get proc 'kiai-conn)))
@@ -196,7 +196,7 @@ Each gets the event plist (:permission PERM).")
       (setq kiai--conns (cl-remove (kiai--conn-root conn) kiai--conns :key #'car :test #'equal))
       (kiai--update-mode-line)
       (run-hooks 'kiai-refresh-functions)
-      (message "kiAI: %s から切れました (%s)" (kiai--conn-name conn) (string-trim event)))))
+      (message "%s" (kiai-t "kiAI: disconnected from %s (%s)" (kiai--conn-name conn) (string-trim event))))))
 
 (defun kiai--handle (conn msg)
   (let ((id (plist-get msg :id)))
@@ -222,7 +222,7 @@ Each gets the event plist (:permission PERM).")
   "Call METHOD on CONN and wait for the result (signals `user-error' on error)."
   (let (done result err)
     (kiai--send conn method params (lambda (r e) (setq done t result r err e)))
-    (with-timeout ((or timeout 60) (user-error "kiAI: %s timed out" method))
+    (with-timeout ((or timeout 60) (user-error "%s" (kiai-t "kiAI: %s timed out" method)))
       (while (not done)
         (accept-process-output (kiai--conn-process conn) 0.05)))
     (when err (user-error "kiAI: %s" (plist-get err :message)))
@@ -249,7 +249,7 @@ which case return nil."
      (cond (quiet nil)
            ((y-or-n-p (format "%s is not a git repository.  Run git init? " dir))
             (kiai--up dir t))
-           (t (user-error "kiAI needs a git repository"))))))
+           (t (user-error "%s" (kiai-t "kiAI needs a git repository")))))))
 
 (defvar kiai--connecting nil
   "Directories whose kernel is being started in the background.")
@@ -274,7 +274,7 @@ Call CALLBACK with (ROOT . SOCKET), or with nil if it did not start."
                                       (funcall callback (cons (kiai--normalize root) socket)))
                                      ((> (float-time) deadline)
                                       (cancel-timer timer)
-                                      (message "kiAI: the kernel did not start; see %s"
+                                      (message (kiai-t "kiAI: the kernel did not start; see %s")
                                                (abbreviate-file-name (kiai-log-file root)))
                                       (funcall callback nil)))))))))))
 
@@ -316,7 +316,7 @@ opening a file), ask nothing and do not wait: the kernel starts in the
 background, folders that are not git repositories are skipped, and the
 question about project extensions is left for the board.  Then the return
 value is nil; `kiai-connected-functions' run once connected."
-  (interactive (list (read-directory-name "kiAI project: " (kiai--guess-root))))
+  (interactive (list (read-directory-name (kiai-t "kiAI project: ") (kiai--guess-root))))
   (let ((key (kiai--normalize dir)))
     (cond
      ((cdr (assoc key kiai--conns)))
@@ -423,11 +423,11 @@ Return the result."
      (let* ((p (plist-get ev :permission)) (task (kiai--task conn (plist-get p :task))))
        (when kiai-notify-on-permission
          (ding t)
-         (message "kiAI: %s が聞いています: %s  (%s で答える)"
-                  (plist-get task :agent) (plist-get p :title)
-                  (kiai--key-for 'kiai-next-attention)))
+         (message "%s" (kiai-t "kiAI: %s asks: %s  (%s to answer)"
+                               (plist-get task :agent) (plist-get p :title)
+                               (kiai--key-for 'kiai-next-attention))))
        (kiai--notify 'blocked
-                     (format "%s があなたを待っています" (plist-get task :agent))
+                     (kiai-t "%s is waiting for you" (plist-get task :agent))
                      (format "%s  %s" (plist-get p :title) (or (plist-get task :title) "")))))
     ("compare"
      (setf (kiai--conn-compares conn) (kiai--upsert (kiai--conn-compares conn) (plist-get ev :compare) :id))
@@ -473,8 +473,13 @@ Return the result."
   :type '(alist :key-type symbol :value-type string))
 
 (defconst kiai--state-labels
-  '((blocked . "あなた待ち") (working . "作業中") (queued . "順番待ち")
-    (unseen . "完了・未確認") (failed . "失敗・未確認") (idle . "確認済み")))
+  '((blocked . "Waits for you") (working . "Working") (queued . "Queued")
+    (unseen . "Done, not seen") (failed . "Failed, not seen") (idle . "Seen"))
+  "The name of each task state, in English (shown through `kiai-state-label').")
+
+(defun kiai-state-label (state)
+  "The name of STATE in the current language."
+  (kiai-t (or (cdr (assq state kiai--state-labels)) (format "%s" state))))
 
 (defcustom kiai-seen-file (locate-user-emacs-file "kiai-seen.eld")
   "Where kiAI remembers which finished tasks you have looked at."
@@ -558,7 +563,7 @@ restarts of Emacs."
 (defun kiai--state-glyph (state)
   (propertize (or (cdr (assq state kiai-state-glyphs)) "?")
               'face (kiai--state-face state)
-              'help-echo (cdr (assq state kiai--state-labels))))
+              'help-echo (kiai-state-label state)))
 
 (defun kiai-attention ()
   "Everything that needs you, most urgent first, as (STATE CONN TASK PERM).
@@ -618,8 +623,8 @@ With SHORT, leave out tasks that are only working."
   "TASK of CONN changed status from BEFORE."
   (let ((agent (plist-get task :agent)) (title (or (plist-get task :title) "")))
     (pcase (plist-get task :status)
-      ("done" (kiai--notify 'done (format "%s が終わりました" agent) title))
-      ("failed" (kiai--notify 'failed (format "%s が失敗しました" agent)
+      ("done" (kiai--notify 'done (kiai-t "%s finished" agent) title))
+      ("failed" (kiai--notify 'failed (kiai-t "%s failed" agent)
                                (concat title "  " (or (plist-get task :error) ""))))
       ("running" (when (member before '("draft" "queued" nil))
                    (run-hook-with-args 'kiai-task-started-functions conn task))))))
@@ -728,6 +733,13 @@ and drawn once."
            (kiai--seen-if-visible)))))
     (when dirty (run-hooks 'kiai-refresh-functions))))
 
+(defun kiai--language-changed ()
+  "Redraw kiAI's buffers in the language just chosen."
+  (dolist (conn kiai--conns) (kiai--schedule-refresh conn t))
+  (force-mode-line-update t))
+
+(add-hook 'kiai-language-change-hook #'kiai--language-changed)
+
 (defvar-local kiai--item-at-point nil)
 
 (defun kiai--redraw (render)
@@ -757,8 +769,9 @@ and drawn once."
 
 (defun kiai--status-label (status)
   (pcase status
-    ("draft" "下書き") ("queued" "待機") ("running" "作業中") ("needs_you" "確認待ち")
-    ("done" "完了") ("failed" "失敗") ("stopped" "停止") ("testing" "検証中") (_ status)))
+    ("draft" (kiai-t "Draft")) ("queued" (kiai-t "Queued")) ("running" (kiai-t "Working"))
+    ("needs_you" (kiai-t "Needs you")) ("done" (kiai-t "Done")) ("failed" (kiai-t "Failed"))
+    ("stopped" (kiai-t "Stopped")) ("testing" (kiai-t "Testing")) (_ status)))
 
 (defun kiai--status-face (status)
   (pcase status
@@ -778,8 +791,8 @@ and drawn once."
 
 (defun kiai--role-label (role)
   (pcase role
-    ("general" "汎用") ("architect" "設計") ("implementer" "実装") ("researcher" "調査")
-    ("reviewer" "レビュー") ("lead" "統括") (_ role)))
+    ("general" (kiai-t "General")) ("architect" (kiai-t "Design")) ("implementer" (kiai-t "Implement"))
+    ("researcher" (kiai-t "Research")) ("reviewer" (kiai-t "Review")) ("lead" (kiai-t "Lead")) (_ role)))
 
 (defun kiai--duration (secs)
   (let ((s (round (or secs 0))))
@@ -838,12 +851,12 @@ the task at point.
   (setq-local truncate-lines t)
   (setq-local header-line-format
               (substitute-command-keys
-               " \\[kiai-visit] 開く  \\[kiai-new-task] タスク  \\[kiai-plan] 計画  \\[kiai-compare] 比較  \\[kiai-send] 続きを送る  \\[kiai-answer] 許可に答える  \\[kiai-memory] 記憶  \\[describe-mode] ヘルプ")))
+               (kiai-t " \\[kiai-visit] open  \\[kiai-new-task] task  \\[kiai-plan] plan  \\[kiai-compare] compare  \\[kiai-send] send more  \\[kiai-answer] answer  \\[kiai-memory] memory  \\[describe-mode] help"))))
 
 ;;;###autoload
 (defun kiai (&optional dir)
   "Open the kiAI board for the project at DIR (the current project by default)."
-  (interactive (list (and current-prefix-arg (read-directory-name "kiAI project: "))))
+  (interactive (list (and current-prefix-arg (read-directory-name (kiai-t "kiAI project: ")))))
   (let* ((conn (if dir (kiai-connect dir) (kiai--conn)))
          (buf (get-buffer-create (format "*kiai: %s*" (kiai--conn-name conn)))))
     (kiai--load-project-extensions conn)
@@ -863,6 +876,9 @@ the task at point.
     (kiai--schedule-refresh conn t)))
 
 (defun kiai--field (label value)
+  "Insert a line: LABEL and VALUE.
+LABEL stays English in every language: it is also the name of the
+field in the compose buffers (Agent, After, Test...)."
   (insert (propertize (kiai--pad label 9) 'face 'kiai-label) value "\n"))
 
 (defun kiai--render-board ()
@@ -879,11 +895,11 @@ the task at point.
                                                                          (member (plist-get x :status) '("running" "needs_you"))))
                                                         tasks)))
                                  (concat (kiai--agent (plist-get a :name) (length (plist-get a :name))) " "
-                                         (cond ((not (plist-get a :available)) (propertize "unavailable" 'face 'kiai-failed))
+                                         (cond ((not (plist-get a :available)) (propertize (kiai-t "unavailable") 'face 'kiai-failed))
                                                ((not (string-empty-p (or (plist-get a :note) "")))
-                                                (propertize "needs setup" 'face 'kiai-running 'help-echo (plist-get a :note)))
-                                               ((> busy 0) (propertize (format "%d working" busy) 'face 'kiai-running))
-                                               (t (propertize "ready" 'face 'kiai-label))))))
+                                                (propertize (kiai-t "needs setup") 'face 'kiai-running 'help-echo (kiai-t (plist-get a :note))))
+                                               ((> busy 0) (propertize (kiai-t "%d working" busy) 'face 'kiai-running))
+                                               (t (propertize (kiai-t "ready") 'face 'kiai-label))))))
                              (kiai--conn-agents conn) "   "))
     (kiai--field "Roles"
                   (let (out (r (kiai--conn-roles conn)))
@@ -897,14 +913,14 @@ the task at point.
                   (let ((c (kiai--conn-memory-counts conn)))
                     (concat (mapconcat (lambda (k) (format "%s %d" (kiai--kind-label k) (or (plist-get c (intern (concat ":" k))) 0)))
                                        '("decision" "issue" "experiment" "research" "note") "   ")
-                            (propertize (substitute-command-keys "   (\\[kiai-memory] 一覧  \\[kiai-memory-search] 検索)") 'face 'kiai-label))))
+                            (propertize (substitute-command-keys (kiai-t "   (\\[kiai-memory] list  \\[kiai-memory-search] search)")) 'face 'kiai-label))))
     (let ((ext (kiai--conn-extensions conn)))
       (when ext
         (kiai--field "Ext" (mapconcat (lambda (e) (plist-get e :name)) ext "  "))))
     (insert "\n")
     ;; Needs you
     (when perms
-      (insert (propertize (format "確認待ち (%d)" (length perms)) 'face 'kiai-section) "\n")
+      (insert (propertize (kiai-t "Needs you (%d)" (length perms)) 'face 'kiai-section) "\n")
       (dolist (p perms)
         (let ((task (kiai--task conn (plist-get p :task))))
           (insert (propertize
@@ -917,7 +933,7 @@ the task at point.
       (insert "\n"))
     (if (null tasks)
         (insert (substitute-command-keys
-                 "タスクはまだありません。\n\n  \\[kiai-plan]  計画: 目標を 設計 → 実装 → レビュー のタスクに分けて順につなぐ\n  \\[kiai-new-task]  タスク: 1 つの仕事を 1 体のエージェントに頼む\n  \\[kiai-compare]  比較: 同じ依頼を複数のエージェントに出して並べる\n"))
+                 (kiai-t "No tasks yet.\n\n  \\[kiai-plan]  plan: turn a goal into design → implement → review tasks, run in order\n  \\[kiai-new-task]  task: give one job to one agent\n  \\[kiai-compare]  compare: give the same request to several agents, side by side\n")))
       (dolist (group (kiai--groups conn))
         (kiai--render-group conn (car group) (cdr group))))))
 
@@ -942,16 +958,16 @@ the task at point.
 
 (defun kiai--group-title (conn gid tasks)
   (cond
-   ((string-empty-p gid) "タスク")
+   ((string-empty-p gid) (kiai-t "Tasks"))
    ((string-prefix-p "c" gid)
     (let ((c (cl-find gid (kiai--conn-compares conn) :key (lambda (x) (plist-get x :id)) :test #'equal)))
-      (format "比較 %s  %s  %s%s" gid (or (plist-get c :title) "")
+      (kiai-t "Compare %s  %s  %s%s" gid (or (plist-get c :title) "")
               (kiai--status-label (or (plist-get c :status) ""))
               (if (string-empty-p (or (plist-get c :memory_id) "")) "" (format "  → %s" (plist-get c :memory_id))))))
    ((string-prefix-p "p" gid)
     (let ((title (plist-get (car tasks) :title)))
-      (format "計画 %s  %s" gid (if (string-match ": \\(.*\\)" title) (match-string 1 title) title))))
-   (t (format "%s から" gid))))
+      (kiai-t "Plan %s  %s" gid (if (string-match ": \\(.*\\)" title) (match-string 1 title) title))))
+   (t (kiai-t "From %s" gid))))
 
 (defun kiai--render-group (conn gid tasks)
   (insert (propertize (kiai--group-title conn gid tasks) 'face 'kiai-section) "\n")
@@ -969,19 +985,37 @@ the task at point.
       (dolist (r roots) (walk r 0))))
   (insert "\n"))
 
+(defun kiai--column-width (labels most)
+  "Columns for the widest of LABELS and a space, at most MOST."
+  (min most (1+ (apply #'max 4 (mapcar #'string-width labels)))))
+
 (defun kiai--insert-task-line (task depth)
   (let* ((width (kiai--width))
          (tree (if (zerop depth) "" (concat (make-string (* 3 (1- depth)) ?\s) "└─ ")))
-         (c-diff (max 70 (- width 26)))
+         ;; The status and role columns fit the words of the current language.
+         (c-agent (+ 10 (kiai--column-width
+                         (mapcar #'kiai--status-label
+                                 '("draft" "queued" "running" "needs_you" "done" "failed" "stopped" "testing"))
+                         18)))
+         (c-role (+ c-agent 8))
+         (c-title (+ c-role (kiai--column-width
+                             (mapcar #'kiai--role-label
+                                     '("general" "architect" "implementer" "researcher" "reviewer" "lead"))
+                             14)))
+         (c-diff (max (+ c-title 32) (- width 26)))
          (c-time (+ c-diff 13))
          (usage (plist-get task :usage))
          (line (concat "  "
                        (propertize (plist-get task :id) 'face 'kiai-id)
-                       (kiai--at 10) (kiai--status (plist-get task :status))
-                       (kiai--at 20) (kiai--agent (plist-get task :agent) 0)
-                       (kiai--at 28) (propertize (kiai--role-label (plist-get task :role)) 'face 'kiai-label)
-                       (kiai--at 38) (propertize tree 'face 'kiai-label)
-                       (truncate-string-to-width (plist-get task :title) (- c-diff 40 (string-width tree)) nil nil "…")
+                       (kiai--at 10) (truncate-string-to-width (kiai--status (plist-get task :status))
+                                                               (- c-agent 11) nil nil "…")
+                       (kiai--at c-agent) (kiai--agent (plist-get task :agent) 0)
+                       (kiai--at c-role) (propertize (truncate-string-to-width
+                                                      (kiai--role-label (plist-get task :role))
+                                                      (- c-title c-role 1) nil nil "…")
+                                                     'face 'kiai-label)
+                       (kiai--at c-title) (propertize tree 'face 'kiai-label)
+                       (truncate-string-to-width (plist-get task :title) (- c-diff c-title 2 (string-width tree)) nil nil "…")
                        (kiai--at c-diff) (kiai--diffstat task)
                        (kiai--at c-time) (propertize (kiai--duration (plist-get task :elapsed)) 'face 'kiai-label)
                        (if (and usage (plist-get usage :size) (> (plist-get usage :size) 0)
@@ -995,7 +1029,7 @@ the task at point.
 (defun kiai--task-at-point (&optional noerror)
   (or (get-text-property (point) 'kiai-task)
       (and (derived-mode-p 'kiai-task-mode) kiai--task-id)
-      (unless noerror (user-error "No task here"))))
+      (unless noerror (user-error "%s" (kiai-t "No task here")))))
 
 (defun kiai-next-item (&optional n)
   "Move to the next task (or record) line."
@@ -1077,13 +1111,13 @@ folded to one line; \\[kiai-toggle-entry] shows them in full.
   (add-hook 'window-selection-change-functions (lambda (_) (kiai--seen-if-visible)) nil t)
   (setq-local header-line-format
               (substitute-command-keys
-               " \\[kiai-send] 続きを送る  \\[kiai-diff] 差分  \\[kiai-cancel] 止める  \\[kiai-start] 再開  \\[kiai-adopt] 取り込む  \\[kiai-answer] 許可に答える  \\[kiai-toggle-entry] 開閉  \\[kiai] ボード")))
+               (kiai-t " \\[kiai-send] send more  \\[kiai-diff] diff  \\[kiai-cancel] stop  \\[kiai-start] restart  \\[kiai-adopt] adopt  \\[kiai-answer] answer  \\[kiai-toggle-entry] fold  \\[kiai] board"))))
 
 (defun kiai-show-task (id &optional other-window)
   "Show task ID in its own buffer."
   (interactive (list (kiai--read-task "Task: ")))
   (let* ((conn (kiai--conn))
-         (task (or (kiai--task conn id) (user-error "No task %s" id)))
+         (task (or (kiai--task conn id) (user-error "%s" (kiai-t "No task %s" id))))
          (buf (get-buffer-create (format "*kiai: %s %s*" id (truncate-string-to-width (plist-get task :title) 30 nil nil "…")))))
     (with-current-buffer buf
       (unless (derived-mode-p 'kiai-task-mode) (kiai-task-mode))
@@ -1112,7 +1146,7 @@ folded to one line; \\[kiai-toggle-entry] shows them in full.
   (let* ((conn (kiai--conn t))
          (task (kiai--task conn kiai--task-id)))
     (if (null task)
-        (insert "このタスクは削除されました。\n")
+        (insert (kiai-t "This task was deleted.") "\n")
       (let* ((id (plist-get task :id))
              (deps (plist-get task :depends_on))
              (next (cl-remove-if-not (lambda (x) (or (member id (plist-get x :depends_on)) (equal (plist-get x :parent) id)))
@@ -1122,8 +1156,8 @@ folded to one line; \\[kiai-toggle-entry] shows them in full.
         (kiai--field "Task" (concat (propertize id 'face 'kiai-id) "  " (propertize (plist-get task :title) 'face 'bold)))
         (kiai--field "Agent" (concat (kiai--agent (plist-get task :agent) 0)
                                       (kiai--at 18) (kiai--role-label (plist-get task :role))
-                                      (kiai--at 28) (propertize "Status" 'face 'kiai-label)
-                                      (kiai--at 37) (kiai--status (plist-get task :status))))
+                                      "    " (propertize "Status" 'face 'kiai-label)
+                                      "  " (kiai--status (plist-get task :status))))
         (unless (string-empty-p (or (plist-get task :branch) ""))
           (kiai--field "Branch" (concat (propertize (plist-get task :branch) 'face 'kiai-branch)
                                          (propertize (format "  from %s" (or (plist-get task :base_label) "")) 'face 'kiai-label))))
@@ -1146,8 +1180,8 @@ folded to one line; \\[kiai-toggle-entry] shows them in full.
         (when (and (equal (plist-get task :status) "failed") (not (string-empty-p (or (plist-get task :error) ""))))
           (kiai--field "Error" (propertize (plist-get task :error) 'face 'kiai-failed)))
         (dolist (p (cl-remove-if-not (lambda (p) (equal (plist-get p :task) id)) (kiai--conn-perms conn)))
-          (insert "\n" (propertize "確認待ち  " 'face 'kiai-needs-you) (propertize (plist-get p :title) 'face 'bold)
-                  (propertize (substitute-command-keys "   \\[kiai-answer] で答える") 'face 'kiai-label) "\n")
+          (insert "\n" (propertize (concat (kiai-t "Needs you") "  ") 'face 'kiai-needs-you) (propertize (plist-get p :title) 'face 'bold)
+                  (propertize (substitute-command-keys (kiai-t "   \\[kiai-answer] to answer")) 'face 'kiai-label) "\n")
           (unless (string-empty-p (or (plist-get p :detail) ""))
             (insert (propertize (concat "  " (plist-get p :detail)) 'face 'kiai-label) "\n")))
         (insert "\n")
@@ -1161,9 +1195,9 @@ folded to one line; \\[kiai-toggle-entry] shows them in full.
 
 (defun kiai--insert-task-footer (task)
   (pcase (plist-get task :status)
-    ("running" (insert "\n" (propertize (format "%s が作業中…" (plist-get task :agent)) 'face 'kiai-running) "\n"))
-    ("queued" (insert (propertize "上流のタスクが終わると始まります。\n" 'face 'kiai-label)))
-    ("draft" (insert (propertize (substitute-command-keys "下書きです。\\[kiai-start] で始まります。\n") 'face 'kiai-label)))))
+    ("running" (insert "\n" (propertize (kiai-t "%s is working…" (plist-get task :agent)) 'face 'kiai-running) "\n"))
+    ("queued" (insert (propertize (concat (kiai-t "Starts when the tasks it waits for are done.") "\n") 'face 'kiai-label)))
+    ("draft" (insert (propertize (substitute-command-keys (concat (kiai-t "A draft: \\[kiai-start] starts it.") "\n")) 'face 'kiai-label)))))
 
 (defun kiai--redraw-entries-from (k)
   "Redraw the transcript from entry K on; leave everything above it alone.
@@ -1226,13 +1260,13 @@ at the end stay at the end, so they follow the agent."
          (start (point)))
     (pcase kind
       ("user"
-       (insert "\n" (propertize (if first "依頼" "あなた") 'face 'kiai-section) "\n" text "\n"))
+       (insert "\n" (propertize (if first (kiai-t "Request") (kiai-t "You")) 'face 'kiai-section) "\n" text "\n"))
       ("agent"
        (insert "\n" (propertize agent 'face (list (or (cdr (assoc agent kiai-agent-faces)) 'font-lock-variable-name-face) 'bold))
                "\n" (kiai--fontify-text text) "\n"))
       ("thought"
        (let ((lines (split-string text "\n" t)))
-         (insert (propertize (concat "  思考  " (if open text
+         (insert (propertize (concat "  " (kiai-t "Thinking") "  " (if open text
                                                   (let ((head (truncate-string-to-width (or (car lines) "") (- (kiai--width) 12) nil nil "…")))
                                                     (concat head (if (and (cdr lines) (equal head (car lines))) " …" "")))))
                              'face 'kiai-thought)
@@ -1256,7 +1290,7 @@ at the end stay at the end, so they follow the agent."
              (unless (string-empty-p rest)
                (insert (propertize (replace-regexp-in-string "^" "      " rest) 'face 'kiai-label) "\n"))))))
       ("plan"
-       (insert "\n" (propertize "計画" 'face 'kiai-section) "\n")
+       (insert "\n" (propertize (kiai-t "Plan") 'face 'kiai-section) "\n")
        (dolist (l (split-string text "\n" t))
          (insert "  " (propertize l 'face (if (string-prefix-p "[x]" l) 'kiai-label 'default)) "\n")))
       ("error" (insert (propertize text 'face 'kiai-failed) "\n"))
@@ -1311,7 +1345,7 @@ at the end stay at the end, so they follow the agent."
                                                   (plist-get x :agent) (plist-get x :title))
                                           (plist-get x :id)))
                         (reverse tasks))))
-    (or (and (null cands) (user-error "No tasks"))
+    (or (and (null cands) (user-error "%s" (kiai-t "No tasks")))
         (cdr (assoc (completing-read prompt cands nil t) cands)))))
 
 (defun kiai--this-task (prompt &optional pred)
@@ -1321,25 +1355,25 @@ at the end stay at the end, so they follow the agent."
   "Write a follow-up message to task ID's agent in a compose buffer."
   (interactive (list (kiai--this-task "Send to task: ")))
   (let ((task (kiai--task (kiai--conn) id)))
-    (kiai--compose 'send (format "%s への続き" (plist-get task :agent))
+    (kiai--compose 'send (kiai-t "More for %s" (plist-get task :agent))
                     `(("Task" . ,(format "%s  %s" id (plist-get task :title))))
                     "" id)))
 
 (defun kiai-start (id)
   "Start a draft task, or resume a stopped or failed one."
   (interactive (list (kiai--this-task "Start task: ")))
-  (kiai--async (kiai--conn) "task.start" (list :id id) (lambda (_) (message "kiAI: started %s" id))))
+  (kiai--async (kiai--conn) "task.start" (list :id id) (lambda (_) (message "%s" (kiai-t "kiAI: started %s" id)))))
 
 (defun kiai-cancel (id)
   "Stop task ID (or remove it from the queue)."
   (interactive (list (kiai--this-task "Stop task: ")))
-  (kiai--async (kiai--conn) "task.cancel" (list :id id) (lambda (_) (message "kiAI: stopped %s" id))))
+  (kiai--async (kiai--conn) "task.cancel" (list :id id) (lambda (_) (message "%s" (kiai-t "kiAI: stopped %s" id)))))
 
 (defun kiai-delete (id)
   "Delete task ID with its worktree and branch."
   (interactive (list (kiai--this-task "Delete task: ")))
   (when (yes-or-no-p (format "Delete task %s with its worktree and branch? " id))
-    (kiai--async (kiai--conn) "task.delete" (list :id id) (lambda (_) (message "kiAI: deleted %s" id)))))
+    (kiai--async (kiai--conn) "task.delete" (list :id id) (lambda (_) (message "%s" (kiai-t "kiAI: deleted %s" id))))))
 
 (defun kiai-adopt (id)
   "Bring task ID's branch into the current branch as one squashed commit."
@@ -1349,7 +1383,7 @@ at the end stay at the end, so they follow the agent."
     (when (y-or-n-p (format "Squash %s into %s? " (plist-get task :branch) (kiai--conn-branch conn)))
       (let ((r (kiai--call conn "task.adopt" (list :id id))))
         (kiai--revert-project-buffers (kiai--conn-root conn))
-        (message "kiAI: adopted %s as %s" id (substring (plist-get r :commit) 0 8))))))
+        (message "%s" (kiai-t "kiAI: adopted %s as %s" id (substring (plist-get r :commit) 0 8)))))))
 
 (defun kiai--revert-project-buffers (root)
   (dolist (b (buffer-list))
@@ -1375,7 +1409,7 @@ at the end stay at the end, so they follow the agent."
         (when (and wt (file-directory-p wt)) (setq default-directory (file-name-as-directory wt))))
       (setq buffer-read-only t)
       (goto-char (point-min))
-      (when (= (point-min) (point-max)) (message "kiAI: no changes yet")))
+      (when (= (point-min) (point-max)) (message "%s" (kiai-t "kiAI: no changes yet"))))
     (pop-to-buffer buf)
     (kiai-mark-seen conn task)))
 
@@ -1383,14 +1417,14 @@ at the end stay at the end, so they follow the agent."
   "Open task ID's worktree in Dired."
   (interactive (list (kiai--this-task "Worktree of task: ")))
   (let ((wt (plist-get (kiai--task (kiai--conn) id) :worktree)))
-    (if (and wt (file-directory-p wt)) (dired wt) (user-error "Task %s has no worktree yet" id))))
+    (if (and wt (file-directory-p wt)) (dired wt) (user-error "%s" (kiai-t "Task %s has no worktree yet" id)))))
 
 (defun kiai-copy-branch (id)
   "Copy task ID's branch name."
   (interactive (list (kiai--this-task "Branch of task: ")))
   (let ((b (plist-get (kiai--task (kiai--conn) id) :branch)))
     (kill-new b)
-    (message "Copied %s" b)))
+    (message "%s" (kiai-t "Copied %s" b))))
 
 (defun kiai-answer (&optional perm-id)
   "Answer a pending permission request (PERM-ID, or choose one)."
@@ -1399,11 +1433,11 @@ at the end stay at the end, so they follow the agent."
          (perms (kiai--conn-perms conn))
          (task-here (kiai--task-at-point t))
          (p (cond (perm-id (cl-find perm-id perms :key (lambda (x) (plist-get x :id)) :test #'equal))
-                  ((null perms) (user-error "No permission requests"))
+                  ((null perms) (user-error "%s" (kiai-t "No permission requests")))
                   ((and task-here (cl-find task-here perms :key (lambda (x) (plist-get x :task)) :test #'equal)))
                   ((null (cdr perms)) (car perms))
                   (t (let ((cands (mapcar (lambda (x) (cons (format "%s  %s" (plist-get x :task) (plist-get x :title)) x)) perms)))
-                       (cdr (assoc (completing-read "Answer: " cands nil t) cands))))))
+                       (cdr (assoc (completing-read (kiai-t "Answer: ") cands nil t) cands))))))
          (task (kiai--task conn (plist-get p :task)))
          (keys '(("allow_once" . ?y) ("allow_always" . ?a) ("reject_once" . ?n) ("reject_always" . ?N)))
          (n 0)
@@ -1443,7 +1477,7 @@ The lines above the separator are fields; complete their values with
 \\{kiai-compose-mode-map}"
   (add-hook 'completion-at-point-functions #'kiai--compose-capf nil t)
   (setq-local header-line-format
-              (substitute-command-keys " \\[kiai-compose-send] 送る   \\[kiai-compose-abort] やめる   \\[completion-at-point] 欄の値を補完")))
+              (substitute-command-keys (kiai-t " \\[kiai-compose-send] send   \\[kiai-compose-abort] cancel   \\[completion-at-point] complete a field"))))
 
 (defvar kiai--compose-display-function nil
   "When non-nil, the function that shows a new compose buffer.")
@@ -1471,7 +1505,7 @@ The lines above the separator are fields; complete their values with
 (defun kiai--compose-parts ()
   (save-excursion
     (goto-char (point-min))
-    (let ((sep (or (search-forward kiai--separator nil t) (user-error "The separator line is missing")))
+    (let ((sep (or (search-forward kiai--separator nil t) (user-error "%s" (kiai-t "The separator line is missing"))))
           headers)
       (goto-char (point-min))
       (while (re-search-forward "^\\([A-Za-z-]+\\): *\\(.*\\)$" sep t)
@@ -1506,39 +1540,39 @@ comes back with your text in it."
                (`(,method ,params ,done)
                 (pcase kind
                   ('send
-                   (when (string-empty-p body) (user-error "Nothing to send"))
+                   (when (string-empty-p body) (user-error "%s" (kiai-t "Nothing to send")))
                    (list "task.send" (list :id target :text body)
-                         (lambda (_) (message "kiAI: %s に送りました" target))))
+                         (lambda (_) (message "%s" (kiai-t "kiAI: sent to %s" target)))))
                   ('task
-                   (when (string-empty-p body) (user-error "Write the request below the separator"))
+                   (when (string-empty-p body) (user-error "%s" (kiai-t "Write the request below the separator")))
                    (list "task.create"
                          (list :prompt body :title (funcall h "Title") :agent (funcall h "Agent")
                                :role (funcall h "Role") :depends_on (kiai--split-list (funcall h "After"))
                                :start (if (equal (funcall h "Start") "no") :false t))
-                         (lambda (r) (message "kiAI: %s を %s に頼みました" (plist-get r :id) (plist-get r :agent)))))
+                         (lambda (r) (message "%s" (kiai-t "kiAI: gave %s to %s" (plist-get r :id) (plist-get r :agent))))))
                   ('plan
-                   (when (string-empty-p body) (user-error "Write the goal below the separator"))
+                   (when (string-empty-p body) (user-error "%s" (kiai-t "Write the goal below the separator")))
                    (list "plan.create" (list :goal body :template (funcall h "Template"))
-                         (lambda (r) (message "kiAI: 計画 %s"
-                                              (mapconcat (lambda (x) (format "%s(%s)" (plist-get x :id) (plist-get x :agent))) r " → ")))))
+                         (lambda (r) (message "%s" (kiai-t "kiAI: plan %s"
+                                                           (mapconcat (lambda (x) (format "%s(%s)" (plist-get x :id) (plist-get x :agent))) r " → "))))))
                   ('compare
-                   (when (string-empty-p body) (user-error "Write the request below the separator"))
+                   (when (string-empty-p body) (user-error "%s" (kiai-t "Write the request below the separator")))
                    (list "compare.create"
                          (list :prompt body :title (funcall h "Title") :agents (kiai--split-list (funcall h "Agents"))
                                :test (funcall h "Test"))
-                         (lambda (r) (message "kiAI: %s を比べます" (mapconcat #'identity (plist-get r :agents) ", ")))))
+                         (lambda (r) (message "%s" (kiai-t "kiAI: comparing %s" (mapconcat #'identity (plist-get r :agents) ", "))))))
                   ('memory
                    (list "memory.add"
                          (list :kind (funcall h "Kind") :title (funcall h "Title") :body body
                                :tags (kiai--split-list (funcall h "Tags")))
-                         (lambda (r) (message "kiAI: %s を記録しました" (plist-get r :id))))))))
+                         (lambda (r) (message "%s" (kiai-t "kiAI: recorded %s" (plist-get r :id)))))))))
     (kiai--send conn method params
                 (lambda (r e)
                   (if e
                       (progn
                         (when (buffer-live-p buf)
                           (if quick (kiai--quick-display buf) (pop-to-buffer buf)))
-                        (message "kiAI: %s（書いた文は残してあります）" (plist-get e :message)))
+                        (message "%s" (kiai-t "kiAI: %s (what you wrote is kept)" (plist-get e :message))))
                     (funcall done r)
                     (when (buffer-live-p buf) (kill-buffer buf))
                     (cond
@@ -1575,7 +1609,7 @@ comes back with your text in it."
 (defun kiai-compose-abort ()
   "Throw the compose buffer away."
   (interactive)
-  (when (or (string-empty-p (cdr (kiai--compose-parts))) (y-or-n-p "Discard this text? "))
+  (when (or (string-empty-p (cdr (kiai--compose-parts))) (y-or-n-p (kiai-t "Discard this text? ")))
     (let ((buf (current-buffer)))
       (quit-window t)
       (when (buffer-live-p buf) (kill-buffer buf)))))
@@ -1604,11 +1638,11 @@ comes back with your text in it."
   "Write a new task for one agent."
   (interactive)
   (let ((conn (kiai--conn)))
-    (kiai--compose 'task "新しいタスク"
+    (kiai--compose 'task (kiai-t "New task")
                     `(("Title" . "") ("Agent" . "") ("Role" . "general") ("After" . "") ("Start" . "yes"))
                     "")
     (ignore conn)
-    (message "%s" (substitute-command-keys "Agent が空なら役割の既定。\\[completion-at-point] で補完、\\[kiai-compose-send] で作る"))))
+    (message "%s" (substitute-command-keys (kiai-t "An empty Agent means the role's agent.  \\[completion-at-point] completes, \\[kiai-compose-send] creates the task")))))
 
 ;;;; Context: where you are, for the agent
 
@@ -1701,7 +1735,7 @@ you only write the question."
   (let* ((conn (kiai--conn))
          (context (kiai-context beg end (kiai--conn-root conn))))
     (deactivate-mark)
-    (with-current-buffer (kiai--compose 'task "質問" `(("Title" . "") ("Agent" . "") ("Role" . "general") ("After" . "") ("Start" . "yes"))
+    (with-current-buffer (kiai--compose 'task (kiai-t "Question") `(("Title" . "") ("Agent" . "") ("Role" . "general") ("After" . "") ("Start" . "yes"))
                                         (if (string-empty-p context) "" (concat "\n\n" context)))
       (goto-char (point-min))
       (search-forward kiai--separator)
@@ -1712,16 +1746,16 @@ you only write the question."
   "Write a goal; kiAI turns it into design → implement → review tasks."
   (interactive)
   (let* ((conn (kiai--conn)) (r (kiai--conn-roles conn)))
-    (kiai--compose 'plan "計画" '(("Template" . "design-implement-review")) "")
-    (message "設計 %s → 実装 %s → レビュー %s   (Template: research で調査から、lead で統括役に任せる)"
-             (plist-get r :architect) (plist-get r :implementer) (plist-get r :reviewer))))
+    (kiai--compose 'plan (kiai-t "Plan") '(("Template" . "design-implement-review")) "")
+    (message "%s" (kiai-t "Design %s → implement %s → review %s   (Template: research starts with research, lead lets a lead agent split the work)"
+                          (plist-get r :architect) (plist-get r :implementer) (plist-get r :reviewer)))))
 
 ;;;###autoload
 (defun kiai-compare ()
   "Give the same request to several agents and compare the results."
   (interactive)
   (let ((conn (kiai--conn)))
-    (kiai--compose 'compare "比較"
+    (kiai--compose 'compare (kiai-t "Compare")
                     `(("Title" . "")
                       ("Agents" . ,(mapconcat (lambda (a) (plist-get a :name))
                                               (seq-take (cl-remove-if-not (lambda (a) (and (plist-get a :available)
@@ -1757,7 +1791,7 @@ you only write the question."
   "Show comparison ID."
   (interactive (list (let* ((cs (kiai--conn-compares (kiai--conn)))
                             (cands (mapcar (lambda (c) (cons (format "%s  %s" (plist-get c :id) (plist-get c :title)) (plist-get c :id))) cs)))
-                       (cdr (assoc (completing-read "Comparison: " cands nil t) cands)))))
+                       (cdr (assoc (completing-read (kiai-t "Comparison: ") cands nil t) cands)))))
   (let ((conn (kiai--conn))
         (buf (get-buffer-create (format "*kiai-compare: %s*" id))))
     (with-current-buffer buf
@@ -1775,7 +1809,7 @@ you only write the question."
          (w 24))
     (kiai--field "Compare" (concat (propertize (plist-get c :id) 'face 'kiai-id) "  " (propertize (plist-get c :title) 'face 'bold) "  "
                                     (kiai--status (plist-get c :status))))
-    (kiai--field "Test" (if (string-empty-p (or (plist-get c :test) "")) (propertize "（なし: .kiai/config.eld の :test）" 'face 'kiai-label) (plist-get c :test)))
+    (kiai--field "Test" (if (string-empty-p (or (plist-get c :test) "")) (propertize (kiai-t "(none: set :test in .kiai/config.eld)") 'face 'kiai-label) (plist-get c :test)))
     (unless (string-empty-p (or (plist-get c :memory_id) ""))
       (kiai--field "Memory" (propertize (plist-get c :memory_id) 'face 'kiai-id)))
     (insert "\n")
@@ -1801,11 +1835,11 @@ you only write the question."
                                       (if d (format "%d files %s" (plist-get d :files) (kiai--diffstat task)) "—"))))
       (row "Turns" (lambda (task _r) (format "%s" (or (plist-get task :turns) "—"))))
       (row "Tokens" (lambda (task _r) (let ((n (or (plist-get task :tokens) 0))) (if (> n 0) (format "%dk" (/ n 1000)) "—")))))
-    (insert "\n" (propertize "Prompt" 'face 'kiai-section) "\n" (or (plist-get c :prompt) "") "\n")
+    (insert "\n" (propertize (kiai-t "Prompt") 'face 'kiai-section) "\n" (or (plist-get c :prompt) "") "\n")
     (dolist (col cols)
       (let ((task (nth 1 col)) (r (nth 2 col)) (start (point)))
         (insert "\n" (propertize (format "%s  %s" (car col) (or (plist-get task :id) "")) 'face 'kiai-section) "\n"
-                (kiai--fontify-text (string-trim (or (plist-get task :summary) "（報告はまだありません）"))) "\n")
+                (kiai--fontify-text (string-trim (or (plist-get task :summary) (kiai-t "(no report yet)")))) "\n")
         (when-let* ((tail (plist-get (plist-get r :test) :tail)))
           (insert (propertize (replace-regexp-in-string "^" "  " (string-trim tail)) 'face 'kiai-label) "\n"))
         (when task
@@ -1818,7 +1852,8 @@ you only write the question."
 (defvar-local kiai--memory-kind nil)
 
 (defun kiai--kind-label (k)
-  (pcase k ("decision" "判断") ("issue" "課題") ("experiment" "実験") ("research" "調査") ("note" "メモ") (_ k)))
+  (pcase k ("decision" (kiai-t "Decision")) ("issue" (kiai-t "Issue")) ("experiment" (kiai-t "Experiment"))
+         ("research" (kiai-t "Research note")) ("note" (kiai-t "Note")) (_ k)))
 
 (defvar-keymap kiai-memory-mode-map
   :parent tabulated-list-mode-map
@@ -1839,7 +1874,8 @@ opens it for reading and editing like any other file.
 
 \\{kiai-memory-mode-map}"
   (setq tabulated-list-format
-        [("ID" 5 kiai--memory-id<) ("種類" 6 t) ("状態" 10 t) ("題" 56 t) ("書いた人" 24 t) ("日時" 11 t)])
+        (vector '("ID" 5 kiai--memory-id<) (list (kiai-t "Kind") 11 t) (list (kiai-t "State") 10 t)
+                (list (kiai-t "Title") 52 t) (list (kiai-t "By") 24 t) (list (kiai-t "Date") 11 t)))
   (setq tabulated-list-sort-key nil)
   (setq tabulated-list-padding 1)
   (add-hook 'tabulated-list-revert-hook #'kiai--memory-populate nil t)
@@ -1872,7 +1908,7 @@ opens it for reading and editing like any other file.
                     (kiai--call conn "memory.list" (list :kind (or kiai--memory-kind ""))))))
     (setq mode-line-process
           (concat (and kiai--memory-kind (format " [%s]" (kiai--kind-label kiai--memory-kind)))
-                  (and kiai--memory-query (format " [検索: %s]" kiai--memory-query))))
+                  (and kiai--memory-query (kiai-t " [search: %s]" kiai--memory-query))))
     (setq tabulated-list-entries
           (mapcar (lambda (r)
                     (list (plist-get r :id)
@@ -1899,12 +1935,12 @@ opens it for reading and editing like any other file.
   (let* ((root (kiai-root))
          (dirs (directory-files (expand-file-name ".kiai/memory" root) t "^[a-z]")))
     (or (cl-some (lambda (d) (let ((f (expand-file-name (concat id ".md") d))) (and (file-exists-p f) f))) dirs)
-        (user-error "No file for %s" id))))
+        (user-error "%s" (kiai-t "No file for %s" id)))))
 
 (defun kiai-memory-visit (&optional other-window)
   "Open the record at point — it is a Markdown file in the repository."
   (interactive)
-  (let ((f (kiai--memory-file (or (tabulated-list-get-id) (user-error "No record here")))))
+  (let ((f (kiai--memory-file (or (tabulated-list-get-id) (user-error "%s" (kiai-t "No record here"))))))
     (if other-window (find-file-other-window f) (find-file f))))
 
 (defun kiai-memory-visit-other-window ()
@@ -1915,7 +1951,7 @@ opens it for reading and editing like any other file.
 ;;;###autoload
 (defun kiai-memory-search (query)
   "Search the project's memory for QUERY (English or Japanese)."
-  (interactive (list (read-string "Search memory: " nil 'kiai-memory-search-history)))
+  (interactive (list (read-string (kiai-t "Search memory: ") nil 'kiai-memory-search-history)))
   (unless (derived-mode-p 'kiai-memory-mode) (kiai-memory))
   (setq kiai--memory-query (if (string-empty-p query) nil query))
   (kiai--memory-populate)
@@ -1923,14 +1959,14 @@ opens it for reading and editing like any other file.
 
 (defun kiai-memory-filter (kind)
   "Show only records of KIND (empty for all)."
-  (interactive (list (completing-read "Kind (empty for all): " '("decision" "issue" "experiment" "research" "note"))))
+  (interactive (list (completing-read (kiai-t "Kind (empty for all): ") '("decision" "issue" "experiment" "research" "note"))))
   (setq kiai--memory-kind (if (string-empty-p kind) nil kind))
   (kiai--memory-populate)
   (tabulated-list-print))
 
 (defun kiai-memory-set-status (id status)
   "Set the status of record ID to STATUS."
-  (interactive (let ((id (or (tabulated-list-get-id) (read-string "Record: "))))
+  (interactive (let ((id (or (tabulated-list-get-id) (read-string (kiai-t "Record: ")))))
                  (list id (completing-read (format "Status of %s: " id)
                                            '("open" "resolved" "active" "superseded" "rejected" "done")))))
   (kiai--async (kiai--conn) "memory.update" (list :id id :status status :author "human")
@@ -1939,8 +1975,8 @@ opens it for reading and editing like any other file.
 ;;;###autoload
 (defun kiai-memory-record (kind)
   "Record a decision, issue, experiment, research note or note of KIND."
-  (interactive (list (completing-read "Kind: " '("decision" "issue" "experiment" "research" "note") nil t nil nil "decision")))
-  (kiai--compose 'memory "記憶"
+  (interactive (list (completing-read (kiai-t "Kind: ") '("decision" "issue" "experiment" "research" "note") nil t nil nil "decision")))
+  (kiai--compose 'memory (kiai-t "Memory")
                   `(("Kind" . ,kind) ("Title" . "") ("Tags" . ""))
                   (pcase kind
                     ("decision" "## Decision\n\n## Why\n\n## Alternatives\n")
@@ -1987,8 +2023,8 @@ question for later (the board asks it)."
                       (member root (mapcar #'kiai--normalize kiai-trusted-projects)))))
     (when (and files quiet (not trusted) kiai-load-project-extensions
                (not (member root kiai--asked-projects)))
-      (message "kiAI: %s に拡張が %d 個あります。ボード（C-c k k）で読み込むか聞きます"
-               (kiai--conn-name conn) (length files)))
+      (message "%s" (kiai-t "kiAI: %s has %d extensions; the board (C-c k k) asks whether to load them"
+                            (kiai--conn-name conn) (length files))))
     (when (and files kiai-load-project-extensions (not (member root kiai--asked-projects))
                (or trusted (not quiet)))
       (push root kiai--asked-projects)
@@ -2022,10 +2058,10 @@ question for later (the board asks it)."
       (kiai-extension-review-mode 1)
       (setq-local header-line-format
                   (substitute-command-keys
-                   (format " %s が拡張 %s を提案しました。読んで（直してもよい）\\[kiai-extension-accept] で読み込む / \\[kiai-extension-reject] で断る"
+                   (kiai-t " %s proposes the extension %s.  Read it (edit it if you like), then \\[kiai-extension-accept] loads it, \\[kiai-extension-reject] declines it"
                            (plist-get ev :author) (plist-get ev :name)))))
     (display-buffer buf '(display-buffer-use-some-window (inhibit-same-window . t)))
-    (message "kiAI: %s proposed extension %s — review it in %s"
+    (message (kiai-t "kiAI: %s proposed extension %s — review it in %s")
              (plist-get ev :author) (plist-get ev :name) (buffer-name buf))))
 
 (defun kiai-extension-accept ()
@@ -2037,7 +2073,7 @@ question for later (the board asks it)."
   (kiai-extension-review-mode -1)
   (setq header-line-format nil)
   (kiai--async (kiai--conn) "ext.loaded" (list :name (file-name-base buffer-file-name) :loaded t))
-  (message "kiAI: loaded %s" (file-name-nondirectory buffer-file-name)))
+  (message "%s" (kiai-t "kiAI: loaded %s" (file-name-nondirectory buffer-file-name))))
 
 (defun kiai-extension-reject ()
   "Delete the proposed extension file."
@@ -2048,7 +2084,7 @@ question for later (the board asks it)."
       (set-buffer-modified-p nil)
       (kill-buffer)
       (delete-file f)
-      (message "kiAI: removed %s" name))))
+      (message "%s" (kiai-t "kiAI: removed %s" name)))))
 
 (defun kiai-extensions ()
   "Open the project's extension folder (.kiai/ext) in Dired."
@@ -2082,7 +2118,7 @@ AGENT and ROLE are strings; AFTER is a list of task ids."
           (if (string-empty-p summary) ""
             (concat " "
                     (propertize summary
-                                'help-echo "kiAI: ● あなた待ち  ◐ 作業中  ◉ 終わって未確認\nmouse-1: 次の要対応へ"
+                                'help-echo (kiai-t "kiAI: ● waits for you  ◐ working  ◉ done, not seen\nmouse-1: what needs you next")
                                 'local-map kiai--mode-line-map
                                 'mouse-face 'mode-line-highlight))))
     (force-mode-line-update t)))

@@ -64,39 +64,39 @@
       (kiai-doctor-mode)
       (let ((inhibit-read-only t))
         (erase-buffer)
-        (insert "\n  " (propertize (format "kiAI %s の点検" kiai-version) 'face 'bold) "\n\n")
+        (insert "\n  " (propertize (kiai-t "kiAI %s: checking the setup" kiai-version) 'face 'bold) "\n\n")
 
         (insert (propertize "  Emacs\n" 'face 'font-lock-keyword-face))
         (kiai-doctor--row (version<= "29.1" emacs-version) "GNU Emacs"
                            (format "%s%s" emacs-version
-                                   (if (version<= "29.1" emacs-version) "" "（29.1 以上が要ります）")))
-        (kiai-doctor--row 'info "起動" (format "%s 秒" (emacs-init-time "%.2f")))
-        (kiai-doctor--row 'info "kiAI の Lisp" (abbreviate-file-name kiai-lisp-directory))
+                                   (if (version<= "29.1" emacs-version) "" (kiai-t " (29.1 or later is needed)"))))
+        (kiai-doctor--row 'info (kiai-t "Startup") (kiai-t "%s s" (emacs-init-time "%.2f")))
+        (kiai-doctor--row 'info (kiai-t "kiAI's Lisp") (abbreviate-file-name kiai-lisp-directory))
 
-        (insert (propertize "\n  カーネルとエージェント\n" 'face 'font-lock-keyword-face))
-        (kiai-doctor--row (and git t) "git" (or git "見つかりません"))
-        (kiai-doctor--row 'info "カーネル"
-                           (format "%s で kiai-kernel.el を動かします" (abbreviate-file-name (kiai-emacs-program))))
+        (insert (propertize (concat "\n  " (kiai-t "Kernel and agents") "\n") 'face 'font-lock-keyword-face))
+        (kiai-doctor--row (and git t) "git" (or git (kiai-t "not found")))
+        (kiai-doctor--row 'info (kiai-t "Kernel")
+                           (kiai-t "%s runs kiai-kernel.el" (abbreviate-file-name (kiai-emacs-program))))
         (seq-doseq (a (kiai-kernel-agents-view (car config)))
           (let ((note (plist-get a :note)))
             (kiai-doctor--row (and (eq (plist-get a :available) t) (string-empty-p note))
                                (plist-get a :label)
-                               (if (string-empty-p note) "使えます" note))))
+                               (if (string-empty-p note) (kiai-t "ready") (kiai-t note)))))
         (when root
-          (kiai-doctor--row 'info "このプロジェクト"
-                             (format "%s（カーネル%s）" (abbreviate-file-name root)
-                                     (if (kiai-socket-live-p (kiai-socket-for root))
-                                         "は動いています" "はまだ起動していません"))))
+          (kiai-doctor--row 'info (kiai-t "This project")
+                             (kiai-t (if (kiai-socket-live-p (kiai-socket-for root))
+                                         "%s (its kernel is running)" "%s (its kernel is not running yet)")
+                                     (abbreviate-file-name root))))
         (dolist (e (cdr config))
-          (kiai-doctor--row nil "設定" e))
+          (kiai-doctor--row nil (kiai-t "Settings") e))
 
-        (insert (propertize "\n  そのほか\n" 'face 'font-lock-keyword-face))
-        (kiai-doctor--row (file-exists-p kiai-user-init-file) "設定"
+        (insert (propertize (concat "\n  " (kiai-t "Other") "\n") 'face 'font-lock-keyword-face))
+        (kiai-doctor--row (file-exists-p kiai-user-init-file) (kiai-t "Settings")
                            (abbreviate-file-name kiai-user-init-file))
         (if (bound-and-true-p kiai-init-errors)
             (dolist (e kiai-init-errors)
-              (kiai-doctor--row nil "起動時のエラー" e))
-          (kiai-doctor--row t "起動時のエラー" "ありません"))
+              (kiai-doctor--row nil (kiai-t "Errors at startup") e))
+          (kiai-doctor--row t (kiai-t "Errors at startup") (kiai-t "none")))
         (goto-char (point-min))))
     (pop-to-buffer buf)))
 

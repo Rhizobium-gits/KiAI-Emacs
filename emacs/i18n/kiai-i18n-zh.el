@@ -1,0 +1,661 @@
+;;; kiai-i18n-zh.el --- Chinese (Simplified) messages for kiAI Emacs  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026 Auralune
+
+;; This file is not part of GNU Emacs.
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;; Each pair is the English text, as written in the code, and its
+;; Simplified Chinese.  A missing pair shows the English.  `%s' and the other
+;; format specs must stay in the same order.
+
+;;; Code:
+
+(require 'kiai-i18n)
+
+(kiai-i18n-define zh
+ "kiAI: disconnected from %s (%s)"
+ "kiAI: 与 %s 的连接已断开（%s）"
+
+ "kiAI: %s asks: %s  (%s to answer)"
+ "kiAI: %s 提问：%s  （按 %s 回答）"
+
+ "%s is waiting for you"
+ "%s 正在等你"
+
+ "Waits for you"
+ "等你处理"
+
+ "Working"
+ "进行中"
+
+ "Queued"
+ "排队中"
+
+ "Done, not seen"
+ "已完成，未查看"
+
+ "Failed, not seen"
+ "失败，未查看"
+
+ "Seen"
+ "已查看"
+
+ "%s finished"
+ "%s 已完成"
+
+ "%s failed"
+ "%s 失败了"
+
+ "Draft"
+ "草稿"
+
+ "Needs you"
+ "待你处理"
+
+ "Done"
+ "已完成"
+
+ "Failed"
+ "失败"
+
+ "Stopped"
+ "已停止"
+
+ "Testing"
+ "测试中"
+
+ "General"
+ "通用"
+
+ "Design"
+ "设计"
+
+ "Implement"
+ "实现"
+
+ "Research"
+ "调研"
+
+ "Review"
+ "审查"
+
+ "Lead"
+ "统筹"
+
+ " \\[kiai-visit] open  \\[kiai-new-task] task  \\[kiai-plan] plan  \\[kiai-compare] compare  \\[kiai-send] send more  \\[kiai-answer] answer  \\[kiai-memory] memory  \\[describe-mode] help"
+ " \\[kiai-visit] 打开  \\[kiai-new-task] 任务  \\[kiai-plan] 计划  \\[kiai-compare] 比较  \\[kiai-send] 继续发送  \\[kiai-answer] 回答  \\[kiai-memory] 记忆  \\[describe-mode] 帮助"
+
+ "Memory"
+ "记忆"
+
+ "Compare"
+ "比较"
+
+ "   (\\[kiai-memory] list  \\[kiai-memory-search] search)"
+ "   (\\[kiai-memory] 列表  \\[kiai-memory-search] 搜索)"
+
+ "Needs you (%d)"
+ "待你处理 (%d)"
+
+ "No tasks yet.\n\n  \\[kiai-plan]  plan: turn a goal into design → implement → review tasks, run in order\n  \\[kiai-new-task]  task: give one job to one agent\n  \\[kiai-compare]  compare: give the same request to several agents, side by side\n"
+ "还没有任务。\n\n  \\[kiai-plan]  计划：把目标拆成 设计 → 实现 → 审查 的任务，依次执行\n  \\[kiai-new-task]  任务：把一项工作交给一个智能体\n  \\[kiai-compare]  比较：把同一个请求交给多个智能体，并排对比\n"
+
+ "Tasks"
+ "任务"
+
+ "Compare %s  %s  %s%s"
+ "比较 %s  %s  %s%s"
+
+ "Plan %s  %s"
+ "计划 %s  %s"
+
+ "From %s"
+ "来自 %s"
+
+ " \\[kiai-send] send more  \\[kiai-diff] diff  \\[kiai-cancel] stop  \\[kiai-start] restart  \\[kiai-adopt] adopt  \\[kiai-answer] answer  \\[kiai-toggle-entry] fold  \\[kiai] board"
+ " \\[kiai-send] 继续发送  \\[kiai-diff] 差异  \\[kiai-cancel] 停止  \\[kiai-start] 重新开始  \\[kiai-adopt] 合并  \\[kiai-answer] 回答  \\[kiai-toggle-entry] 折叠  \\[kiai] 看板"
+
+ "This task was deleted."
+ "此任务已删除。"
+
+ "   \\[kiai-answer] to answer"
+ "   按 \\[kiai-answer] 回答"
+
+ "%s is working…"
+ "%s 正在工作…"
+
+ "Starts when the tasks it waits for are done."
+ "所依赖的任务完成后开始。"
+
+ "A draft: \\[kiai-start] starts it."
+ "这是草稿：按 \\[kiai-start] 开始。"
+
+ "Request"
+ "请求"
+
+ "You"
+ "你"
+
+ "Thinking"
+ "思考"
+
+ "Plan"
+ "计划"
+
+ "More for %s"
+ "继续发给 %s"
+
+ " \\[kiai-compose-send] send   \\[kiai-compose-abort] cancel   \\[completion-at-point] complete a field"
+ " \\[kiai-compose-send] 发送   \\[kiai-compose-abort] 取消   \\[completion-at-point] 补全字段"
+
+ "kiAI: sent to %s"
+ "kiAI: 已发送给 %s"
+
+ "kiAI: gave %s to %s"
+ "kiAI: 已将 %s 交给 %s"
+
+ "kiAI: plan %s"
+ "kiAI: 计划 %s"
+
+ "kiAI: comparing %s"
+ "kiAI: 正在比较 %s"
+
+ "kiAI: recorded %s"
+ "kiAI: 已记录 %s"
+
+ "kiAI: %s (what you wrote is kept)"
+ "kiAI: %s（你写的内容已保留）"
+
+ "New task"
+ "新建任务"
+
+ "An empty Agent means the role's agent.  \\[completion-at-point] completes, \\[kiai-compose-send] creates the task"
+ "Agent 为空时使用该角色的默认智能体。\\[completion-at-point] 补全，\\[kiai-compose-send] 创建任务"
+
+ "Question"
+ "提问"
+
+ "Design %s → implement %s → review %s   (Template: research starts with research, lead lets a lead agent split the work)"
+ "设计 %s → 实现 %s → 审查 %s   (Template: research 从调研开始，lead 由统筹智能体分配工作)"
+
+ "(none: set :test in .kiai/config.eld)"
+ "（无：在 .kiai/config.eld 中设置 :test）"
+
+ "(no report yet)"
+ "（还没有报告）"
+
+ "Decision"
+ "决策"
+
+ "Issue"
+ "问题"
+
+ "Experiment"
+ "实验"
+
+ "Research note"
+ "调研笔记"
+
+ "Note"
+ "笔记"
+
+ "Kind"
+ "类型"
+
+ "State"
+ "状态"
+
+ "Title"
+ "标题"
+
+ "By"
+ "作者"
+
+ "Date"
+ "日期"
+
+ " [search: %s]"
+ " [搜索：%s]"
+
+ "kiAI: %s has %d extensions; the board (C-c k k) asks whether to load them"
+ "kiAI: %s 有 %d 个扩展；看板（C-c k k）会询问是否加载"
+
+ " %s proposes the extension %s.  Read it (edit it if you like), then \\[kiai-extension-accept] loads it, \\[kiai-extension-reject] declines it"
+ " %s 提议了扩展 %s。请先阅读（也可以修改），然后按 \\[kiai-extension-accept] 加载，按 \\[kiai-extension-reject] 拒绝"
+
+ "kiAI: ● waits for you  ◐ working  ◉ done, not seen\nmouse-1: what needs you next"
+ "kiAI: ● 等你处理  ◐ 进行中  ◉ 已完成，未查看\nmouse-1: 转到下一项待处理"
+
+ "kiAI: nothing is waiting for you%s"
+ "kiAI: 没有等你处理的事项%s"
+
+ " (%d working)"
+ " (%d 项进行中)"
+
+ "kiAI: %s %s failed%s"
+ "kiAI: %s %s 失败了%s"
+
+ "kiAI: %s %s finished%s"
+ "kiAI: %s %s 已完成%s"
+
+ "  %d more (j for the next)"
+ "  还有 %d 项（按 j 转到下一项）"
+
+ "kiAI: no tasks (not connected to any project)"
+ "kiAI: 没有任务（未连接任何项目）"
+
+ " No project is\n connected.\n\n"
+ " 没有已连接的\n 项目。\n\n"
+
+ " Opening a file of a project\n with .kiai connects to it.\n \\[kiai] opens the board\n"
+ " 打开带有 .kiai 的项目中的\n 文件，即可连接该项目。\n 按 \\[kiai] 打开看板\n"
+
+ "%d more (k for the board)"
+ "另有 %d 项（按 k 打开看板）"
+
+ "Other projects"
+ "其他项目"
+
+ "RET connects"
+ "按 RET 连接"
+
+ "kiAI: connecting to %s…"
+ "kiAI: 正在连接 %s…"
+
+ "Quick question"
+ "快速提问"
+
+ "Run `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`"
+ "运行 `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`"
+
+ "Log in to the Codex CLI (bundled with ChatGPT.app, or `npm i -g @openai/codex`)"
+ "登录 Codex CLI（ChatGPT.app 自带，或使用 `npm i -g @openai/codex` 安装）"
+
+ "Run `gemini` once in a terminal to log in"
+ "在终端中运行一次 `gemini` 以登录"
+
+ "Write a plist such as (:test \"make check\" ...)"
+ "请写成 plist，例如 (:test \"make check\" ...)"
+
+ "%s is not read: write the settings in config.eld (an Emacs Lisp plist) in the same folder"
+ "不会读取 %s：请把设置写在同一文件夹的 config.eld（Emacs Lisp 的 plist）中"
+
+ ";;; sample.el --- A sample kiAI project extension  -*- lexical-binding: t; -*-
+
+;; The .el files in this folder (.kiai/ext/) are loaded when Emacs opens
+;; this project (the first time, you are asked).  They are ordinary Emacs
+;; Lisp.  Agents can propose extensions too, with the MCP tool
+;; extension_write: a proposal is shown in Emacs, and does nothing until
+;; you load it with C-c C-c.
+;;
+;; Hooks (each function gets one argument, the event's plist):
+;;   kiai-task-created-functions  kiai-task-done-functions  kiai-task-failed-functions
+;;   kiai-memory-added-functions  kiai-compare-done-functions  kiai-permission-functions
+
+;; Record every failed task as an issue in the project memory.
+(add-hook 'kiai-task-failed-functions
+          (lambda (event)
+            (let ((task (plist-get event :task)))
+              (kiai-memory-add \"issue\"
+                                (concat \"Task failed: \" (plist-get task :title))
+                                (or (plist-get task :error) \"\")))))
+
+;; M-x kiai-git-status-summary
+(defun kiai-git-status-summary ()
+  \"Show `git status --short' of the current kiAI project in the echo area.\"
+  (interactive)
+  (let ((default-directory (kiai-root)))
+    (message \"%s\" (string-trim (shell-command-to-string \"git status --short\")))))
+"
+ ";;; sample.el --- kiAI 项目扩展示例  -*- lexical-binding: t; -*-
+
+;; 此文件夹（.kiai/ext/）中的 .el 文件会在 Emacs 打开此项目时加载
+;; （第一次会询问你）。它们就是普通的 Emacs Lisp。
+;; 智能体也可以通过 MCP 工具 extension_write 提议扩展：提议会显示在
+;; Emacs 中，在你用 C-c C-c 加载之前不会产生任何作用。
+;;
+;; 可用的钩子（每个函数接收一个参数，即事件的 plist）：
+;;   kiai-task-created-functions  kiai-task-done-functions  kiai-task-failed-functions
+;;   kiai-memory-added-functions  kiai-compare-done-functions  kiai-permission-functions
+
+;; 把每个失败的任务作为问题（issue）记入项目记忆。
+(add-hook 'kiai-task-failed-functions
+          (lambda (event)
+            (let ((task (plist-get event :task)))
+              (kiai-memory-add \"issue\"
+                                (concat \"任务失败：\" (plist-get task :title))
+                                (or (plist-get task :error) \"\")))))
+
+;; M-x kiai-git-status-summary
+(defun kiai-git-status-summary ()
+  \"Show `git status --short' of the current kiAI project in the echo area.\"
+  (interactive)
+  (let ((default-directory (kiai-root)))
+    (message \"%s\" (string-trim (shell-command-to-string \"git status --short\")))))
+"
+
+ ";; kiAI settings for this project, merged over ~/.kiai/config.eld.
+;; An Emacs Lisp plist: remove the ;; in front of what you use.
+(
+ ;; :test \"make check\"     ; run in each worktree by comparisons
+ ;; :max-parallel 4
+ ;; :language en            ; en ja zh ko es fr de
+ ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
+ ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
+ ;;                   :mode \"acceptEdits\"))   ; ACP session mode
+ )
+"
+ ";; 此项目的 kiAI 设置，会叠加在 ~/.kiai/config.eld 之上。
+;; 内容是 Emacs Lisp 的 plist：去掉要用的项前面的 ;; 即可。
+(
+ ;; :test \"make check\"     ; 比较时在每个 worktree 中运行的检查命令
+ ;; :max-parallel 4
+ ;; :language en            ; en ja zh ko es fr de
+ ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
+ ;; :agents (:claude (:permissions \"ask\"      ; ask: 由你决定 / allow: 总是允许
+ ;;                   :mode \"acceptEdits\"))   ; ACP 会话模式
+ )
+"
+
+ "# Project memory\n\nDecisions, open issues, experiments, research and notes left by kiAI and its agents.\nOne Markdown file each, so they are committed and versioned with the code.\n"
+ "# 项目记忆\n\nkiAI 及其智能体留下的决策（decision）、未解决的问题（issue）、实验（experiment）、调研（research）和笔记（note）。\n每条一个 Markdown 文件，因此可以和代码一起提交并保留历史。\n"
+
+ "Stopped because kiAI restarted.  Send more to go on."
+ "kiAI 已重启，因此任务已停止。继续发送即可恢复。"
+
+ "Could not prepare the task: %s"
+ "无法准备任务：%s"
+
+ "The changes of %s conflicted and were not merged: %s"
+ "%s 的更改有冲突，未能合并：%s"
+
+ "Could not start the agent: %s"
+ "无法启动智能体：%s"
+
+ "The agent stopped (%s)"
+ "智能体已停止（%s）"
+
+ "Other tasks wait for this task"
+ "其他任务正在等待此任务"
+
+ "The agent's process ended.  %s"
+ "智能体的进程已结束。%s"
+
+ "Permission"
+ "权限请求"
+
+ "Allowed automatically: %s"
+ "已自动允许：%s"
+
+ "Comparing needs at least two agents"
+ "比较至少需要两个智能体"
+
+ "Compare %s: %s"
+ "比较 %s：%s"
+
+ "Compare: %s"
+ "比较：%s"
+
+ "This task has no branch yet"
+ "此任务还没有分支"
+
+ "A task that is still working cannot be adopted"
+ "仍在进行中的任务无法合并"
+
+ "Adopted into %s (%s)"
+ "已合并到 %s（%s）"
+
+ "Adopted “%s” into %s"
+ "已将“%s”合并到 %s"
+
+ "Extension %s was loaded"
+ "已加载扩展 %s"
+
+ "Extension %s was not loaded"
+ "未加载扩展 %s"
+
+ "kiAI %s: checking the setup"
+ "kiAI %s：环境检查"
+
+ " (29.1 or later is needed)"
+ " (需要 29.1 或更高版本)"
+
+ "Startup"
+ "启动用时"
+
+ "%s s"
+ "%s 秒"
+
+ "kiAI's Lisp"
+ "kiAI 的 Lisp"
+
+ "Kernel and agents"
+ "内核与智能体"
+
+ "not found"
+ "未找到"
+
+ "Kernel"
+ "内核"
+
+ "%s runs kiai-kernel.el"
+ "由 %s 运行 kiai-kernel.el"
+
+ "ready"
+ "可用"
+
+ "This project"
+ "此项目"
+
+ "%s (its kernel is running)"
+ "%s（内核正在运行）"
+
+ "%s (its kernel is not running yet)"
+ "%s（内核尚未启动）"
+
+ "Settings"
+ "设置"
+
+ "Other"
+ "其他"
+
+ "Errors at startup"
+ "启动时的错误"
+
+ "none"
+ "无"
+
+ "What needs you next"
+ "下一项待处理"
+
+ "Questions waiting for you, then finished tasks you have not seen"
+ "先是等你回答的问题，然后是你还没查看的已完成任务"
+
+ "Sidebar"
+ "侧边栏"
+
+ "The agents of every connected project"
+ "所有已连接项目的智能体"
+
+ "Ask about where you are, in a window from the top"
+ "在顶部弹出的窗口中，就当前位置提问"
+
+ "Go to a task..."
+ "转到任务..."
+
+ "Board"
+ "看板"
+
+ "The tasks and questions of this project"
+ "此项目的任务和待回答的问题"
+
+ "New task..."
+ "新建任务..."
+
+ "Ask about the selection..."
+ "就所选内容提问..."
+
+ "Plan..."
+ "制定计划..."
+
+ "Compare agents..."
+ "比较智能体..."
+
+ "Answer a question"
+ "回答问题"
+
+ "Search memory..."
+ "搜索记忆..."
+
+ "Record in memory..."
+ "记入记忆..."
+
+ "Extensions folder"
+ "扩展文件夹"
+
+ "Check the setup"
+ "检查环境"
+
+ "Open my settings"
+ "打开我的设置"
+
+ "kiAI: bad message from kernel: %S"
+ "kiAI: 来自内核的消息有误：%S"
+
+ "kiAI: %s timed out"
+ "kiAI: %s 超时"
+
+ "kiAI needs a git repository"
+ "kiAI 需要 git 仓库"
+
+ "kiAI: the kernel did not start; see %s"
+ "kiAI: 内核未能启动；请查看 %s"
+
+ "kiAI project: "
+ "kiAI 项目: "
+
+ "unavailable"
+ "不可用"
+
+ "needs setup"
+ "需要设置"
+
+ "%d working"
+ "%d 项进行中"
+
+ "No task here"
+ "此处没有任务"
+
+ "No task %s"
+ "没有任务 %s"
+
+ "No tasks"
+ "没有任务"
+
+ "kiAI: started %s"
+ "kiAI: 已开始 %s"
+
+ "kiAI: stopped %s"
+ "kiAI: 已停止 %s"
+
+ "kiAI: deleted %s"
+ "kiAI: 已删除 %s"
+
+ "kiAI: adopted %s as %s"
+ "kiAI: 已将 %s 合并为提交 %s"
+
+ "kiAI: no changes yet"
+ "kiAI: 还没有更改"
+
+ "Task %s has no worktree yet"
+ "任务 %s 还没有 worktree"
+
+ "Copied %s"
+ "已复制 %s"
+
+ "No permission requests"
+ "没有权限请求"
+
+ "Answer: "
+ "回答: "
+
+ "The separator line is missing"
+ "缺少分隔线"
+
+ "Nothing to send"
+ "没有要发送的内容"
+
+ "Write the goal below the separator"
+ "请在分隔线下方写目标"
+
+ "Discard this text? "
+ "要丢弃这段文字吗? "
+
+ "Comparison: "
+ "比较: "
+
+ "Prompt"
+ "请求内容"
+
+ "No file for %s"
+ "%s 没有对应的文件"
+
+ "No record here"
+ "此处没有记录"
+
+ "Search memory: "
+ "搜索记忆: "
+
+ "Kind (empty for all): "
+ "类型（留空表示全部）: "
+
+ "Record: "
+ "记录: "
+
+ "Kind: "
+ "类型: "
+
+ "kiAI: %s proposed extension %s — review it in %s"
+ "kiAI: %s 提议了扩展 %s，请在 %s 中查看"
+
+ "kiAI: loaded %s"
+ "kiAI: 已加载 %s"
+
+ "kiAI: removed %s"
+ "kiAI: 已移除 %s"
+
+ "Task: "
+ "任务: "
+
+ "Nothing here"
+ "此处没有内容"
+
+ "Not a connected project"
+ "不是已连接的项目"
+
+ "%s is not waiting for you"
+ "%s 没有在等你"
+
+ "Write the request below the separator"
+ "请在分隔线下方写请求"
+
+ "Not a task"
+ "不是任务")
+
+(provide 'kiai-i18n-zh)
+;;; kiai-i18n-zh.el ends here

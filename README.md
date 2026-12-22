@@ -205,6 +205,27 @@ out. It is ordinary Emacs Lisp:
 (kiai-setup-keys)                 ; also bind Command-key chords (s-j, s-b, s-i)
 ```
 
+### Language
+kiAI speaks English unless you choose another language. Its buffers, messages
+and menu come in English, Japanese, Simplified Chinese, Korean, Spanish,
+French and German:
+
+```elisp
+(setopt kiai-language 'ja)        ; en ja zh ko es fr de, or auto
+```
+
+`auto` follows the language environment of Emacs (`M-x
+set-language-environment`). `M-x customize-option RET kiai-language` changes
+it at once. A project can set `:language` in its `.kiai/config.eld` for the
+notes its kernel writes. What kiAI sends to the agents stays in English; the
+field names of the compose buffers (`Title:`, `Agent:`, `After:` ...) do too.
+
+The messages live in `emacs/i18n/kiai-i18n-LANG.el`: each English text and its
+translation, nothing else. A missing text is shown in English, and
+`kiai-i18n-tests.el` checks that every catalog has every text with the same
+`%s` specs.
+
+### Agents and roles
 Agents, roles and the test command go in `~/.kiai/config.eld`, or in
 `.kiai/config.eld` in a repository, as a plist. What you write is merged over
 the defaults, key by key:
@@ -280,6 +301,7 @@ declines it. Nothing runs until you accept.
 | `emacs/kiai-mcp.el` | The MCP server for agents |
 | `emacs/kiai-cli.el`, `bin/kiai` | The `kiai` command |
 | `emacs/kiai-base.el` | Shared by all of the above |
+| `emacs/kiai-i18n.el`, `emacs/i18n/` | `kiai-t` and one message catalog per language |
 | `emacs/lisp/` | `C-c k` and the menu (`kiai-editor.el`), the setup check (`kiai-doctor.el`) |
 | `emacs/test/` | ERT tests |
 | `macos/` | The app's launcher (`launcher.c`) and About text |
@@ -293,6 +315,7 @@ cd emacs
 emacs -Q --batch -L . -l test/kiai-kernel-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-editor-tests.el -f ert-run-tests-batch-and-exit
 emacs -Q --batch -L . -L lisp -l test/kiai-flow-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-i18n-tests.el -f ert-run-tests-batch-and-exit
 KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
 ```
 

@@ -274,12 +274,12 @@
    (list :claude (list :label "Claude" :command "node"
                        :args (list (kiai-kernel--adapter "@agentclientprotocol/claude-agent-acp/dist/index.js"))
                        :color "#d97757" :permissions "ask"
-                       :setup "npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp")
+                       :setup "Run `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`")
          :codex (list :label "Codex" :builtin "codex" :color "#e8e8e8" :permissions "ask"
-                      :setup "Codex CLI (ChatGPT.app 同梱か `npm i -g @openai/codex`) にログイン")
+                      :setup "Log in to the Codex CLI (bundled with ChatGPT.app, or `npm i -g @openai/codex`)")
          :gemini (list :label "Gemini" :command "gemini" :args (list "--acp")
                        :color "#6f9cf7" :permissions "ask"
-                       :setup "ターミナルで `gemini` を一度起動してログイン"))
+                       :setup "Run `gemini` once in a terminal to log in"))
    :roles (list :lead "claude" :architect "claude" :implementer "codex"
                 :researcher "gemini" :reviewer "claude" :general "claude")))
 
@@ -309,13 +309,13 @@ Return (CONFIG . ERRORS)."
                           (condition-case nil (read (current-buffer)) (end-of-file nil)))))
               (when data
                 (unless (kiai-kernel--plist-p data)
-                  (error "(:test \"make check\" ...) のような plist を書いてください"))
+                  (error "%s" (kiai-t "Write a plist such as (:test \"make check\" ...)")))
                 (setq cfg (kiai-kernel--merge cfg data))))
           (error (push (format "%s: %s" (abbreviate-file-name f) (error-message-string e)) errors)))))
     (dolist (f (list (expand-file-name "config.toml" (kiai-home))
                      (and root (expand-file-name ".kiai/config.toml" root))))
       (when (and f (file-exists-p f))
-        (push (format "%s は読みません。設定は同じフォルダの config.eld（Emacs Lisp の plist）に書いてください"
+        (push (kiai-t "%s is not read: write the settings in config.eld (an Emacs Lisp plist) in the same folder"
                       (abbreviate-file-name f))
               errors)))
     (cons cfg (nreverse errors))))
@@ -377,7 +377,11 @@ Return (CONFIG . ERRORS)."
 (defun kiai-kernel-reload-config ()
   (let ((c (kiai-kernel-load-config kiai-kernel-root)))
     (setq kiai-kernel--config (car c)
-          kiai-kernel--config-errors (cdr c))))
+          kiai-kernel--config-errors (cdr c))
+    ;; The language: :language in the settings, else the editor's (KIAI_LANG).
+    (setq kiai-language (or (kiai-i18n--from-name (format "%s" (or (plist-get (car c) :language) "")))
+                            (kiai-i18n--from-name (getenv "KIAI_LANG"))
+                            'en))))
 
 ;;;; Project memory
 
@@ -663,23 +667,24 @@ Emacs loads it only when the human says so."
     (kiai-kernel--emit (list :type "extension.proposed" :name name :path path :author author :source source))
     (list :name name :path path)))
 
-(defconst kiai-kernel--ext-sample ";;; sample.el --- kiAI のプロジェクト拡張のサンプル  -*- lexical-binding: t; -*-
+(defconst kiai-kernel--ext-sample ";;; sample.el --- A sample kiAI project extension  -*- lexical-binding: t; -*-
 
-;; このフォルダ（.kiai/ext/）の .el は、Emacs でこのプロジェクトを開いたときに
-;; 読み込まれます（初回は読み込むか聞かれます）。中身はふつうの Emacs Lisp です。
-;; エージェントも MCP の extension_write で拡張を提案できます。提案は Emacs に
-;; 表示され、C-c C-c で読み込むまで動きません。
+;; The .el files in this folder (.kiai/ext/) are loaded when Emacs opens
+;; this project (the first time, you are asked).  They are ordinary Emacs
+;; Lisp.  Agents can propose extensions too, with the MCP tool
+;; extension_write: a proposal is shown in Emacs, and does nothing until
+;; you load it with C-c C-c.
 ;;
-;; 使えるフック（関数は 1 引数＝イベントの plist）:
+;; Hooks (each function gets one argument, the event's plist):
 ;;   kiai-task-created-functions  kiai-task-done-functions  kiai-task-failed-functions
 ;;   kiai-memory-added-functions  kiai-compare-done-functions  kiai-permission-functions
 
-;; 失敗したタスクを「課題」として記憶に残す
+;; Record every failed task as an issue in the project memory.
 (add-hook 'kiai-task-failed-functions
           (lambda (event)
             (let ((task (plist-get event :task)))
               (kiai-memory-add \"issue\"
-                                (concat \"タスクが失敗: \" (plist-get task :title))
+                                (concat \"Task failed: \" (plist-get task :title))
                                 (or (plist-get task :error) \"\")))))
 
 ;; M-x kiai-git-status-summary
@@ -690,14 +695,15 @@ Emacs loads it only when the human says so."
     (message \"%s\" (string-trim (shell-command-to-string \"git status --short\")))))
 ")
 
-(defconst kiai-kernel--config-template ";; kiAI のプロジェクト設定。~/.kiai/config.eld の上に重なります。
-;; 中身は Emacs Lisp の plist です。使うものだけ ;; を外してください。
+(defconst kiai-kernel--config-template ";; kiAI settings for this project, merged over ~/.kiai/config.eld.
+;; An Emacs Lisp plist: remove the ;; in front of what you use.
 (
- ;; :test \"make check\"     ; 比較のときに各 worktree で走らせる確認コマンド
+ ;; :test \"make check\"     ; run in each worktree by comparisons
  ;; :max-parallel 4
+ ;; :language en            ; en ja zh ko es fr de
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
- ;; :agents (:claude (:permissions \"ask\"      ; ask: 許可は人が決める / allow: 自動で許可
- ;;                   :mode \"acceptEdits\"))   ; ACP のセッションモード
+ ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
+ ;;                   :mode \"acceptEdits\"))   ; ACP session mode
  )
 ")
 
@@ -707,11 +713,11 @@ Emacs loads it only when the human says so."
     (unless (file-exists-p k)
       (make-directory (expand-file-name "memory" k) t)
       (make-directory (expand-file-name "ext" k) t)
-      (kiai-kernel--write-file (expand-file-name "ext/sample.el" k) kiai-kernel--ext-sample)
-      (kiai-kernel--write-file (expand-file-name "config.eld" k) kiai-kernel--config-template)
+      (kiai-kernel--write-file (expand-file-name "ext/sample.el" k) (kiai-t kiai-kernel--ext-sample))
+      (kiai-kernel--write-file (expand-file-name "config.eld" k) (kiai-t kiai-kernel--config-template))
       (kiai-kernel--write-file
        (expand-file-name "memory/README.md" k)
-       "# プロジェクトの記憶\n\nkiAI と各エージェントが残す、設計判断（decision）・未解決の問題（issue）・実験結果（experiment）・調査（research）・メモ（note）です。\n1 件 1 ファイルの Markdown なので、コードと一緒にコミットして履歴を残せます。\n"))))
+       (kiai-t "# Project memory\n\nDecisions, open issues, experiments, research and notes left by kiAI and its agents.\nOne Markdown file each, so they are committed and versioned with the code.\n")))))
 
 ;;;; Events and persistence
 
@@ -762,7 +768,7 @@ Emacs loads it only when the human says so."
   (dolist (tk kiai-kernel--tasks)
     (when (member (plist-get tk :status) kiai-kernel--active-states)
       (plist-put tk :status "stopped")
-      (plist-put tk :note "kiAI が再起動したため止まりました。続きを送ると再開します。"))
+      (plist-put tk :note (kiai-t "Stopped because kiAI restarted.  Send more to go on.")))
     (let* ((id (plist-get tk :id))
            (v (kiai-kernel--read-json-file (kiai-kernel--run-file (format "transcripts/%s.json" id)))))
       (when (vectorp v)
@@ -898,7 +904,7 @@ NEW has :title :prompt :role :agent :depends_on :group :parent :start."
     (if (= (plist-get tk :turns) 0)
         (progn (kiai-kernel--update id :status "queued" :error "")
                (kiai-kernel--tick))
-      (kiai-kernel-send id "続けてください。前回の続きから作業を再開して、終わったら最終報告をしてください。"))))
+      (kiai-kernel-send id "Please go on from where you stopped, and give a final report when you are done."))))
 
 (defun kiai-kernel--tick ()
   "Start every queued task whose dependencies are done, up to :max-parallel."
@@ -926,7 +932,7 @@ NEW has :title :prompt :role :agent :depends_on :group :parent :start."
   "Make the worktree of task ID; on failure fail the task and return nil."
   (condition-case err
       (progn (kiai-kernel--prepare-worktree id) t)
-    (error (kiai-kernel--fail id (format "準備に失敗: %s" (error-message-string err)))
+    (error (kiai-kernel--fail id (kiai-t "Could not prepare the task: %s" (error-message-string err)))
            nil)))
 
 (defun kiai-kernel--begin (id)
@@ -954,7 +960,7 @@ NEW has :title :prompt :role :agent :depends_on :group :parent :start."
         (kiai-kernel--git-add-worktree root path branch base-ref)
         (dolist (d (cdr upstream))
           (when-let* ((e (kiai-kernel--git-merge-into path (plist-get d :branch))))
-            (push (format "%s の変更は衝突のため取り込めませんでした: %s"
+            (push (kiai-t "The changes of %s conflicted and were not merged: %s"
                           (plist-get d :branch) (kiai-kernel--head e 200))
                   notes)))
         (apply #'kiai-kernel--update id
@@ -1040,7 +1046,7 @@ Role, task, upstream work, project memory and the working agreement."
    id
    (lambda (err)
      (if err
-         (kiai-kernel--fail id (format "エージェントを起動できませんでした: %s" err))
+         (kiai-kernel--fail id (kiai-t "Could not start the agent: %s" err))
        (let ((l (gethash id kiai-kernel--live))
              (t0 (float-time)))
          (setf (kiai-kernel--live-turn-start l) (max 0 (1- (kiai-kernel--tr-n (kiai-kernel--tr id)))))
@@ -1101,7 +1107,7 @@ is a one-liner."
       (when-let* ((l (gethash id kiai-kernel--live)))
         (setf (kiai-kernel--live-last-used l) (float-time)))
       (when (equal status "failed")
-        (kiai-kernel--push-entry id "error" (format "エージェントが止まりました（%s）" stop)))
+        (kiai-kernel--push-entry id "error" (kiai-t "The agent stopped (%s)" stop)))
       (plist-put tk :status status)
       (plist-put tk :turns turns)
       (plist-put tk :elapsed (+ (kiai-kernel--num tk :elapsed) dt))
@@ -1168,7 +1174,7 @@ is a one-liner."
     (when (cl-some (lambda (x) (and (seq-contains-p (plist-get x :depends_on) id)
                                     (not (member (plist-get x :status) kiai-kernel--finished-states))))
                    kiai-kernel--tasks)
-      (error "他のタスクがこのタスクを待っています"))
+      (error "%s" (kiai-t "Other tasks wait for this task")))
     (when-let* ((l (gethash id kiai-kernel--live)))
       (remhash id kiai-kernel--live)
       (kiai-kernel--conn-kill (kiai-kernel--live-conn l)))
@@ -1393,7 +1399,7 @@ Call CALLBACK with nil, or with the error."
                       (not (and (kiai-kernel--conn-process c) (process-live-p (kiai-kernel--conn-process c))))))
          (remhash id kiai-kernel--live)))
      (when (member (plist-get (kiai-kernel--task id) :status) kiai-kernel--active-states)
-       (kiai-kernel--push-entry id "error" (format "エージェントのプロセスが終了しました。%s"
+       (kiai-kernel--push-entry id "error" (kiai-t "The agent's process ended.  %s"
                                                    (kiai-kernel--tail (string-trim (car args)) 600)))))))
 
 (defun kiai-kernel--emit-entry (id e)
@@ -1463,7 +1469,7 @@ Call CALLBACK with nil, or with the error."
   (let* ((tk (kiai-kernel--task id))
          (policy (kiai-kernel--str (and tk (kiai-kernel--agent-spec (plist-get tk :agent))) :permissions))
          (options (or (plist-get params :options) []))
-         (title (let ((s (plist-get (plist-get params :toolCall) :title))) (if (stringp s) s "操作の許可")))
+         (title (let ((s (plist-get (plist-get params :toolCall) :title))) (if (stringp s) s (kiai-t "Permission"))))
          (raw (plist-get (plist-get params :toolCall) :rawInput))
          (detail (if raw (kiai-kernel--head (or (ignore-errors (kiai-json-write raw)) (format "%S" raw)) 600) ""))
          (auto (and (equal policy "allow")
@@ -1471,7 +1477,7 @@ Call CALLBACK with nil, or with the error."
                         (and (> (length options) 0) (aref options 0))))))
     (if auto
         (progn (funcall reply (list :outcome (list :outcome "selected" :optionId (plist-get auto :optionId))))
-               (kiai-kernel--push-entry id "system" (format "自動で許可: %s" title)))
+               (kiai-kernel--push-entry id "system" (kiai-t "Allowed automatically: %s" title)))
       (let ((p (kiai-kernel--perm-make :id (kiai-kernel--short-id "p") :task id :title title :detail detail
                                        :options options :reply reply :created (kiai-kernel--now))))
         (setq kiai-kernel--perms (append kiai-kernel--perms (list p)))
@@ -1693,29 +1699,29 @@ Call CALLBACK with nil, or with the error."
   (let* ((gid (kiai-kernel--short-id "p"))
          (short (kiai-kernel--head (kiai-kernel--first-line goal) 40))
          (steps (pcase template
-                  ("lead" `(("lead" "統括" ,(format "Goal: %s\n\nPlan the work and delegate it to the other agents with task_create." goal))))
+                  ("lead" `(("lead" "Lead" ,(format "Goal: %s\n\nPlan the work and delegate it to the other agents with task_create." goal))))
                   ((or "research" "research-design-implement-review")
-                   `(("researcher" "調査" ,(format "Research what we need to know to achieve this goal: %s" goal))
-                     ("architect" "設計" ,(format "Design how to achieve this goal: %s" goal))
-                     ("implementer" "実装" ,(format "Implement this goal following the design: %s" goal))
-                     ("reviewer" "レビュー" ,(format "Review the implementation of: %s" goal))))
-                  (_ `(("architect" "設計" ,(format "Design how to achieve this goal: %s" goal))
-                       ("implementer" "実装" ,(format "Implement this goal following the design: %s" goal))
-                       ("reviewer" "レビュー" ,(format "Review the implementation of: %s" goal))))))
+                   `(("researcher" "Research" ,(format "Research what we need to know to achieve this goal: %s" goal))
+                     ("architect" "Design" ,(format "Design how to achieve this goal: %s" goal))
+                     ("implementer" "Implement" ,(format "Implement this goal following the design: %s" goal))
+                     ("reviewer" "Review" ,(format "Review the implementation of: %s" goal))))
+                  (_ `(("architect" "Design" ,(format "Design how to achieve this goal: %s" goal))
+                       ("implementer" "Implement" ,(format "Implement this goal following the design: %s" goal))
+                       ("reviewer" "Review" ,(format "Review the implementation of: %s" goal))))))
          out)
     (pcase-dolist (`(,role ,label ,prompt) steps)
-      (push (kiai-kernel-create-task :title (format "%s: %s" label short) :prompt prompt :role role
+      (push (kiai-kernel-create-task :title (format "%s: %s" (kiai-t label) short) :prompt prompt :role role
                                      :depends_on (if out (vector (plist-get (car out) :id)) [])
                                      :group gid :start t)
             out))
     (vconcat (nreverse out))))
 
 (defun kiai-kernel-create-compare (prompt title agents test)
-  (when (< (length agents) 2) (error "比べるには 2 つ以上のエージェントが必要です"))
+  (when (< (length agents) 2) (error "%s" (kiai-t "Comparing needs at least two agents")))
   (let* ((cid (kiai-kernel--short-id "c"))
          (title (if (string-blank-p title) (kiai-kernel--head (kiai-kernel--first-line prompt) 50) title))
          (ids (mapcar (lambda (a)
-                        (plist-get (kiai-kernel-create-task :title (format "比較 %s: %s" a title) :prompt prompt
+                        (plist-get (kiai-kernel-create-task :title (kiai-t "Compare %s: %s" a title) :prompt prompt
                                                             :role "implementer" :agent a :group cid :start t)
                                    :id))
                       agents))
@@ -1797,7 +1803,7 @@ Call CALLBACK with nil, or with the error."
                          (mapconcat (lambda (r) (format "`%s`" (plist-get r :branch))) results ", ")))
       (condition-case nil
           (let ((rec (kiai-kernel-memory-add-record
-                      (list :kind "experiment" :title (format "比較: %s" (plist-get c :title))
+                      (list :kind "experiment" :title (kiai-t "Compare: %s" (plist-get c :title))
                             :body body :tags ["compare"] :author "kiai"))))
             (plist-put c :memory_id (plist-get rec :id))
             (kiai-kernel--emit (list :type "memory" :record (kiai-kernel--record-summary rec))))
@@ -1808,14 +1814,14 @@ Call CALLBACK with nil, or with the error."
 
 (defun kiai-kernel-adopt (id)
   (let ((tk (or (kiai-kernel--task id) (error "no task %s" id))))
-    (when (string-empty-p (plist-get tk :branch)) (error "このタスクにはまだブランチがありません"))
-    (when (member (plist-get tk :status) kiai-kernel--active-states) (error "作業中のタスクは取り込めません"))
+    (when (string-empty-p (plist-get tk :branch)) (error "%s" (kiai-t "This task has no branch yet")))
+    (when (member (plist-get tk :status) kiai-kernel--active-states) (error "%s" (kiai-t "A task that is still working cannot be adopted")))
     (let* ((msg (format "%s\n\nkiAI task %s by %s (%s), branch %s" (plist-get tk :title) id
                         (kiai-kernel--agent-label (plist-get tk :agent)) (plist-get tk :role) (plist-get tk :branch)))
            (h (kiai-kernel--git-adopt kiai-kernel-root (plist-get tk :branch) msg))
            (branch (kiai-kernel-git-branch kiai-kernel-root)))
-      (kiai-kernel--update id :note (format "%s に取り込み済み (%s)" branch (substring h 0 (min 8 (length h)))))
-      (kiai-kernel--notice "info" (format "「%s」を %s に取り込みました" (plist-get tk :title) branch))
+      (kiai-kernel--update id :note (kiai-t "Adopted into %s (%s)" branch (substring h 0 (min 8 (length h)))))
+      (kiai-kernel--notice "info" (kiai-t "Adopted “%s” into %s" (plist-get tk :title) branch))
       h)))
 
 (defun kiai-kernel-memory-add (new)
@@ -1994,8 +2000,8 @@ Call CALLBACK with nil, or with the error."
                                          (or (kiai-kernel--opt p :author) "human")))
     ;; Emacs reports what the human did with a proposal, so agents can see it.
     ("ext.loaded"
-     (kiai-kernel--notice "info" (format "拡張 %s を%s" (kiai-kernel--str p :name)
-                                         (if (eq (plist-get p :loaded) t) "読み込みました" "読み込みませんでした")))
+     (kiai-kernel--notice "info" (kiai-t (if (eq (plist-get p :loaded) t) "Extension %s was loaded" "Extension %s was not loaded")
+                                         (kiai-kernel--str p :name)))
      (list :ok t))
     ("config.reload"
      (kiai-kernel-reload-config)

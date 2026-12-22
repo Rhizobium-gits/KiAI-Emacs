@@ -88,15 +88,16 @@ lisp=$c/Resources/kiai
 if [ "$dev" = 1 ]; then
   ln -s "$root/emacs" "$lisp"
 else
-  mkdir -p "$lisp/lisp"
+  mkdir -p "$lisp/lisp" "$lisp/i18n"
   cp "$root/emacs/early-init.el" "$root/emacs/init.el" "$root"/emacs/kiai*.el "$lisp/"
   cp "$root"/emacs/lisp/*.el "$lisp/lisp/"
+  cp "$root"/emacs/i18n/*.el "$lisp/i18n/"
   # Compiled with the Emacs it was copied from: the copy runs only once signed.
   "$emacs_app/Contents/MacOS/Emacs" -Q --batch -L "$lisp" -L "$lisp/lisp" \
     --eval "(progn (defvar kiai-distribution-directory \"$lisp/\")
                    (defvar kiai-user-directory (expand-file-name \"~/.kiai/\"))
                    (defvar kiai-state-directory (expand-file-name \"~/.kiai/emacs/\")))" \
-    -f batch-byte-compile "$lisp"/kiai*.el "$lisp"/lisp/*.el "$lisp/init.el"
+    -f batch-byte-compile "$lisp"/kiai*.el "$lisp"/lisp/*.el "$lisp"/i18n/*.el "$lisp/init.el"
 fi
 cp "$root/macos/Credits.html" "$c/Resources/Credits.html"
 cat > "$c/Resources/English.lproj/InfoPlist.strings" <<STRINGS

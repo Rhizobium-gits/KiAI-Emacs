@@ -1,0 +1,661 @@
+;;; kiai-i18n-ja.el --- Japanese messages for kiAI Emacs  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026 Auralune
+
+;; This file is not part of GNU Emacs.
+
+;; This program is free software: you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;; Each pair is the English text, as written in the code, and its
+;; Japanese.  A missing pair shows the English.  `%s' and the other
+;; format specs must stay in the same order.
+
+;;; Code:
+
+(require 'kiai-i18n)
+
+(kiai-i18n-define ja
+ "kiAI: disconnected from %s (%s)"
+ "kiAI: %s から切れました (%s)"
+
+ "kiAI: %s asks: %s  (%s to answer)"
+ "kiAI: %s が聞いています: %s  (%s で答える)"
+
+ "%s is waiting for you"
+ "%s があなたを待っています"
+
+ "Waits for you"
+ "あなた待ち"
+
+ "Working"
+ "作業中"
+
+ "Queued"
+ "順番待ち"
+
+ "Done, not seen"
+ "完了・未確認"
+
+ "Failed, not seen"
+ "失敗・未確認"
+
+ "Seen"
+ "確認済み"
+
+ "%s finished"
+ "%s が終わりました"
+
+ "%s failed"
+ "%s が失敗しました"
+
+ "Draft"
+ "下書き"
+
+ "Needs you"
+ "確認待ち"
+
+ "Done"
+ "完了"
+
+ "Failed"
+ "失敗"
+
+ "Stopped"
+ "停止"
+
+ "Testing"
+ "検証中"
+
+ "General"
+ "汎用"
+
+ "Design"
+ "設計"
+
+ "Implement"
+ "実装"
+
+ "Research"
+ "調査"
+
+ "Review"
+ "レビュー"
+
+ "Lead"
+ "統括"
+
+ " \\[kiai-visit] open  \\[kiai-new-task] task  \\[kiai-plan] plan  \\[kiai-compare] compare  \\[kiai-send] send more  \\[kiai-answer] answer  \\[kiai-memory] memory  \\[describe-mode] help"
+ " \\[kiai-visit] 開く  \\[kiai-new-task] タスク  \\[kiai-plan] 計画  \\[kiai-compare] 比較  \\[kiai-send] 続きを送る  \\[kiai-answer] 許可に答える  \\[kiai-memory] 記憶  \\[describe-mode] ヘルプ"
+
+ "Memory"
+ "記憶"
+
+ "Compare"
+ "比較"
+
+ "   (\\[kiai-memory] list  \\[kiai-memory-search] search)"
+ "   (\\[kiai-memory] 一覧  \\[kiai-memory-search] 検索)"
+
+ "Needs you (%d)"
+ "確認待ち (%d)"
+
+ "No tasks yet.\n\n  \\[kiai-plan]  plan: turn a goal into design → implement → review tasks, run in order\n  \\[kiai-new-task]  task: give one job to one agent\n  \\[kiai-compare]  compare: give the same request to several agents, side by side\n"
+ "タスクはまだありません。\n\n  \\[kiai-plan]  計画: 目標を 設計 → 実装 → レビュー のタスクに分けて順につなぐ\n  \\[kiai-new-task]  タスク: 1 つの仕事を 1 体のエージェントに頼む\n  \\[kiai-compare]  比較: 同じ依頼を複数のエージェントに出して並べる\n"
+
+ "Tasks"
+ "タスク"
+
+ "Compare %s  %s  %s%s"
+ "比較 %s  %s  %s%s"
+
+ "Plan %s  %s"
+ "計画 %s  %s"
+
+ "From %s"
+ "%s から"
+
+ " \\[kiai-send] send more  \\[kiai-diff] diff  \\[kiai-cancel] stop  \\[kiai-start] restart  \\[kiai-adopt] adopt  \\[kiai-answer] answer  \\[kiai-toggle-entry] fold  \\[kiai] board"
+ " \\[kiai-send] 続きを送る  \\[kiai-diff] 差分  \\[kiai-cancel] 止める  \\[kiai-start] 再開  \\[kiai-adopt] 取り込む  \\[kiai-answer] 許可に答える  \\[kiai-toggle-entry] 開閉  \\[kiai] ボード"
+
+ "This task was deleted."
+ "このタスクは削除されました。"
+
+ "   \\[kiai-answer] to answer"
+ "   \\[kiai-answer] で答える"
+
+ "%s is working…"
+ "%s が作業中…"
+
+ "Starts when the tasks it waits for are done."
+ "上流のタスクが終わると始まります。"
+
+ "A draft: \\[kiai-start] starts it."
+ "下書きです。\\[kiai-start] で始まります。"
+
+ "Request"
+ "依頼"
+
+ "You"
+ "あなた"
+
+ "Thinking"
+ "思考"
+
+ "Plan"
+ "計画"
+
+ "More for %s"
+ "%s への続き"
+
+ " \\[kiai-compose-send] send   \\[kiai-compose-abort] cancel   \\[completion-at-point] complete a field"
+ " \\[kiai-compose-send] 送る   \\[kiai-compose-abort] やめる   \\[completion-at-point] 欄の値を補完"
+
+ "kiAI: sent to %s"
+ "kiAI: %s に送りました"
+
+ "kiAI: gave %s to %s"
+ "kiAI: %s を %s に頼みました"
+
+ "kiAI: plan %s"
+ "kiAI: 計画 %s"
+
+ "kiAI: comparing %s"
+ "kiAI: %s を比べます"
+
+ "kiAI: recorded %s"
+ "kiAI: %s を記録しました"
+
+ "kiAI: %s (what you wrote is kept)"
+ "kiAI: %s（書いた文は残してあります）"
+
+ "New task"
+ "新しいタスク"
+
+ "An empty Agent means the role's agent.  \\[completion-at-point] completes, \\[kiai-compose-send] creates the task"
+ "Agent が空なら役割の既定。\\[completion-at-point] で補完、\\[kiai-compose-send] で作る"
+
+ "Question"
+ "質問"
+
+ "Design %s → implement %s → review %s   (Template: research starts with research, lead lets a lead agent split the work)"
+ "設計 %s → 実装 %s → レビュー %s   (Template: research で調査から、lead で統括役に任せる)"
+
+ "(none: set :test in .kiai/config.eld)"
+ "（なし: .kiai/config.eld の :test）"
+
+ "(no report yet)"
+ "（報告はまだありません）"
+
+ "Decision"
+ "判断"
+
+ "Issue"
+ "課題"
+
+ "Experiment"
+ "実験"
+
+ "Research note"
+ "調査"
+
+ "Note"
+ "メモ"
+
+ "Kind"
+ "種類"
+
+ "State"
+ "状態"
+
+ "Title"
+ "題"
+
+ "By"
+ "書いた人"
+
+ "Date"
+ "日時"
+
+ " [search: %s]"
+ " [検索: %s]"
+
+ "kiAI: %s has %d extensions; the board (C-c k k) asks whether to load them"
+ "kiAI: %s に拡張が %d 個あります。ボード（C-c k k）で読み込むか聞きます"
+
+ " %s proposes the extension %s.  Read it (edit it if you like), then \\[kiai-extension-accept] loads it, \\[kiai-extension-reject] declines it"
+ " %s が拡張 %s を提案しました。読んで（直してもよい）\\[kiai-extension-accept] で読み込む / \\[kiai-extension-reject] で断る"
+
+ "kiAI: ● waits for you  ◐ working  ◉ done, not seen\nmouse-1: what needs you next"
+ "kiAI: ● あなた待ち  ◐ 作業中  ◉ 終わって未確認\nmouse-1: 次の要対応へ"
+
+ "kiAI: nothing is waiting for you%s"
+ "kiAI: あなたを待っているものはありません%s"
+
+ " (%d working)"
+ "（%d 件が作業中）"
+
+ "kiAI: %s %s failed%s"
+ "kiAI: %s %s が失敗しました%s"
+
+ "kiAI: %s %s finished%s"
+ "kiAI: %s %s が終わりました%s"
+
+ "  %d more (j for the next)"
+ "　あと %d 件（j で次へ）"
+
+ "kiAI: no tasks (not connected to any project)"
+ "kiAI: タスクがありません（どのプロジェクトにもつながっていません）"
+
+ " No project is\n connected.\n\n"
+ " つながっているプロジェクトは\n ありません。\n\n"
+
+ " Opening a file of a project\n with .kiai connects to it.\n \\[kiai] opens the board\n"
+ " ファイルを開くと .kiai のある\n プロジェクトにつながります。\n \\[kiai] でボード\n"
+
+ "%d more (k for the board)"
+ "ほか %d 件（k でボード）"
+
+ "Other projects"
+ "ほかのプロジェクト"
+
+ "RET connects"
+ "RET でつなぐ"
+
+ "kiAI: connecting to %s…"
+ "kiAI: %s につないでいます…"
+
+ "Quick question"
+ "すぐ聞く"
+
+ "Run `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`"
+ "`npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp` を実行"
+
+ "Log in to the Codex CLI (bundled with ChatGPT.app, or `npm i -g @openai/codex`)"
+ "Codex CLI (ChatGPT.app 同梱か `npm i -g @openai/codex`) にログイン"
+
+ "Run `gemini` once in a terminal to log in"
+ "ターミナルで `gemini` を一度起動してログイン"
+
+ "Write a plist such as (:test \"make check\" ...)"
+ "(:test \"make check\" ...) のような plist を書いてください"
+
+ "%s is not read: write the settings in config.eld (an Emacs Lisp plist) in the same folder"
+ "%s は読みません。設定は同じフォルダの config.eld（Emacs Lisp の plist）に書いてください"
+
+ ";;; sample.el --- A sample kiAI project extension  -*- lexical-binding: t; -*-
+
+;; The .el files in this folder (.kiai/ext/) are loaded when Emacs opens
+;; this project (the first time, you are asked).  They are ordinary Emacs
+;; Lisp.  Agents can propose extensions too, with the MCP tool
+;; extension_write: a proposal is shown in Emacs, and does nothing until
+;; you load it with C-c C-c.
+;;
+;; Hooks (each function gets one argument, the event's plist):
+;;   kiai-task-created-functions  kiai-task-done-functions  kiai-task-failed-functions
+;;   kiai-memory-added-functions  kiai-compare-done-functions  kiai-permission-functions
+
+;; Record every failed task as an issue in the project memory.
+(add-hook 'kiai-task-failed-functions
+          (lambda (event)
+            (let ((task (plist-get event :task)))
+              (kiai-memory-add \"issue\"
+                                (concat \"Task failed: \" (plist-get task :title))
+                                (or (plist-get task :error) \"\")))))
+
+;; M-x kiai-git-status-summary
+(defun kiai-git-status-summary ()
+  \"Show `git status --short' of the current kiAI project in the echo area.\"
+  (interactive)
+  (let ((default-directory (kiai-root)))
+    (message \"%s\" (string-trim (shell-command-to-string \"git status --short\")))))
+"
+ ";;; sample.el --- kiAI のプロジェクト拡張のサンプル  -*- lexical-binding: t; -*-
+
+;; このフォルダ（.kiai/ext/）の .el は、Emacs でこのプロジェクトを開いたときに
+;; 読み込まれます（初回は読み込むか聞かれます）。中身はふつうの Emacs Lisp です。
+;; エージェントも MCP の extension_write で拡張を提案できます。提案は Emacs に
+;; 表示され、C-c C-c で読み込むまで動きません。
+;;
+;; 使えるフック（関数は 1 引数＝イベントの plist）:
+;;   kiai-task-created-functions  kiai-task-done-functions  kiai-task-failed-functions
+;;   kiai-memory-added-functions  kiai-compare-done-functions  kiai-permission-functions
+
+;; 失敗したタスクを「課題」として記憶に残す
+(add-hook 'kiai-task-failed-functions
+          (lambda (event)
+            (let ((task (plist-get event :task)))
+              (kiai-memory-add \"issue\"
+                                (concat \"タスクが失敗: \" (plist-get task :title))
+                                (or (plist-get task :error) \"\")))))
+
+;; M-x kiai-git-status-summary
+(defun kiai-git-status-summary ()
+  \"Show `git status --short' of the current kiAI project in the echo area.\"
+  (interactive)
+  (let ((default-directory (kiai-root)))
+    (message \"%s\" (string-trim (shell-command-to-string \"git status --short\")))))
+"
+
+ ";; kiAI settings for this project, merged over ~/.kiai/config.eld.
+;; An Emacs Lisp plist: remove the ;; in front of what you use.
+(
+ ;; :test \"make check\"     ; run in each worktree by comparisons
+ ;; :max-parallel 4
+ ;; :language en            ; en ja zh ko es fr de
+ ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
+ ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
+ ;;                   :mode \"acceptEdits\"))   ; ACP session mode
+ )
+"
+ ";; kiAI のプロジェクト設定。~/.kiai/config.eld の上に重なります。
+;; 中身は Emacs Lisp の plist です。使うものだけ ;; を外してください。
+(
+ ;; :test \"make check\"     ; 比較のときに各 worktree で走らせる確認コマンド
+ ;; :max-parallel 4
+ ;; :language en            ; en ja zh ko es fr de
+ ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
+ ;; :agents (:claude (:permissions \"ask\"      ; ask: 許可は人が決める / allow: 自動で許可
+ ;;                   :mode \"acceptEdits\"))   ; ACP のセッションモード
+ )
+"
+
+ "# Project memory\n\nDecisions, open issues, experiments, research and notes left by kiAI and its agents.\nOne Markdown file each, so they are committed and versioned with the code.\n"
+ "# プロジェクトの記憶\n\nkiAI と各エージェントが残す、設計判断（decision）・未解決の問題（issue）・実験結果（experiment）・調査（research）・メモ（note）です。\n1 件 1 ファイルの Markdown なので、コードと一緒にコミットして履歴を残せます。\n"
+
+ "Stopped because kiAI restarted.  Send more to go on."
+ "kiAI が再起動したため止まりました。続きを送ると再開します。"
+
+ "Could not prepare the task: %s"
+ "準備に失敗: %s"
+
+ "The changes of %s conflicted and were not merged: %s"
+ "%s の変更は衝突のため取り込めませんでした: %s"
+
+ "Could not start the agent: %s"
+ "エージェントを起動できませんでした: %s"
+
+ "The agent stopped (%s)"
+ "エージェントが止まりました（%s）"
+
+ "Other tasks wait for this task"
+ "他のタスクがこのタスクを待っています"
+
+ "The agent's process ended.  %s"
+ "エージェントのプロセスが終了しました。%s"
+
+ "Permission"
+ "操作の許可"
+
+ "Allowed automatically: %s"
+ "自動で許可: %s"
+
+ "Comparing needs at least two agents"
+ "比べるには 2 つ以上のエージェントが必要です"
+
+ "Compare %s: %s"
+ "比較 %s: %s"
+
+ "Compare: %s"
+ "比較: %s"
+
+ "This task has no branch yet"
+ "このタスクにはまだブランチがありません"
+
+ "A task that is still working cannot be adopted"
+ "作業中のタスクは取り込めません"
+
+ "Adopted into %s (%s)"
+ "%s に取り込み済み (%s)"
+
+ "Adopted “%s” into %s"
+ "「%s」を %s に取り込みました"
+
+ "Extension %s was loaded"
+ "拡張 %s を読み込みました"
+
+ "Extension %s was not loaded"
+ "拡張 %s を読み込みませんでした"
+
+ "kiAI %s: checking the setup"
+ "kiAI %s の点検"
+
+ " (29.1 or later is needed)"
+ "（29.1 以上が要ります）"
+
+ "Startup"
+ "起動"
+
+ "%s s"
+ "%s 秒"
+
+ "kiAI's Lisp"
+ "kiAI の Lisp"
+
+ "Kernel and agents"
+ "カーネルとエージェント"
+
+ "not found"
+ "見つかりません"
+
+ "Kernel"
+ "カーネル"
+
+ "%s runs kiai-kernel.el"
+ "%s で kiai-kernel.el を動かします"
+
+ "ready"
+ "使えます"
+
+ "This project"
+ "このプロジェクト"
+
+ "%s (its kernel is running)"
+ "%s（カーネルは動いています）"
+
+ "%s (its kernel is not running yet)"
+ "%s（カーネルはまだ起動していません）"
+
+ "Settings"
+ "設定"
+
+ "Other"
+ "そのほか"
+
+ "Errors at startup"
+ "起動時のエラー"
+
+ "none"
+ "ありません"
+
+ "What needs you next"
+ "次の要対応へ"
+
+ "Questions waiting for you, then finished tasks you have not seen"
+ "あなたを待っている質問、終わって未確認のタスクへ"
+
+ "Sidebar"
+ "サイドバー"
+
+ "The agents of every connected project"
+ "つながっている全プロジェクトのエージェント"
+
+ "Ask about where you are, in a window from the top"
+ "いまの場所について、上から出る窓で聞く"
+
+ "Go to a task..."
+ "タスクへ移る..."
+
+ "Board"
+ "ボード"
+
+ "The tasks and questions of this project"
+ "このプロジェクトのタスクと確認待ち"
+
+ "New task..."
+ "新しいタスク..."
+
+ "Ask about the selection..."
+ "選んだところについて聞く..."
+
+ "Plan..."
+ "計画を立てる..."
+
+ "Compare agents..."
+ "エージェントを比べる..."
+
+ "Answer a question"
+ "確認待ちに答える"
+
+ "Search memory..."
+ "記憶を探す..."
+
+ "Record in memory..."
+ "記憶に残す..."
+
+ "Extensions folder"
+ "拡張のフォルダ"
+
+ "Check the setup"
+ "点検"
+
+ "Open my settings"
+ "設定を開く"
+
+ "kiAI: bad message from kernel: %S"
+ "kiAI: カーネルからの不正なメッセージ: %S"
+
+ "kiAI: %s timed out"
+ "kiAI: %s が時間切れになりました"
+
+ "kiAI needs a git repository"
+ "kiAI には git リポジトリが必要です"
+
+ "kiAI: the kernel did not start; see %s"
+ "kiAI: カーネルが起動しませんでした。%s を見てください"
+
+ "kiAI project: "
+ "kiAI のプロジェクト: "
+
+ "unavailable"
+ "使えません"
+
+ "needs setup"
+ "準備が必要"
+
+ "%d working"
+ "%d 件作業中"
+
+ "No task here"
+ "ここにタスクはありません"
+
+ "No task %s"
+ "タスク %s はありません"
+
+ "No tasks"
+ "タスクがありません"
+
+ "kiAI: started %s"
+ "kiAI: %s を始めました"
+
+ "kiAI: stopped %s"
+ "kiAI: %s を止めました"
+
+ "kiAI: deleted %s"
+ "kiAI: %s を削除しました"
+
+ "kiAI: adopted %s as %s"
+ "kiAI: %s を %s として取り込みました"
+
+ "kiAI: no changes yet"
+ "kiAI: まだ変更はありません"
+
+ "Task %s has no worktree yet"
+ "タスク %s にはまだ worktree がありません"
+
+ "Copied %s"
+ "%s をコピーしました"
+
+ "No permission requests"
+ "確認待ちはありません"
+
+ "Answer: "
+ "答え: "
+
+ "The separator line is missing"
+ "区切りの行がありません"
+
+ "Nothing to send"
+ "送るものがありません"
+
+ "Write the goal below the separator"
+ "目標は区切りの下に書いてください"
+
+ "Discard this text? "
+ "この文を捨てますか？ "
+
+ "Comparison: "
+ "比較: "
+
+ "Prompt"
+ "依頼文"
+
+ "No file for %s"
+ "%s のファイルがありません"
+
+ "No record here"
+ "ここに記録はありません"
+
+ "Search memory: "
+ "記憶を探す: "
+
+ "Kind (empty for all): "
+ "種類（空ならすべて）: "
+
+ "Record: "
+ "記録: "
+
+ "Kind: "
+ "種類: "
+
+ "kiAI: %s proposed extension %s — review it in %s"
+ "kiAI: %s が拡張 %s を提案しました。%s で確かめてください"
+
+ "kiAI: loaded %s"
+ "kiAI: %s を読み込みました"
+
+ "kiAI: removed %s"
+ "kiAI: %s を外しました"
+
+ "Task: "
+ "タスク: "
+
+ "Nothing here"
+ "ここには何もありません"
+
+ "Not a connected project"
+ "つながっているプロジェクトではありません"
+
+ "%s is not waiting for you"
+ "%s はあなたを待っていません"
+
+ "Write the request below the separator"
+ "依頼は区切りの下に書いてください"
+
+ "Not a task"
+ "タスクではありません")
+
+(provide 'kiai-i18n-ja)
+;;; kiai-i18n-ja.el ends here
