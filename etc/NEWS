@@ -97,7 +97,6 @@ When the local model cannot run, a check of finished work runs the
 ':test' command itself.  Failing tests fail the check; passing tests
 give no verdict, since no one read the code.  [#60]
 
-
 ** Measuring
 
 +++
@@ -106,6 +105,7 @@ It starts a kernel with the pretend agent and times a call to the
 kernel, 'kiai status', and tasks made one at a time and eight at once.
 The README gives its figures, and those of Claude and Codex on one task
 with the local model checking their work.  [#59]
+
 
 * Changes in kiAI Emacs 0.5
 
