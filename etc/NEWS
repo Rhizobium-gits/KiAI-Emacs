@@ -100,7 +100,10 @@ When other work reached the base branch first and conflicts with a
 run's work, at the commit or at the merge, the run stopped.  kiAI now
 merges the base branch into the work, the implementer resolves the
 conflicts, and the work is checked, judged and merged again, 3 times
-at most.  The person's checkout is not left half merged.  [#83]
+at most.  That check is of the merge, what changed since the check that
+passed the work, by the agent that passed it when it can run: checked
+again from scratch by another agent, correct work had been failed.  The
+person's checkout is not left half merged.  [#83]
 
 ---
 *** A check is given the issue, not what an earlier check found.

@@ -1037,7 +1037,9 @@
  "Brought %s into the work, which had fallen behind"
  "已将 %s 并入落后的工作"
  "The work conflicts with %s, which moved on; %s resolves it (%s)"
- "工作与已更新的 %s 冲突；由 %s 解决（%s）")
+ "工作与已更新的 %s 冲突；由 %s 解决（%s）"
+ "it passed this work before"
+ "之前通过了这项工作")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

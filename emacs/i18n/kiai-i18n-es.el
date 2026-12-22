@@ -1038,7 +1038,9 @@
  "Brought %s into the work, which had fallen behind"
  "Se incorporó %s al trabajo, que se había quedado atrás"
  "The work conflicts with %s, which moved on; %s resolves it (%s)"
- "El trabajo choca con %s, que avanzó; %s lo resuelve (%s)")
+ "El trabajo choca con %s, que avanzó; %s lo resuelve (%s)"
+ "it passed this work before"
+ "ya aprobó este trabajo")
 
 (provide 'kiai-i18n-es)
 ;;; kiai-i18n-es.el ends here

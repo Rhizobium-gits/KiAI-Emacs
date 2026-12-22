@@ -1038,7 +1038,9 @@
  "Brought %s into the work, which had fallen behind"
  "%s wurde in die zurückgefallene Arbeit übernommen"
  "The work conflicts with %s, which moved on; %s resolves it (%s)"
- "Die Arbeit steht im Konflikt mit %s, das weiter ist; %s löst ihn (%s)")
+ "Die Arbeit steht im Konflikt mit %s, das weiter ist; %s löst ihn (%s)"
+ "it passed this work before"
+ "hat diese Arbeit schon geprüft und bestätigt")
 
 (provide 'kiai-i18n-de)
 ;;; kiai-i18n-de.el ends here

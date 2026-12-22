@@ -513,7 +513,7 @@ goal to a merged pull request without you:
 | Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check that let it through is posted on it as a review comment, and so is every later check |
 | Judge | A `judge` task, an agent in its own session, answers `MERGE: YES` or `MERGE: NO`, posted on the pull request too. A no becomes an issue and another round of fixes |
 | Merge | A squash merge; the branch is deleted |
-| Catch up | When other work reached the base branch first and conflicts with this work, at the commit or at the merge, kiAI merges the base branch into the work, in its worktree; the implementer resolves the conflicts, and the work is checked, judged and merged again, 3 times at most. Your checkout is never left half merged |
+| Catch up | When other work reached the base branch first and conflicts with this work, at the commit or at the merge, kiAI merges the base branch into the work, in its worktree; the implementer resolves the conflicts, and the merge is checked (by the agent whose check passed the work, when it can run), judged and merged, 3 times at most. Your checkout is never left half merged |
 
 ```elisp
 (:auto (:merge "ai"      ; "human": stop at the pull request, for you to merge

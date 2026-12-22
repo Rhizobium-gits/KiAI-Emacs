@@ -211,12 +211,12 @@
   "Non-nil if AGENT is a model on this computer."
   (equal (kiai-kernel--str (kiai-kernel--agent-spec agent) :builtin) "local"))
 
-(defun kiai-autopilot-pick (job &optional avoid)
+(defun kiai-autopilot-pick (job &optional avoid prefer)
   "Choose an agent for JOB: \"implement\", \"check\" or \"judge\".
 Prefer, in this order: an agent that can run now; one that is not
-full; for implementing, the one :roles names; for checking and
-judging, a model on this computer; not AVOID; the least busy.  Return
-\(AGENT . REASON), or nil when no agent can run."
+full; PREFER, if given; for implementing, the one :roles names; for
+checking and judging, a model on this computer; not AVOID; the least
+busy.  Return \(AGENT . REASON), or nil when no agent can run."
   (let* ((allowed (plist-get (kiai-autopilot-settings) :agents))
          (ready (cl-remove-if-not
                  (lambda (a) (and (plist-get a :available)
@@ -229,6 +229,7 @@ judging, a model on this computer; not AVOID; the least busy.  Return
          (score (lambda (name)
                   (let ((busy (kiai-autopilot--busy name)) (local (kiai-autopilot--local-p name)))
                     (+ (if (and local (>= busy slots)) 1000 0)
+                       (if (and prefer (equal name prefer)) -500 0)
                        (if (equal job "implement")
                            (if (equal name preferred) 0 20)
                          ;; The :verify agent first, among equals.
@@ -241,7 +242,8 @@ judging, a model on this computer; not AVOID; the least busy.  Return
     (when names
       (let* ((name (car names))
              (busy (kiai-autopilot--busy name))
-             (why (cond ((and (equal job "implement") (equal name preferred)) (kiai-t "named in :roles"))
+             (why (cond ((and prefer (equal name prefer)) (kiai-t "it passed this work before"))
+                        ((and (equal job "implement") (equal name preferred)) (kiai-t "named in :roles"))
                         ((and (not (equal job "implement")) (kiai-autopilot--local-p name))
                          (kiai-t "runs on this computer"))
                         (t (kiai-t "the least busy that can run")))))
@@ -406,7 +408,7 @@ the run goes on."
                     :issue "" :issues [] :task "" :checks [] :judge ""
                     :base "" :branch "" :worktree "" :pr "" :pr_number 0 :commit "" :body "" :shipped ""
                     :found_by "" :disputed :false
-                    :behind 0 :remix "" :pair :false :pair_verdicts (vector "" "") :pair_checks (vector "" "") :picker ""
+                    :behind 0 :caught_up :false :remix "" :pair :false :pair_verdicts (vector "" "") :pair_checks (vector "" "") :picker ""
                     :log [] :created (kiai-kernel--now))))
     (unless (member merge '("ai" "human")) (error "Merge is \"ai\" or \"human\", not %s" merge))
     (unless (or (string-empty-p agent) (kiai-kernel--agent-spec agent)) (error "No agent %s" agent))
@@ -532,10 +534,33 @@ The run records what checks of that work find (see
   (seq-find (lambda (c) (equal (plist-get c :parent) task))
             (reverse (delq nil (mapcar #'kiai-kernel--task (plist-get run :checks))))))
 
+(defun kiai-autopilot--caught-up (run)
+  "What RUN's work passed before it caught up with its base, or nil.
+A plist: :head, the commit that passed; :ref, what was merged into it;
+:check and :checker, the check that passed it; :files, the conflicts."
+  (let ((c (plist-get run :caught_up))) (and (consp c) c)))
+
+(defun kiai-autopilot--merge-note (tk up)
+  "The request to check a merge, after the work of TK caught up (UP)."
+  (format "This work passed the check of task %s, by %s. Since then, other work reached %s, and kiAI merged it into this work%s. Check that merge, not the whole work again: run the tests, and read what changed since that check (`git diff %s`). Both this work and what came from %s should still do what they did."
+          (plist-get up :check) (plist-get up :checker) (plist-get up :ref)
+          (if (string-empty-p (plist-get up :files)) ""
+            (format "; %s resolved the conflicts in %s" (plist-get tk :agent) (plist-get up :files)))
+          (plist-get up :head) (plist-get up :ref)))
+
 (defun kiai-autopilot--check (run tk &optional note)
   "Have the work of TK, the implementer of RUN, checked.
-NOTE, if given, ends the request to the verifier."
-  (let ((pick (kiai-autopilot-pick "check" (plist-get tk :agent))))
+NOTE, if given, ends the request to the verifier.  After the work
+caught up with its base, the check is of that merge, by the agent
+whose check passed the work when it can run."
+  (let* ((up (kiai-autopilot--caught-up run))
+         (pick (kiai-autopilot-pick "check" (plist-get tk :agent)
+                                    (and up (not (string-empty-p (plist-get up :checker)))
+                                         (plist-get up :checker)))))
+    (when (and up (null note))
+      (setq note (kiai-autopilot--merge-note tk up)))
+    ;; Once: a later check, after a fix, looks at the whole work again.
+    (plist-put run :caught_up :false)
     (if (null pick)
         (kiai-autopilot--wait-for-you run (kiai-t "No agent can check the work now"))
       ;; The check is given the issue, not the implementer's prompt: a
@@ -901,6 +926,12 @@ check, commit, judge, merge."
   (let ((n (1+ (or (plist-get run :behind) 0)))
         (wt (plist-get tk :worktree)))
     (plist-put run :behind n)
+    ;; What passed, so that the next check looks only at the merge.
+    (let ((passed (kiai-autopilot--last-check run (plist-get tk :id))))
+      (plist-put run :caught_up
+                 (list :head (or (kiai-kernel-git-rev wt "HEAD") "") :ref ref
+                       :check (or (plist-get passed :id) "") :checker (or (plist-get passed :agent) "")
+                       :files "")))
     (if (> n 3)
         (kiai-autopilot--wait-for-you run (kiai-t "The work keeps falling behind %s" ref))
       (let ((r (kiai-kernel--git wt "-c" "user.name=kiAI" "-c" "user.email=kiai@localhost"
@@ -916,6 +947,7 @@ check, commit, judge, merge."
                                                                                        "--diff-filter=U"))
                                                   "\n" t)
                                     ", ")))
+            (plist-put (kiai-autopilot--caught-up run) :files files)
             (plist-put run :step "work")
             (kiai-autopilot--log run (kiai-t "The work conflicts with %s, which moved on; %s resolves it (%s)"
                                              ref (plist-get tk :agent) files))

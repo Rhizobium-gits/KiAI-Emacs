@@ -1037,7 +1037,9 @@
  "Brought %s into the work, which had fallen behind"
  "遅れていた作業に %s を取り込みました"
  "The work conflicts with %s, which moved on; %s resolves it (%s)"
- "先へ進んだ %s と作業がぶつかりました。%s が解消します（%s）")
+ "先へ進んだ %s と作業がぶつかりました。%s が解消します（%s）"
+ "it passed this work before"
+ "この作業を前に通したもの")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

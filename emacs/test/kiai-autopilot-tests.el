@@ -432,6 +432,18 @@ again; the person's checkout is never left half merged."
                   (should (string-prefix-p "Merged into main" (car (last log)))))
                 (should (= moved 2))
                 (should (= (plist-get run :behind) 2))
+                ;; After each catch-up, the check is of the merge, by the
+                ;; agent whose check passed the work.
+                (let* ((checks (seq-filter (lambda (x) (equal (plist-get x :role) "verifier"))
+                                           (append (plist-get (kiai-rpc socket "state") :tasks) nil)))
+                       (merge (lambda (x) (string-search "Check that merge, not the whole work again" (plist-get x :prompt)))))
+                  (should (= 3 (length checks)))
+                  (should-not (funcall merge (car checks)))
+                  (should (cl-every merge (cdr checks)))
+                  (should (string-search (format "passed the check of task %s, by checker" (plist-get (car checks) :id))
+                                         (plist-get (nth 1 checks) :prompt)))
+                  (should (string-search "local resolved the conflicts in hello.txt" (plist-get (nth 1 checks) :prompt)))
+                  (should (cl-every (lambda (x) (equal (plist-get x :agent) "checker")) checks)))
                 (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt"))
                                "hello\nhi from main\nbye from main"))
                 ;; The checkout is clean, and on main.

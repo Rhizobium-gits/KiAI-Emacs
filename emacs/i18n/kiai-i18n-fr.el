@@ -1038,7 +1038,9 @@
  "Brought %s into the work, which had fallen behind"
  "%s a été intégré au travail, qui avait pris du retard"
  "The work conflicts with %s, which moved on; %s resolves it (%s)"
- "Le travail est en conflit avec %s, qui a avancé ; %s le résout (%s)")
+ "Le travail est en conflit avec %s, qui a avancé ; %s le résout (%s)"
+ "it passed this work before"
+ "elle a déjà validé ce travail")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

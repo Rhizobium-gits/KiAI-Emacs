@@ -1037,7 +1037,9 @@
  "Brought %s into the work, which had fallen behind"
  "뒤처진 작업에 %s를 가져왔습니다"
  "The work conflicts with %s, which moved on; %s resolves it (%s)"
- "앞서 나간 %s와 작업이 충돌합니다. %s가 해결합니다 (%s)")
+ "앞서 나간 %s와 작업이 충돌합니다. %s가 해결합니다 (%s)"
+ "it passed this work before"
+ "전에 이 작업을 통과시켰음")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here
