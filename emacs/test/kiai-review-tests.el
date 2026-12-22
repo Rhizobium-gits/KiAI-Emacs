@@ -150,7 +150,7 @@ a review, as a comment."
     (kiai-kernel--git repo "commit" "-qm" "Add hello")
     (setq head (kiai-kernel-git-head repo))
     (kiai-kernel--git repo "push" "-q" "origin" "feature/hello" "HEAD:refs/pull/5/head" "HEAD:refs/pull/6/head"
-                        "HEAD:refs/pull/7/head")
+                        "HEAD:refs/pull/7/head" "HEAD:refs/pull/8/head")
     (kiai-kernel--git repo "switch" "-q" "main")
     (kiai-kernel--git repo "branch" "-q" "-D" "feature/hello")
     (kiai-kernel--git repo "update-ref" "-d" "refs/remotes/origin/feature/hello")
@@ -164,6 +164,9 @@ a review, as a comment."
                              :baseRefName "main" :headRefName "feature/hello" :isDraft :false)
                        (list :number 7 :title "plan-review: add hello" :body "The same."
                              :url "https://github.com/example/project/pull/7" :headRefOid head
+                             :baseRefName "main" :headRefName "feature/hello" :isDraft :false)
+                       (list :number 8 :title "long-review: add hello" :body "The same."
+                             :url "https://github.com/example/project/pull/8" :headRefOid head
                              :baseRefName "main" :headRefName "feature/hello" :isDraft :false)))))
     (with-temp-file (expand-file-name "m.gguf" home))
     (make-directory (expand-file-name ".kiai" repo))
@@ -270,10 +273,20 @@ a review, as a comment."
                   (should (equal (seq-take (append (plist-get post :args) nil) 3) '("pr" "review" "7")))
                   (should (string-match-p "\\`### Review: looks good\n\nTests run by kiAI (`cat hello.txt`): passed in [0-9.]+ s\\.\n\nREVIEW: LOOKS GOOD\n"
                                           (plist-get post :body))))
+                ;; A review longer than a task keeps: its verdict at the start
+                ;; and its end are kept, and posted; its middle is left out.
+                (let* ((long (funcall wait (plist-get (kiai-rpc socket "review.start" (list :number 8)) :id)))
+                       (body (plist-get (car (last (funcall calls))) :body)))
+                  (should (equal (plist-get long :status) "posted"))
+                  (should (equal (plist-get long :verdict) "changes"))
+                  (should (string-search "\n\nREVIEW: CHANGES SUGGESTED\n- Point 1: " body))
+                  (should (string-match-p "why\\.\n\n…\n\n- Point [0-9]+: hello" body))
+                  (should (string-search "- Point 450: hello.txt could say who it greets, and why.\nThat is all." body))
+                  (should-not (string-search "- Point 100: " body)))
                 (should (string-search "number of a pull request"
                                        (condition-case e (progn (kiai-rpc socket "review.start" (list :number 0)) "")
                                          (error (error-message-string e)))))
-                (should (= 4 (length (kiai-rpc socket "review.list")))))
+                (should (= 5 (length (kiai-rpc socket "review.list")))))
             (kiai-rpc socket "shutdown")
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
