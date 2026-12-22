@@ -40,6 +40,11 @@ sends the old address on.  [#69]
 ** Command line
 
 ---
+*** The settings template says what ':test' is for.
+'kiai up' writes it as the project's tests, run by comparisons, checks,
+reviews and 'kiai auto', not by comparisons only.  [#73]
+
+---
 *** 'kiai call' shows false and null as the kernel sent them.
 It used to print both as {}, and sent a false in its own parameters as
 {}.  With 'kiai-json-as-is' bound, 'kiai-json-read' keeps them as

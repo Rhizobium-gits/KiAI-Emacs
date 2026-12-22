@@ -392,7 +392,7 @@ kiai brain "天然酵母 温度"
 設定は `~/.kiai/config.eld` か `<repo>/.kiai/config.eld` に、Emacs Lisp の plist で書きます。書いた項目だけが既定の値に重なります（後のファイルが優先）。
 
 ```elisp
-(:test "python3 -m unittest -q"     ; 比較で各 worktree に走らせる
+(:test "python3 -m unittest -q"     ; 試験。比較・確認・レビュー・kiai auto で使う
  :max-parallel 4                     ; 同時に動かすタスクの数
  :roles (:architect "claude" :implementer "codex"
          :researcher "gemini" :reviewer "claude")

@@ -748,7 +748,7 @@ Emacs loads it only when the human says so."
 (defconst kiai-kernel--config-template ";; kiAI settings for this project, merged over ~/.kiai/config.eld.
 ;; An Emacs Lisp plist: remove the ;; in front of what you use.
 (
- ;; :test \"make check\"     ; run in each worktree by comparisons
+ ;; :test \"make check\"     ; the project's tests: run by comparisons, checks, reviews and kiai auto
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify \"auto\"          ; who checks finished work: auto (the model on this computer), an agent, or off
