@@ -29,7 +29,8 @@ text.  "loop-check" makes it call `memory_search` until kiAI refuses;
 "record-check" makes it record a new note with `memory_add` each time,
 until kiAI refuses.
 "claim-check" makes it `claim` work before it writes; a verifier (the
-role kiAI gives it) runs `echo tests-ok` and answers "VERDICT: FAIL".
+role kiAI gives it) tries `ls -la`, runs `echo tests-ok` and answers
+"VERDICT: FAIL".
 The last request body is kept in FAKE_LLAMA_LOG, if that is set.
 """
 
@@ -72,6 +73,8 @@ def answer(messages):
                 chunk(finish="stop")]
     if "Role: **verifier**" in first:
         if tools_done == 0:
+            return tool_call("run", json.dumps({"command": "ls -la"}), len(messages))
+        if tools_done == 1:
             return tool_call("run", json.dumps({"command": "echo tests-ok"}), len(messages))
         return [chunk({"role": "assistant", "content": "VERDICT: FAIL\nhello.txt has no test."}), chunk(finish="stop")]
     if "claim-check" in first and tools_done == 0:

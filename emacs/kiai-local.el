@@ -700,6 +700,10 @@ CONN is the local agent, SID the session id, TASK the task id."
         (plist-put s :banned (cons name (plist-get s :banned)))
         (funcall reply 'skipped (format "Not run: %s gave the same result %d times in a row, so it is no longer among your tools for this task. Go on with the task."
                                    name (cdr streak))))
+       ((and (equal name "run") (kiai-local--checker-p task)
+             (not (kiai-local--no-asking-p (kiai-kernel--str a :command))))
+        ;; A check never waits for a person: it runs what needs no asking.
+        (funcall reply nil (kiai-local--checker-refusal)))
        ((equal name "run")
         (kiai-local--with-permission
          conn sid s id title a
@@ -732,6 +736,19 @@ but not with options that write a file or run a program."
     (or (and (not (string-empty-p test)) (equal c test))
         (and (string-match-p kiai-local--reading-git c)
              (not (string-match-p "--output\\|--ext-diff" c))))))
+
+(defun kiai-local--checker-p (task)
+  "Non-nil if TASK is a check or a judgment, which must not wait for a person."
+  (member (plist-get (kiai-kernel--task task) :role) '("verifier" "judge")))
+
+(defun kiai-local--checker-refusal ()
+  "Return what a check is told when a command would need asking."
+  (let ((test (string-trim (kiai-kernel--str kiai-kernel--config :test))))
+    (concat "Not run: a check runs only "
+            (if (string-empty-p test) "" (format "the project's test command, `%s`, and " test))
+            "git diff, log, show and status, without asking anyone. Use those"
+            (if (string-empty-p test) " and read the files" "")
+            ".")))
 
 (defun kiai-local--with-permission (conn sid s tool-id title a callback)
   "Ask before running A, then call CALLBACK with t or nil.

@@ -301,7 +301,8 @@ When a task of Claude, Codex or Gemini ends with changes, kiAI starts a check
 of it: a `verifier` task for the local agent, on top of the task's branch. The
 verifier runs the project's `:test` command and reads the diff (neither asks:
 you wrote the one, and git commands that only read are safe), records each problem as an `issue` in the memory, and changes
-nothing; it cannot write files. Its verdict shows in the task's `Check:` field,
+nothing: it cannot write files, and any other command is refused at once, so
+a check never waits for you. Its verdict shows in the task's `Check:` field,
 and you are told when it found problems. Checking on your Mac spends no cloud
 tokens; who fixes what it found is up to you.
 

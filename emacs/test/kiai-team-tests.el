@@ -166,7 +166,13 @@ whose verdict lands on the task; a claim made by a task ends with it."
                 (let ((tk (funcall get id)))
                   (should (equal (plist-get tk :check) "fail"))
                   (should (equal (plist-get tk :checked_by) (plist-get check :id))))
-                (should (equal (plist-get (car (funcall tools (plist-get check :id))) :text) "echo tests-ok"))
+                ;; Anything else is refused at once: a check never waits for a person.
+                (let ((ran (funcall tools (plist-get check :id))))
+                  (should (equal (plist-get (nth 0 ran) :text) "ls -la"))
+                  (should (string-prefix-p "Not run: a check runs only the project's test command, `echo tests-ok`"
+                                           (plist-get (nth 0 ran) :detail)))
+                  (should (equal (plist-get (nth 1 ran) :text) "echo tests-ok"))
+                  (should (equal (plist-get (nth 1 ran) :status) "completed")))
                 (should (cl-some (lambda (n) (string-search "found problems" (plist-get n :text)))
                                  (plist-get (kiai-rpc socket "state") :notices)))
                 ;; What the verifier was given: its role, the claims, no tools that write.
