@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download — kiAI Emacs</title>
+<link rel="stylesheet" href="style.css">
+<link rel="alternate" hreflang="ja" href="ja/download.html">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="name" href="index.html">kiAI Emacs</a><span class="tagline">An Emacs for working with AI agents</span><a class="lang" href="ja/download.html">日本語</a></div></header>
+<nav class="tabs"><div class="wrap"><a href="index.html">Home</a><a href="download.html" class="here">Download</a><a href="commands.html">Commands</a><a href="news.html">News</a><a href="https://github.com/Rhizobium-gits/kiai-emacs">Source</a></div></nav>
+<main class="wrap">
+<h1>Download</h1>
+<section class="step">
+<h2><span class="n">Step 1</span> What you need</h2>
+<ul><li>macOS. The Emacs Lisp does not need the app (see <a href="#try-it-without-installing">Try it without installing</a>), but only macOS has been tested.</li><li>GNU Emacs 30 from <a href="https://emacsformacosx.com">emacsformacosx.com</a>, in <code>/Applications/Emacs.app</code> (tested with 30.2)</li><li>Git</li><li>At least one agent:<ul><li><strong>Claude:</strong> Node.js, and the ACP adapter installed with <code>npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp</code>. It uses your Claude Code login.</li><li><strong>Codex:</strong> the Codex CLI, logged in (the one bundled with ChatGPT.app, or <code>npm i -g @openai/codex</code>).</li><li><strong>Gemini:</strong> the Gemini CLI; run <code>gemini</code> once in a terminal to log in.</li><li><strong>Local:</strong> llama.cpp (<code>brew install llama.cpp</code>) and a GGUF model in <code>~/.kiai/models/</code> (see <a href="https://github.com/Rhizobium-gits/kiai-emacs#local-model">Local model</a>).</li></ul></li></ul>
+</section>
+<section class="step">
+<h2><span class="n">Step 2</span> Build and install the app</h2>
+<pre><code>git clone https://github.com/Rhizobium-gits/kiai-emacs ~/kiai-emacs
+cd ~/kiai-emacs
+scripts/make-app.sh --install</code></pre>
+<p>This builds <code>kiAI Emacs.app</code> from your <code>/Applications/Emacs.app</code> and puts it in <code>/Applications</code> (or <code>~/Applications</code> if <code>/Applications</code> is not writable). Emacs itself is not modified, and keeps its icon.</p>
+<p>The app is signed for this Mac only and is not notarized. If macOS will not open it, choose <em>Open Anyway</em> in System Settings → Privacy &amp; Security.</p>
+<p>To use the <code>kiai</code> command from a terminal, link it into a directory on your <code>PATH</code>:</p>
+<pre><code>ln -s &quot;/Applications/kiAI Emacs.app/Contents/MacOS/bin/kiai&quot; /opt/homebrew/bin/kiai
+kiai doctor      # checks git, the editor and each agent</code></pre>
+<p><code>scripts/make-app.sh --dev</code> builds an app that reads the Emacs Lisp from your checkout instead of a copy, so edits show on the next start.</p>
+</section>
+<section class="other">
+<h2>Other ways</h2>
+<h3 id="try-it-without-installing">Try it without installing</h3>
+<pre><code>emacs --init-directory ~/kiai-emacs/emacs</code></pre>
+<h3 id="only-the-agents-in-your-own-emacs">Only the agents, in your own Emacs</h3>
+<pre><code>;; ~/.emacs
+(add-to-list 'load-path &quot;~/kiai-emacs/emacs&quot;)
+(autoload 'kiai &quot;kiai&quot; nil t)
+(autoload 'kiai-command-map &quot;kiai&quot; nil t 'keymap)
+(keymap-global-set &quot;C-c k&quot; 'kiai-command-map)</code></pre>
+</section>
+</main>
+<footer><div class="wrap"><p>Copyright © 2026 Auralune. kiAI Emacs is free software: GNU GPL, version 3 or later. It is a distribution of GNU Emacs, not part of the GNU Project.</p><p>This site is written by site/build.el, in Emacs Lisp.</p></div></footer>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kiAI Emacs — AI エージェントと働くための Emacs</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" hreflang="en" href="../index.html">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="name" href="../ja/index.html">kiAI Emacs</a><span class="tagline">AI エージェントと働くための Emacs</span><a class="lang" href="../index.html">English</a></div></header>
+<nav class="tabs"><div class="wrap"><a href="../ja/index.html" class="here">ホーム</a><a href="../ja/download.html">入手</a><a href="../ja/commands.html">コマンド</a><a href="../ja/news.html">変更点</a><a href="https://github.com/Rhizobium-gits/kiai-emacs">ソース</a></div></nav>
+<main class="wrap">
+<div class="lead">
+<section class="intro">
+<h1>はじめに</h1>
+<p>kiAI Emacs は GNU Emacs のディストリビューションです（Doom Emacs や Spacemacs と同じ種類）。人と複数の AI エージェント（Claude・Codex・Gemini など）が、同じプロジェクトを分担して進めるためのものです。</p>
+<ul><li><strong>見た目と操作は GNU Emacs と同じです。</strong> 起動画面・配色・書体・ツールバー・キーは GNU Emacs のままです。kiAI が足すのは <code>C-c k</code> の下のコマンドと、メニューバーの Tools → kiAI だけです。</li><li><strong>書かれている言語も Emacs と同じです。</strong> すべて Emacs Lisp で、エージェントを動かすカーネルも Emacs Lisp です。ほかに macOS のアプリを起動するための小さな C のプログラムが 1 つあります。Emacs 本体には手を加えません。</li></ul>
+<p>エージェントには ACP（Agent Client Protocol）でつなぎます。タスクごとに専用の git worktree を渡し、決めたことや結果を「記憶」に残して、次のエージェントへ引き継ぎます。</p>
+</section>
+<aside class="get">
+<p class="version">版 0.4.0</p>
+<p><a class="button" href="download.html">kiAI Emacs を入れる</a></p>
+<p><a href="../kiai-emacs-commands-ja.pdf">コマンド一覧（PDF）</a></p>
+<p><a href="news.html">変更点</a></p>
+<p class="needs">macOS・GNU Emacs 30・Git が要ります。</p>
+</aside>
+</div>
+<figure><img src="../screenshot.png" alt="kiAI Emacs：プロジェクトのボードと、同じ依頼に対する Claude と Codex の比較"><figcaption>kiAI Emacs：プロジェクトのボードと、同じ依頼に対する Claude と Codex の比較</figcaption></figure>
+<section class="features">
+<h2>できること</h2>
+<table><thead><tr><th>機能</th><th>中身</th></tr></thead><tbody><tr><td>計画</td><td>目標から「設計 → 実装 → レビュー」などのタスクを作り、順につなぐ。前のタスクのブランチと最終報告が次へ渡る。分担そのものを統括役（lead）に任せることもできる</td></tr><tr><td>タスク</td><td>1 つの仕事を 1 体のエージェントへ渡す。タスクごとに worktree とブランチ <code>kiai/&lt;id&gt;-…</code> ができ、1 往復ごとに自動でコミットされる（試験やビルドが新しく残す <code>__pycache__/</code>・<code>node_modules/</code> などは入れない。<code>:artifacts</code> で変えられる）。終わったら今のブランチへ squash で取り込める</td></tr><tr><td>比較</td><td>同じ依頼を複数のエージェントへ。各 worktree で確認コマンド（設定の <code>:test</code>）を走らせ、結果を並べる。比較の結果は「実験」として記憶に残る</td></tr><tr><td>記憶</td><td>判断（理由つき）・課題・実験・調査・メモを、<code>.kiai/memory/&lt;種類&gt;/&lt;ID&gt;.md</code> に 1 件 1 ファイルで保存する。コードと一緒にコミットできる。エージェントは作業中に自分で検索し、記録する</td></tr><tr><td>許可</td><td>エージェントが許可を求めると、印 <code>●</code> と通知で知らせる。<code>y</code> で選択肢（許可・常に許可・拒否）から選ぶ。設定で <code>:permissions &quot;allow&quot;</code> にすると自動で許可</td></tr><tr><td>拡張</td><td><code>.kiai/ext/*.el</code>。エージェントも提案できる（下）</td></tr><tr><td>確認</td><td>エージェントのタスクが変更を出して終わると、この Mac のモデルに別のタスクで試験と差分の確認を頼み、モデルが判定をタスクに付ける。クラウドのトークンを使わない（下）</td></tr><tr><td>宣言</td><td>エージェント・人・kiAI の外の AI が「これをやる」を <code>.kiai/claims.md</code> に残し、同じ仕事を二重にしない（下）</td></tr><tr><td>自動運転</td><td><code>kiai auto &quot;目標&quot;</code> で、issue・作業・確認と直し・コミット・プルリクエスト・判定・squash マージまで。各段は手のあいた向いているエージェントへ（下）</td></tr><tr><td>プルリクエストのレビュー</td><td><code>kiai review 番号</code> で、誰が出したプルリクエストでもエージェントがレビューし、そこにコメントする。自動運転の確認と判定もプルリクエストに載る。新しいものを裏でレビューすることもできる（下）</td></tr></tbody></table>
+</section>
+</main>
+<footer><div class="wrap"><p>Copyright © 2026 Auralune. kiAI Emacs はフリーソフトウェアです（GNU GPL 第 3 版以降）。GNU Emacs のディストリビューションで、GNU プロジェクトの一部ではありません。</p><p>このサイトは site/build.el（Emacs Lisp）が書いています。</p></div></footer>
+</body>
+</html>
