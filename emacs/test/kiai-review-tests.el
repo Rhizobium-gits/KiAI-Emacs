@@ -100,6 +100,8 @@ files past it are named."
   "kiAI runs the project's tests for a review, and says how they went:
 passed, failed with the end of what they printed, or none set."
   (let* ((dir (make-temp-file "kiai-rt-tests-" t))
+         (pass "git --version")
+         (fail (if (eq system-type 'windows-nt) "echo broke& exit 3" "echo broke; exit 3"))
          (got nil)
          (run (lambda (test)
                 (setq got nil)
@@ -108,9 +110,10 @@ passed, failed with the end of what they printed, or none set."
                 (with-timeout (10 (error "the tests did not end"))
                   (while (null got) (accept-process-output nil 0.05)))
                 got)))
-    (should (string-match-p "\\`Tests run by kiAI (`true`): passed in [0-9.]+ s\\.\\'" (funcall run "true")))
-    (let ((text (funcall run "echo broke; exit 3")))
-      (should (string-prefix-p "Tests run by kiAI (`echo broke; exit 3`): failed (exit 3) in " text))
+    (should (string-match-p (format "\\`Tests run by kiAI (`%s`): passed in [0-9.]+ s\\.\\'" (regexp-quote pass))
+                            (funcall run pass)))
+    (let ((text (funcall run fail)))
+      (should (string-prefix-p (format "Tests run by kiAI (`%s`): failed (exit 3) in " fail) text))
       (should (string-suffix-p "\n\n```\nbroke\n```" text)))
     (should (equal (funcall run nil)
                    "No test command is set (`:test` in .kiai/config.eld), so kiAI ran no tests."))))

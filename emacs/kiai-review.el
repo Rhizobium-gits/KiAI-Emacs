@@ -184,7 +184,7 @@ as kiAI saw them, not as the reviewer said."
             (buf (generate-new-buffer " *kiai-review-test*"))
             (default-directory (file-name-as-directory dir)))
         (make-process
-         :name "kiai-review-test" :buffer buf :command (list "/bin/zsh" "-lc" test)
+         :name "kiai-review-test" :buffer buf :command (kiai-shell-args test t)
          :connection-type 'pipe :noquery t
          :sentinel (lambda (p _e)
                      (unless (process-live-p p)

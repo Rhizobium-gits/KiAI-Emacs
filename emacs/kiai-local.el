@@ -144,16 +144,15 @@ is still loading its model answers, but is not ready."
   "Start the server of S in the background, apart from this kernel."
   (let ((log (expand-file-name "logs/llama-server.log" (kiai-home)))
         (pid (kiai-local--run-file "llama-server.pid")))
-    (make-directory (file-name-directory log) t)
     (make-directory (file-name-directory pid) t)
     (with-temp-file (kiai-local--run-file "llama-server.starting") (insert (format "%d" (float-time))))
     ;; A start is a use: a kernel of an older kiAI, which knows no
     ;; starting lock, then does not stop the server as it loads.
     (kiai-local--touch)
-    (call-process "/bin/sh" nil 0 nil "-c"
-                  (format "trap '' HUP PIPE; nohup %s >%s 2>&1 </dev/null & echo $! >%s"
-                          (mapconcat #'shell-quote-argument (kiai-local--server-command s) " ")
-                          (shell-quote-argument log) (shell-quote-argument pid)))))
+    ;; The log holds this start only, so that its errors are the ones to read.
+    (ignore-errors (delete-file log))
+    (let ((command (kiai-local--server-command s)))
+      (kiai-spawn-detached (car command) (cdr command) log pid))))
 
 (defun kiai-local-ensure-server (callback)
   "Make sure the server answers; call CALLBACK with nil, or an error text."
@@ -428,7 +427,7 @@ They are the same as the other agents get.")
          (default-directory (file-name-as-directory cwd))
          (proc (make-process
                 :name "kiai-local-run" :noquery t :connection-type 'pipe :coding 'utf-8-unix
-                :command (list "/bin/sh" "-c" command)
+                :command (kiai-shell-args command)
                 :filter (lambda (_p x) (when (< (length out) limit) (setq out (concat out x))))
                 :sentinel (lambda (p _e)
                             (unless (process-live-p p)

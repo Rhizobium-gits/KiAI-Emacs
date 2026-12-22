@@ -59,6 +59,8 @@
 (defvar kiai-kernel--socket nil)
 (defvar kiai-kernel--run-dir nil)
 (defvar kiai-kernel--server nil "The listening socket process.")
+(defvar kiai-kernel--secret nil
+  "When the kernel listens on TCP, what a connection must say first.")
 (defvar kiai-kernel--subscribers nil "Connections that receive events.")
 (defvar kiai-kernel--config nil)
 (defvar kiai-kernel--config-errors nil)
@@ -149,11 +151,16 @@
 
 (defun kiai-kernel--augment-path ()
   "Make sure programs started from a GUI still find node, git, claude, gemini..."
-  (let ((parts (split-string (or (getenv "PATH") "") ":" t)))
-    (dolist (extra (list "/opt/homebrew/bin" "/usr/local/bin" (expand-file-name "~/.local/bin")
-                         (expand-file-name "~/.cargo/bin") "/usr/bin" "/bin"))
-      (unless (member extra parts) (setq parts (append parts (list extra)))))
-    (setenv "PATH" (string-join parts ":"))
+  (let ((parts (split-string (or (getenv "PATH") "") path-separator t)))
+    (dolist (extra (if (eq system-type 'windows-nt)
+                       ;; npm puts claude, codex and gemini here.
+                       (list (and (getenv "APPDATA") (expand-file-name "npm" (getenv "APPDATA")))
+                             (expand-file-name "~/.local/bin") (expand-file-name "~/.cargo/bin"))
+                     (list "/opt/homebrew/bin" "/usr/local/bin" (expand-file-name "~/.local/bin")
+                           (expand-file-name "~/.cargo/bin") "/usr/bin" "/bin")))
+      (when (and extra (not (member extra parts)))
+        (setq parts (append parts (list extra)))))
+    (setenv "PATH" (string-join parts path-separator))
     (setq exec-path (append parts (list exec-directory)))))
 
 (defun kiai-kernel--which (cmd)
@@ -1872,7 +1879,7 @@ Call CALLBACK with nil, or with the error."
                     (default-directory (file-name-as-directory wt))
                     (i i) (r r))
                 (make-process
-                 :name "kiai-test" :buffer buf :command (list "/bin/zsh" "-lc" test)
+                 :name "kiai-test" :buffer buf :command (kiai-shell-args test t)
                  :connection-type 'pipe :noquery t
                  :sentinel (lambda (p _e)
                              (unless (process-live-p p)
@@ -2199,8 +2206,22 @@ Call CALLBACK with nil, or with the error."
     (while (setq nl (string-search "\n" buf start))
       (let ((line (substring buf start nl)))
         (setq start (1+ nl))
-        (unless (string-blank-p line) (kiai-kernel--client-line proc line))))
-    (process-put proc 'kiai-partial (substring buf start))))
+        (cond ((string-blank-p line))
+              ((or (null kiai-kernel--secret) (process-get proc 'kiai-ok))
+               (kiai-kernel--client-line proc line))
+              (t (kiai-kernel--hello proc line)))))
+    (when (process-live-p proc)
+      (process-put proc 'kiai-partial (substring buf start)))))
+
+(defun kiai-kernel--hello (proc line)
+  "Let PROC in if LINE gives the secret; hang up on it otherwise.
+On TCP, any program on this computer can connect: only one that could
+read the socket file knows the secret."
+  (let ((msg (ignore-errors (kiai-json-read line))))
+    (if (and (equal (kiai-kernel--str msg :method) "hello")
+             (equal (kiai-kernel--str (plist-get msg :params) :secret) kiai-kernel--secret))
+        (process-put proc 'kiai-ok t)
+      (delete-process proc))))
 
 (defun kiai-kernel--client-sentinel (proc _event)
   (unless (process-live-p proc)
@@ -2211,11 +2232,20 @@ Call CALLBACK with nil, or with the error."
   (when (kiai-socket-live-p kiai-kernel--socket)
     (error "a kernel is already running for %s" kiai-kernel-root))
   (when (file-exists-p kiai-kernel--socket) (delete-file kiai-kernel--socket))
-  (setq kiai-kernel--server
-        (make-network-process :name "kiai-kernel" :server t :family 'local
-                              :service kiai-kernel--socket :coding 'utf-8-unix :noquery t
-                              :filter #'kiai-kernel--client-filter
-                              :sentinel #'kiai-kernel--client-sentinel)))
+  (let ((common (list :name "kiai-kernel" :server t :coding 'utf-8-unix :noquery t
+                      :filter #'kiai-kernel--client-filter
+                      :sentinel #'kiai-kernel--client-sentinel)))
+    (if (kiai-unix-sockets-p)
+        (setq kiai-kernel--server
+              (apply #'make-network-process :family 'local :service kiai-kernel--socket common))
+      ;; No Unix-domain sockets here: a port that the system picks, on
+      ;; this computer only.  The socket file says where, and the secret.
+      (setq kiai-kernel--server
+            (apply #'make-network-process :family 'ipv4 :host "127.0.0.1" :service t common)
+            kiai-kernel--secret (kiai-tcp-secret))
+      (kiai-write-private-file
+       kiai-kernel--socket
+       (format "kiai-tcp %d %s\n" (process-contact kiai-kernel--server :service) kiai-kernel--secret)))))
 
 (defun kiai-kernel--cleanup ()
   "On exit: remove the socket and take the agents down too."

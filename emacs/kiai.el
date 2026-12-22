@@ -286,9 +286,9 @@ With ASYNC, return at once and take in the kernel's state when it comes."
   (or (cdr (assoc root kiai--conns))
       (let* ((conn (kiai--conn-create :root root :socket socket
                                        :name (file-name-nondirectory root)))
-             (proc (make-network-process
-                    :name (format "kiai<%s>" (kiai--conn-name conn))
-                    :family 'local :service socket :coding 'utf-8-unix
+             (proc (kiai-open-connection
+                    socket (format "kiai<%s>" (kiai--conn-name conn))
+                    :coding 'utf-8-unix
                     :noquery t :filter #'kiai--filter :sentinel #'kiai--sentinel))
              (ready (lambda (snapshot)
                       (kiai--apply-snapshot conn snapshot)
@@ -669,6 +669,10 @@ in another app; t: always; nil: never."
 KIND is blocked, done or failed."
   :type 'function)
 
+(defvar kiai--w32-note nil "The notification shown now on MS-Windows.")
+(declare-function w32-notification-notify "w32fns.c")
+(declare-function w32-notification-close "w32fns.c")
+
 (defun kiai-notify-system (title body kind)
   "Show TITLE and BODY as a system notification, without waiting for it."
   (let ((sound (or (cdr (assq kind kiai-notify-sounds)) "")))
@@ -685,6 +689,17 @@ KIND is blocked, done or failed."
                        "-e" "end if"
                        "-e" "end run"
                        title (truncate-string-to-width body 200 nil nil "…") sound)))
+     ((and (eq system-type 'windows-nt) (fboundp 'w32-notification-notify) (display-graphic-p))
+      ;; One balloon at a time in the notification area; it goes after a while.
+      (ignore-errors
+        (when kiai--w32-note (w32-notification-close kiai--w32-note))
+        (let ((id (w32-notification-notify :title (concat "kiAI Emacs: " title)
+                                           :body (truncate-string-to-width body 200 nil nil "…"))))
+          (setq kiai--w32-note id)
+          (run-at-time 15 nil (lambda ()
+                                (when (eq kiai--w32-note id)
+                                  (ignore-errors (w32-notification-close id))
+                                  (setq kiai--w32-note nil)))))))
      ((and (require 'notifications nil t) (fboundp 'notifications-notify))
       (ignore-errors (notifications-notify :title (concat "kiAI Emacs: " title) :body body)))
      (t (message "kiAI: %s — %s" title body)))))

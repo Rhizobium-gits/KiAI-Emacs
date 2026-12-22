@@ -70,9 +70,9 @@ the model on this Mac; busy, full and checked agents give way."
          (kiai-kernel--config
           (kiai-kernel--merge (kiai-kernel-default-config)
                               (list :roles '(:implementer "cloud")
-                                    :local (list :model (expand-file-name "m.gguf" home) :server "sh")
+                                    :local (list :model (expand-file-name "m.gguf" home) :server "git")
                                     ;; A stand-in for a cloud agent: any program that exists.
-                                    :agents '(:cloud (:command "sh") :checker (:builtin "local"))
+                                    :agents '(:cloud (:command "git") :checker (:builtin "local"))
                                     :auto '(:agents ("local" "cloud" "checker")))))
          (kiai-kernel--tasks nil))
     (with-temp-file (expand-file-name "m.gguf" home))
