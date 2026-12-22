@@ -952,7 +952,13 @@
  "让智能体审查拉取请求并发表评论"
 
  "The review %s gave no verdict, so nothing was posted"
- "审查 %s 没有给出结论，所以没有发布任何内容")
+ "审查 %s 没有给出结论，所以没有发布任何内容"
+
+ "Problems in %s: %s"
+ "%s 中的问题：%s"
+
+ "The fix changed nothing; asking again, with the implementer's answer"
+ "修复没有带来任何更改；附上负责实现的智能体的回答，再问一次")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

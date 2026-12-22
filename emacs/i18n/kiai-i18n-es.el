@@ -953,7 +953,13 @@
  "Pide a un agente que revise una pull request y la comente"
 
  "The review %s gave no verdict, so nothing was posted"
- "La revisión %s no dio veredicto, así que no se publicó nada")
+ "La revisión %s no dio veredicto, así que no se publicó nada"
+
+ "Problems in %s: %s"
+ "Problemas en %s: %s"
+
+ "The fix changed nothing; asking again, with the implementer's answer"
+ "La corrección no cambió nada; se pregunta de nuevo, con la respuesta del agente de implementación")
 
 (provide 'kiai-i18n-es)
 ;;; kiai-i18n-es.el ends here

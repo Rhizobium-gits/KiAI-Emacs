@@ -952,7 +952,13 @@
  "에이전트에게 풀 리퀘스트를 리뷰하고 댓글을 달게 합니다"
 
  "The review %s gave no verdict, so nothing was posted"
- "리뷰 %s이(가) 판정을 내리지 않아 아무것도 올리지 않았습니다")
+ "리뷰 %s이(가) 판정을 내리지 않아 아무것도 올리지 않았습니다"
+
+ "Problems in %s: %s"
+ "%s의 문제: %s"
+
+ "The fix changed nothing; asking again, with the implementer's answer"
+ "수정으로 바뀐 것이 없습니다. 구현 에이전트의 답을 붙여 다시 묻습니다")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

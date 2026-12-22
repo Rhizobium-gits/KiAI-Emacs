@@ -358,6 +358,7 @@ the run goes on."
                     :merge merge :agent agent :github (if (kiai-autopilot--github-p) t :false)
                     :issue "" :issues [] :task "" :checks [] :judge ""
                     :base "" :branch "" :worktree "" :pr "" :pr_number 0 :commit "" :body "" :shipped ""
+                    :found_by "" :disputed :false
                     :log [] :created (kiai-kernel--now))))
     (unless (member merge '("ai" "human")) (error "Merge is \"ai\" or \"human\", not %s" merge))
     (unless (or (string-empty-p agent) (kiai-kernel--agent-spec agent)) (error "No agent %s" agent))
@@ -430,6 +431,15 @@ the run goes on."
         (plist-put run :step "work")
         (kiai-autopilot--log run (kiai-t "Implementing: %s" (cdr pick)))))))
 
+(defun kiai-autopilot--owns-task-p (id)
+  "Non-nil if a running autopilot run waits on the work of task ID.
+The run records what checks of that work find (see
+`kiai-team-own-check-functions')."
+  (cl-some (lambda (r) (and (equal (plist-get r :status) "running") (equal (plist-get r :task) id)))
+           kiai-autopilot--runs))
+
+(add-hook 'kiai-team-own-check-functions #'kiai-autopilot--owns-task-p)
+
 (defun kiai-autopilot-task-ended (id)
   "Move on the run that waited for task ID, if any."
   (let ((run (cl-find-if
@@ -458,15 +468,36 @@ the run goes on."
      ((= 0 (kiai-kernel--num (plist-get tk :diffstat) :files))
       (kiai-autopilot--wait-for-you run (kiai-t "The implementer changed nothing")))
      ((and last (equal (plist-get last :base) head))
-      (kiai-autopilot--wait-for-you run (kiai-t "The fix changed nothing")))
-     (t
-      (let ((pick (kiai-autopilot-pick "check" (plist-get tk :agent))))
-        (if (null pick)
-            (kiai-autopilot--wait-for-you run (kiai-t "No agent can check the work now"))
-          (let ((ck (kiai-team-verify (plist-get tk :id) (car pick))))
-            (kiai-autopilot--push run :checks (plist-get ck :id))
-            (plist-put run :step "check")
-            (kiai-autopilot--log run (kiai-t "Checking: %s" (cdr pick))))))))))
+      (if (eq (plist-get run :disputed) t)
+          (kiai-autopilot--wait-for-you run (kiai-t "The fix changed nothing"))
+        (kiai-autopilot--dispute run tk)))
+     (t (kiai-autopilot--check run tk)))))
+
+(defun kiai-autopilot--check (run tk &optional note)
+  "Have the work of TK, the implementer of RUN, checked.
+NOTE, if given, ends the request to the verifier."
+  (let ((pick (kiai-autopilot-pick "check" (plist-get tk :agent))))
+    (if (null pick)
+        (kiai-autopilot--wait-for-you run (kiai-t "No agent can check the work now"))
+      (let ((ck (kiai-team-verify (plist-get tk :id) (car pick) note)))
+        (kiai-autopilot--push run :checks (plist-get ck :id))
+        (plist-put run :step "check")
+        (kiai-autopilot--log run (kiai-t "Checking: %s" (cdr pick)))))))
+
+(defun kiai-autopilot--dispute (run tk)
+  "Ask again about the problems that TK, RUN's implementer, did not fix.
+TK answered them without changing anything, and may be right: the
+check or judge that found them looks again, with that answer.  This
+happens once in a run; the next time, a person decides."
+  (let* ((issues (plist-get run :issues))
+         (ref (if (> (length issues) 0) (aref issues (1- (length issues))) (plist-get run :issue)))
+         (note (format "The implementer answered the problems found in %s without changing anything:\n\n%s\n\nLook at the code again. If the answer is right, the work passes."
+                       ref (kiai-kernel--head (string-trim (plist-get tk :summary)) 3000))))
+    (plist-put run :disputed t)
+    (kiai-autopilot--log run (kiai-t "The fix changed nothing; asking again, with the implementer's answer"))
+    (if (equal (plist-get run :found_by) "judge")
+        (kiai-autopilot--step-judge run note)
+      (kiai-autopilot--check run tk note))))
 
 (defun kiai-autopilot--check-ended (run id)
   "The check ID of RUN ended: ship the work, or send it back."
@@ -498,6 +529,7 @@ WHAT says who found it."
                           (kiai-t "Found by kiAI task %s (%s) for %s." (plist-get from :id)
                                   (plist-get from :agent) (plist-get run :issue))))))
         (kiai-autopilot--push run :issues ref)
+        (plist-put run :found_by (plist-get from :role))
         (plist-put run :round round)
         (plist-put run :step "work")
         (kiai-autopilot--log run (kiai-t "%s, recorded as %s; fixing, round %d" what ref round))
@@ -606,8 +638,9 @@ WHAT says who found it."
      "\n\n" (kiai-t "What each check and the judge found is posted below, as reviews.") "\n\n"
      "## " (kiai-t "Related issues") "\n\n" (kiai-autopilot--refs run) "\n")))
 
-(defun kiai-autopilot--step-judge (run)
-  "Have RUN's work judged, or leave the merge to a person."
+(defun kiai-autopilot--step-judge (run &optional note)
+  "Have RUN's work judged, or leave the merge to a person.
+NOTE, if given, ends the request to the judge."
   (if (equal (plist-get run :merge) "human")
       (kiai-autopilot--finish run (kiai-t "Ready for you to merge: %s"
                                      (if (string-empty-p (plist-get run :pr)) (plist-get run :branch) (plist-get run :pr))))
@@ -625,7 +658,8 @@ WHAT says who found it."
                                    (plist-get run :base) (plist-get run :issue) (plist-get run :goal)
                                    (let ((c (plist-get run :checks)))
                                      (kiai-kernel--head (plist-get (kiai-kernel--task (aref c (1- (length c)))) :summary) 1500))
-                                   (string-join (append (plist-get (plist-get tk :diffstat) :paths) nil) ", ")))))
+                                   (concat (string-join (append (plist-get (plist-get tk :diffstat) :paths) nil) ", ")
+                                           (if note (concat "\n\n" note) ""))))))
           (plist-put run :judge (plist-get jt :id))
           (plist-put run :step "judging")
           (kiai-autopilot--log run (kiai-t "Judging: %s" (cdr pick))))))))

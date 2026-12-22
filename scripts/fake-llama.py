@@ -40,6 +40,9 @@ A reviewer of a pull request (role pr-reviewer) runs `cat hello.txt`
 and suggests changes, naming a path under the home folder; for a
 "silent-review" it runs it again and again, and when the request allows
 no tools, writes a tool call as text.
+"dispute-check" writes hello.txt; its verifier fails it, until it is told
+that the implementer answered without changing anything; the implementer
+answers the problems without changing anything; its judge says merge.
 The last request body is kept in FAKE_LLAMA_LOG, if that is set.
 """
 
@@ -72,6 +75,16 @@ def answer(messages, choice="auto"):
         home = os.path.expanduser("~")
         return text_answer(f"REVIEW: CHANGES SUGGESTED\n- hello.txt:1 says only \"{last['content'].strip()[-6:].strip()}\"; "
                            f"say who it greets.\nChecked in {home}/.kiai/workspaces/x/worktrees/t1.")
+    if "dispute-check" in first and "Role: **verifier**" in first:
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        if "without changing anything" in first:
+            return text_answer("VERDICT: PASS\nThe answer is right: hello.txt is as asked.")
+        return text_answer("VERDICT: FAIL\nhello.txt should say more.")
+    if "dispute-check" in first and last["role"] == "user":
+        if "found problems" in last["content"]:
+            return text_answer("hello.txt is right as it is: the goal asks for hello and nothing more, so there is nothing to change.")
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello\n"}), len(messages))
     if "wander-check" in first and "Role: **verifier**" in first:
         if choice == "none":
             return text_answer("VERDICT: PASS\nhello.txt is there.")
@@ -87,7 +100,7 @@ def answer(messages, choice="auto"):
     if "Role: **judge**" in first:
         if last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
-        if "judged" in last["content"]:
+        if "judged" in last["content"] or "dispute-check" in first:
             return text_answer("MERGE: YES\nIt does what the issue asks.")
         return text_answer("MERGE: NO\nhello.txt does not say it was judged.")
     if "auto-check" in first and "Role: **verifier**" in first:

@@ -312,12 +312,12 @@ and takes the tool away after five.
 When a task of Claude, Codex or Gemini ends with changes, kiAI starts a check
 of it: a `verifier` task for the local agent, on top of the task's branch. The
 verifier runs the project's `:test` command and reads the diff (neither asks:
-you wrote the one, and git commands that only read are safe), records each problem as an `issue` in the memory, and changes
-nothing: it cannot write files or change records it did not open, and any
-other command is refused at once, so a check never waits for you. When its
-steps (`:check-steps`, 30) run out, it is asked for its verdict with no tools.
-Its verdict shows in the task's `Check:` field,
-and you are told when it found problems. Checking on your Mac spends no cloud
+you wrote the one, and git commands that only read are safe), judges only the
+code and the tests, and changes nothing: it cannot write files or record
+anything, and any other command is refused at once, so a check never waits for
+you. When its steps (`:check-steps`, 30) run out, it is asked for its verdict
+with no tools. Its verdict shows in the task's `Check:` field; when it found
+problems, kiAI records them as one `issue` in the memory and tells you. Checking on your Mac spends no cloud
 tokens; who fixes what it found is up to you.
 
 ```elisp
@@ -361,7 +361,7 @@ goal to a merged pull request without you:
 |---|---|
 | Issue | An issue for the goal: on GitHub when `origin` is there and `gh` is logged in, otherwise in the project memory |
 | Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run |
-| Check | A `verifier` task by another agent, the model on this Mac first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times |
+| Check | A `verifier` task by another agent, the model on this Mac first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
 | Commit | One Conventional Commit (`feat: …`, `fix: …`) on a branch named after the issue (`feature/12-…`, `fix/12-…`), from the default branch |
 | Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check that let it through is posted on it as a review comment, and so is every later check |
 | Judge | A `judge` task, an agent in its own session, answers `MERGE: YES` or `MERGE: NO`, posted on the pull request too. A no becomes an issue and another round of fixes |

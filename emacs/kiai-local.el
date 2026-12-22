@@ -375,13 +375,10 @@ CALLBACK gets (RESULT ERROR)."
          (puthash sid (list :cwd (kiai-kernel--str params :cwd) :messages nil
                             :process nil :cancelled nil :always nil
                             ;; A verifier, a judge or a reviewer reads and runs,
-                            ;; and changes nothing: no files, and no records it
-                            ;; did not open.  A review records nothing at all.
-                            :banned (let ((task (alist-get 'task (kiai-local--conn-meta conn))))
-                                      (and (kiai-local--checker-p task)
-                                           (append (list "write_file" "edit_file" "memory_update")
-                                                   (and (equal (plist-get (kiai-kernel--task task) :role) "pr-reviewer")
-                                                        (list "memory_add"))))))
+                            ;; and changes nothing: no files and no records.
+                            ;; kiAI records what it found from its answer.
+                            :banned (and (kiai-local--checker-p (alist-get 'task (kiai-local--conn-meta conn)))
+                                         (append '("write_file" "edit_file") kiai-local--recording-tools)))
                   (kiai-kernel--conn-sessions conn))
          (funcall answer (list :sessionId sid))))
       ("session/prompt" (kiai-local--prompt conn params callback))

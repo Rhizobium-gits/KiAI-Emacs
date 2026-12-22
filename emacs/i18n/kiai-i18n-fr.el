@@ -953,7 +953,13 @@
  "Faire relire une pull request par un agent, qui la commente"
 
  "The review %s gave no verdict, so nothing was posted"
- "La relecture %s n'a rendu aucun verdict, rien n'a donc été publié")
+ "La relecture %s n'a rendu aucun verdict, rien n'a donc été publié"
+
+ "Problems in %s: %s"
+ "Problèmes dans %s : %s"
+
+ "The fix changed nothing; asking again, with the implementer's answer"
+ "La correction n'a rien modifié ; nouvelle demande, avec la réponse de l'agent d'implémentation")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

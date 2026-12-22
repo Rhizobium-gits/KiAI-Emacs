@@ -952,7 +952,13 @@
  "エージェントにプルリクエストをレビューさせ、コメントを載せる"
 
  "The review %s gave no verdict, so nothing was posted"
- "レビュー %s が判定を出さなかったので、何も載せませんでした")
+ "レビュー %s が判定を出さなかったので、何も載せませんでした"
+
+ "Problems in %s: %s"
+ "%s の問題: %s"
+
+ "The fix changed nothing; asking again, with the implementer's answer"
+ "直しで何も変わりませんでした。実装役の答えを添えて、もう一度聞きます")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here
