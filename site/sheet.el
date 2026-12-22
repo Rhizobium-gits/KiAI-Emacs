@@ -499,8 +499,8 @@ Read from the template that `kiai up' writes, so the two cannot differ."
       (:title ("Settings: .kiai/config.eld" . "設定：.kiai/config.eld") :settings t))
      ((:title ("Autopilot: a goal to a merged pull request" . "自動運転：目標からマージまで") :pic autopilot
        :items ((:key kiai-autopilot :cli "kiai auto \"GOAL\" [--merge ai|human] [--rounds N]"
-                     :doc ("An issue, the work, checks and fixes, one Conventional Commit, a pull request, a judge, and a squash merge if the judge agrees. A failed check becomes an issue. --merge human leaves the merge to you."
-                           . "issue・作業・確認と直し・Conventional Commit 1 つ・プルリクエスト・判定、判定が通れば squash マージ。落ちた確認は issue になります。--merge human ならマージはあなたが。")
+                     :doc ("An issue, the work, checks and fixes, one Conventional Commit, a pull request, a judge, and a squash merge if the judge agrees. A failed check becomes an issue; from the second fix, another agent remixes a copy, and the one that passes is kept. -\u2060-\u2060merge human leaves the merge to you."
+                           . "issue・作業・確認と直し・Conventional Commit 1 つ・プルリクエスト・判定、判定が通れば squash マージ。落ちた確認は issue に。2 回目の直しからは別のエージェントが写しをリミックスし、通ったほうを残します。-\u2060-\u2060merge human ならマージはあなたが。")
                      :ex "kiai auto \"add a --json flag\" --merge human")
                (:cli "kiai auto list | auto log ID | auto stop ID"
                      :doc ("List the runs, read one, or stop it." . "自動運転を一覧する・記録を読む・止める。"))))

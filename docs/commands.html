@@ -72,7 +72,7 @@
  ;; :max-parallel 4
  ;; :language en            ; en ja zh ko es fr de
  ;; :verify &quot;auto&quot;          ; who checks finished work: auto (the model on this computer), an agent, or off
- ;; :auto (:merge &quot;ai&quot; :rounds 3)  ; kiai auto: who decides to merge (ai or human), rounds of fixes
+ ;; :auto (:merge &quot;ai&quot; :rounds 3 :remix &quot;auto&quot;)  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (&quot;~/Notes&quot;) :agents (&quot;local&quot;))  ; your notes, read only, for these agents
  ;; :roles (:architect &quot;claude&quot; :implementer &quot;codex&quot; :researcher &quot;gemini&quot; :reviewer &quot;claude&quot;)
