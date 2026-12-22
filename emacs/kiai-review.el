@@ -85,7 +85,27 @@
 
 (defun kiai-review-role-text ()
   "What the reviewer of a pull request is told about its role."
-  "You are reviewing a pull request. Its changes are in this worktree; the request says which commit to compare them with and lists the changed files. First run the tests. Then read the changes one file at a time with `git diff BASE -- FILE` (BASE is that commit); read more of a file only where you need its context. Look for: bugs; missing or weak tests; security problems (secrets, unchecked input); changes the description does not mention; and anything that does not do what the description says. Then, apart from those, give at most three suggestions that would make the code easier to read or change. Name the file and line of each point. Do not change any file and do not record anything. Start your final answer with `REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`.")
+  "You are reviewing a pull request. Its changes are in this worktree, and the request shows them as a diff against the commit it started from. First run the tests. Then review the diff in the request; where the request says the changes to some files are not shown, read those one file at a time with `git diff BASE -- FILE` (BASE is that commit). Read more of a file only where you need its context. Look for: bugs; missing or weak tests; security problems (secrets, unchecked input); changes the description does not mention; and anything that does not do what the description says. Then, apart from those, give at most three suggestions that would make the code easier to read or change. Name the file and line of each point. Do not change any file and do not record anything. Start your final answer with `REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`.")
+
+(defconst kiai-review-diff-limit 24000
+  "How many characters of a pull request's diff its reviewer is shown.
+The changes to the files past it are named, for the reviewer to read.")
+
+(defun kiai-review--diff (dir since head limit)
+  "Return the diff in DIR from SINCE to HEAD: whole files, LIMIT characters.
+That is (TEXT . LEFT): the diff of the files that fit, and the names of
+the files left out."
+  (let ((shown "") (left nil))
+    ;; The prefixes are given, so that diff.noprefix cannot hide the names.
+    (dolist (part (split-string (kiai-autopilot--git-out dir "diff" "--src-prefix=a/" "--dst-prefix=b/" since head)
+                                "^diff --git " t))
+      (let* ((first (car (split-string part "\n")))
+             (file (and (string-match " b/\\(.*\\)\\'" first) (match-string 1 first)))
+             (text (concat "diff --git " part)))
+        (if (and (not left) (<= (+ (length shown) (length text)) limit))
+            (setq shown (concat shown text))
+          (push (or file "?") left))))
+    (cons (string-trim-right shown) (nreverse left))))
 
 (defun kiai-review-verdict (text)
   "Return the verdict of the review TEXT, or nil.
@@ -116,6 +136,7 @@ Return the review."
       (error "%s" (kiai-t "The head of pull request #%d (%s) could not be fetched" number head)))
     (let* ((since (kiai-autopilot--git-out kiai-kernel-root "merge-base" (concat "origin/" base) head))
            (files (kiai-autopilot--git-out kiai-kernel-root "diff" "--stat=100" since head))
+           (diff (kiai-review--diff kiai-kernel-root since head kiai-review-diff-limit))
            (pick (if (and agent (not (string-empty-p agent)))
                      (cons agent agent)
                    (kiai-autopilot-pick "check")))
@@ -124,9 +145,15 @@ Return the review."
       (let* ((tk (kiai-kernel-create-task
                   :title (format "%s #%d: %s" (kiai-t "Review") number title)
                   :role "pr-reviewer" :agent (car pick) :from head
-                  :prompt (format "Review pull request #%d, \"%s\", into %s (%s). Its changes are in this worktree; compare them with commit `%s`: read each file's changes with `git diff %s -- FILE`.\n\nThe changed files:\n\n```\n%s\n```\n\nIts description:\n\n%s\n\n%s"
-                                  number title base (kiai-kernel--str pr :url) since since
+                  :prompt (format "Review pull request #%d, \"%s\", into %s (%s). Its changes are in this worktree; compare them with commit `%s`.\n\nThe changed files:\n\n```\n%s\n```\n\nThe changes (`git diff %s %s`):\n\n```diff\n%s\n```\n%s\nIts description:\n\n%s\n\n%s"
+                                  number title base (kiai-kernel--str pr :url) since
                                   (kiai-kernel--head files 4000)
+                                  (substring since 0 (min 12 (length since))) (substring head 0 (min 12 (length head)))
+                                  (car diff)
+                                  (if (cdr diff)
+                                      (format "\nThe changes to these files are not shown above: %s. Read them with `git diff %s -- FILE`.\n"
+                                              (string-join (cdr diff) ", ") since)
+                                    "")
                                   (kiai-kernel--head (string-trim (kiai-kernel--str pr :body)) 3000)
                                   (kiai-team--test-line))))
              (review (list :id (kiai-kernel--short-id "r") :number number :title title

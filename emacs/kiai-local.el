@@ -59,6 +59,7 @@
 (declare-function kiai-kernel--content-text "kiai-kernel")
 (declare-function kiai-kernel--call-tool "kiai-kernel")
 (declare-function kiai-kernel--task "kiai-kernel")
+(defvar kiai-local--recording-tools)
 (declare-function kiai-kernel--conn-handler "kiai-kernel")
 (declare-function kiai-kernel--conn-sessions "kiai-kernel")
 
@@ -414,6 +415,8 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
         (plist-put s :recorded 0)
         (plist-put s :wrapping nil)
         (plist-put s :made-room nil)
+        (plist-put s :reasked nil)
+        (plist-put s :refusals 0)
         (when (kiai-local--nearly-full-p s (kiai-local-settings))
           ;; A new turn in a full conversation: what the tools said in
           ;; the turns before goes, so this one can use them too.
@@ -491,6 +494,16 @@ the turn ends."
                  calls nil))
          (plist-put s :messages (append (plist-get s :messages) (list msg)))
          (cond
+          ((and (null calls) (not (plist-get s :reasked))
+                (kiai-local--verdict-missing-p task (plist-get msg :content)))
+           ;; An answer with no verdict (a plan, say): ask once more.
+           (plist-put s :reasked t)
+           (plist-put s :messages (append (plist-get s :messages)
+                                          (list (list :role "user"
+                                                      :content (kiai-local--reask-text task (plist-get s :wrapping))))))
+           (if (plist-get s :wrapping)
+               (kiai-local--ask conn sid s task settings done)
+             (kiai-local--step conn sid s task done)))
           ((and (plist-get s :wrapping)
                 (string-empty-p (string-trim (or (plist-get msg :content) ""))))
            (kiai-local--finish conn sid s done "max_turn_requests"))
@@ -544,6 +557,22 @@ The model keeps its own messages, so it still knows what it did."
   (let ((i (string-match "<tool_call>\\|<function=" text)))
     (if i (substring text 0 i) text)))
 
+(defconst kiai-local--verdicts
+  '(("verifier" kiai-team-verdict "`VERDICT: PASS` or `VERDICT: FAIL`")
+    ("judge" kiai-autopilot-decision "`MERGE: YES` or `MERGE: NO`")
+    ("pr-reviewer" kiai-review-verdict "`REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`"))
+  "The roles whose answer is a verdict.
+For each: the function that reads the verdict, and its lines.")
+
+(defun kiai-local--verdict-lines (task)
+  "The lines TASK's answer must start with, or nil if it needs none."
+  (nth 2 (assoc (plist-get (kiai-kernel--task task) :role) kiai-local--verdicts)))
+
+(defun kiai-local--verdict-missing-p (task text)
+  "Non-nil if TASK must answer with a verdict, and TEXT gives none."
+  (let ((v (assoc (plist-get (kiai-kernel--task task) :role) kiai-local--verdicts)))
+    (and v (fboundp (nth 1 v)) (not (funcall (nth 1 v) (or text ""))))))
+
 (defun kiai-local--wrap-up-text (task limit &optional full)
   "Return the request for an answer, to the model of TASK at its limit.
 LIMIT is the number of steps it had; FULL is non-nil when its context
@@ -551,11 +580,17 @@ is nearly full instead."
   (concat (if full
               "Your conversation fills most of the model's context, so no more tools can run. Give your answer now, from what you have found."
             (format "You have used the %d steps of this turn, so no more tools can run. Give your answer now, from what you have found." limit))
-          (pcase (plist-get (kiai-kernel--task task) :role)
-            ("verifier" " Start it with `VERDICT: PASS` or `VERDICT: FAIL`.")
-            ("judge" " Start it with `MERGE: YES` or `MERGE: NO`.")
-            ("pr-reviewer" " Start it with `REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`.")
-            (_ " Say what is done and what is not."))))
+          (let ((lines (kiai-local--verdict-lines task)))
+            (if lines (format " Start it with %s." lines) " Say what is done and what is not."))))
+
+(defun kiai-local--reask-text (task wrapping)
+  "Return the request for TASK's verdict, after an answer with none.
+WRAPPING is non-nil when no more tools can run."
+  (concat (if wrapping
+              "That is not a verdict, and no more tools can run: do not plan more work. Answer now, from what you have found."
+            "That is not a verdict yet. Finish the work you need for it, then answer.")
+          (format " The first line of your answer must be %s; then give your reasons."
+                  (kiai-local--verdict-lines task))))
 
 (defun kiai-local--finish (conn sid s done reason)
   "End the turn of session S with REASON, noting how fast the model was.
@@ -791,8 +826,13 @@ CONN is the local agent, SID the session id, TASK the task id."
            (recorded (+ (or (plist-get s :recorded) 0) (if recording 1 0)))
            (reply (lambda (ok text)
                     ;; Small models can call one tool over and over; say so.
-                    (let ((n (if (or (eq ok 'skipped) (equal (car streak) (cons name text))) (1+ (cdr streak)) 1)))
-                      (plist-put s :streak (cons (if (eq ok 'skipped) (car streak) (cons name text)) n))
+                    (let ((n (cond ((eq ok 'refused) 0)
+                                   ((or (eq ok 'skipped) (equal (car streak) (cons name text))) (1+ (cdr streak)))
+                                   (t 1))))
+                      ;; A refusal is not a result: it neither starts nor
+                      ;; ends a streak, so it cannot take the tool away.
+                      (unless (eq ok 'refused)
+                        (plist-put s :streak (cons (if (eq ok 'skipped) (car streak) (cons name text)) n)))
                       (plist-put s :recorded recorded)
                       (cond
                        ((>= n 3)
@@ -802,7 +842,7 @@ CONN is the local agent, SID the session id, TASK the task id."
                         (setq text (format "%s\n\n(kiAI: that is %d records in this turn. Record only what matters, then finish the task.)"
                                            text recorded)))))
                     (kiai-local--update conn sid (list :sessionUpdate "tool_call_update" :toolCallId id
-                                                       :status (if (and ok (not (eq ok 'skipped))) "completed" "failed")
+                                                       :status (if (memq ok '(nil skipped refused)) "failed" "completed")
                                                        :content (vector (list :type "content"
                                                                               :content (list :type "text"
                                                                                              :text (kiai-kernel--tail text 1500))))))
@@ -832,7 +872,13 @@ CONN is the local agent, SID the session id, TASK the task id."
        ((and (equal name "run") (kiai-local--checker-p task)
              (not (kiai-local--no-asking-p (kiai-kernel--str a :command))))
         ;; A check never waits for a person: it runs what needs no asking.
-        (funcall reply nil (kiai-local--checker-refusal)))
+        (let ((r (1+ (or (plist-get s :refusals) 0))))
+          (plist-put s :refusals r)
+          (funcall reply 'refused
+                   (concat (kiai-local--checker-refusal)
+                           (if (>= r 3)
+                               (format "\n\n(kiAI: that is %d commands refused in this turn. Do not try other commands.)" r)
+                             "")))))
        ((equal name "run")
         (kiai-local--with-permission
          conn sid s id title a
@@ -859,12 +905,16 @@ CONN is the local agent, SID the session id, TASK the task id."
   "Return non-nil if COMMAND may run without asking.
 That is the project's `:test' command, which the human wrote in
 config.eld, and git commands that only read (diff, log, show, status),
-but not with options that write a file or run a program."
+but not with options that write a file or run a program; also several
+of those, joined by `&&'."
   (let ((c (string-trim command))
         (test (string-trim (kiai-kernel--str kiai-kernel--config :test))))
     (or (and (not (string-empty-p test)) (equal c test))
-        (and (string-match-p kiai-local--reading-git c)
-             (not (string-match-p "--output\\|--ext-diff" c))))))
+        (cl-every (lambda (part)
+                    (let ((p (string-trim part)))
+                      (and (string-match-p kiai-local--reading-git p)
+                           (not (string-match-p "--output\\|--ext-diff" p)))))
+                  (split-string c "&&")))))
 
 (defun kiai-local--checker-p (task)
   "Non-nil if TASK is a check, a judgment or a review.
@@ -876,9 +926,8 @@ Those must not wait for a person."
   (let ((test (string-trim (kiai-kernel--str kiai-kernel--config :test))))
     (concat "Not run: a check runs only "
             (if (string-empty-p test) "" (format "the project's test command, `%s`, and " test))
-            "git diff, log, show and status, without asking anyone. Use those"
-            (if (string-empty-p test) " and read the files" "")
-            ".")))
+            "git diff, log, show and status (one, or several joined by `&&`), without asking anyone, in its worktree (the current folder: no `cd` is needed). "
+            "To look at files, use list_files, read_file and search.")))
 
 (defun kiai-local--with-permission (conn sid s tool-id title a callback)
   "Ask before running A, then call CALLBACK with t or nil.

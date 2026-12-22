@@ -39,7 +39,9 @@ end, and answers "VERDICT: PASS" only when the request allows no tools.
 A reviewer of a pull request (role pr-reviewer) runs `cat hello.txt`
 and suggests changes, naming a path under the home folder; for a
 "silent-review" it runs it again and again, and when the request allows
-no tools, writes a tool call as text.
+no tools, writes a tool call as text; a "plan-review" tries `ls -a` six
+times, runs `cat hello.txt`, and when the request allows no tools,
+answers with a plan, and with its verdict only when asked again.
 "dispute-check" writes hello.txt; its verifier fails it, until it is told
 that the implementer answered without changing anything; the implementer
 answers the problems without changing anything; its judge says merge.
@@ -103,6 +105,13 @@ def answer(messages, choice="auto"):
             return text_answer(f"Done: I read a.txt {tools_done} times.")
         return tool_call("read_file", json.dumps({"path": "a.txt", "start_line": tools_done % 3 + 1,
                                                   "end_line": tools_done % 3 + 1}), len(messages))
+    if "Role: **pr-reviewer**" in first and "plan-review" in first:
+        if choice == "none":
+            if last["role"] == "user" and last["content"].startswith("That is not a verdict"):
+                return text_answer("REVIEW: LOOKS GOOD\nhello.txt says hello, as the description says.")
+            return text_answer("Let me run the tests first.")
+        command = "ls -a" if tools_done < 6 else "cat hello.txt"
+        return tool_call("run", json.dumps({"command": command}), len(messages))
     if "Role: **pr-reviewer**" in first and "silent-review" in first:
         if choice == "none":
             return text_answer("<tool_call>\n<function=read_file>\n<parameter=path>\nhello.txt\n</parameter>\n"

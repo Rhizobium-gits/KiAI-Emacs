@@ -89,11 +89,13 @@
   "The project's test command and git commands that only read."
   (let ((kiai-kernel--config '(:test "make check")))
     (dolist (c '("make check" " make check " "git diff 5ed1a9c" "git diff" "git log -3 --oneline"
-                 "git show HEAD:a.txt" "git status --short" "git log --format=\"%h %s\""))
+                 "git show HEAD:a.txt" "git status --short" "git log --format=\"%h %s\""
+                 "git diff 5ed1a9c --stat && git log -3" "git status&&git diff"))
       (should (kiai-local--no-asking-p c)))
     (dolist (c '("make check && rm -rf ." "git push" "git diff --output=/tmp/x" "git diff --ext-diff"
                  "git diff; rm -rf ." "git log | sh" "git show $(id)" "git diff `id`" "git status > f"
-                 "git -c core.pager=x diff" "git diff\nrm x" "rm -rf ."))
+                 "git -c core.pager=x diff" "git diff\nrm x" "rm -rf ."
+                 "git diff && rm -rf ." "git diff &&" "git diff & rm x" "git diff && make check"))
       (should-not (kiai-local--no-asking-p c))))
   (let ((kiai-kernel--config nil))
     (should-not (kiai-local--no-asking-p ""))
