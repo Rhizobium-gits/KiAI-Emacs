@@ -953,7 +953,13 @@
  "Einen Agenten einen Pull Request reviewen und kommentieren lassen"
 
  "The review %s gave no verdict, so nothing was posted"
- "Das Review %s hat kein Ergebnis geliefert, also wurde nichts veröffentlicht")
+ "Das Review %s hat kein Ergebnis geliefert, also wurde nichts veröffentlicht"
+
+ "Problems in %s: %s"
+ "Probleme in %s: %s"
+
+ "The fix changed nothing; asking again, with the implementer's answer"
+ "Die Korrektur hat nichts geändert; erneute Anfrage mit der Antwort des implementierenden Agenten")
 
 (provide 'kiai-i18n-de)
 ;;; kiai-i18n-de.el ends here

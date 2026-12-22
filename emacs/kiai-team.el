@@ -57,6 +57,7 @@
 (declare-function kiai-kernel--str "kiai-kernel")
 (declare-function kiai-kernel--num "kiai-kernel")
 (declare-function kiai-kernel--head "kiai-kernel")
+(declare-function kiai-kernel-memory-add "kiai-kernel")
 (declare-function kiai-kernel--update "kiai-kernel")
 (declare-function kiai-kernel--agent-spec "kiai-kernel")
 (declare-function kiai-kernel-create-task "kiai-kernel")
@@ -209,8 +210,9 @@ A claim made by a task ends with the task; this is where it is dropped."
                              kiai-kernel--tasks)))
       (kiai-team-verify id agent))))
 
-(defun kiai-team-verify (id agent)
-  "Start a check of task ID by AGENT; return the new task."
+(defun kiai-team-verify (id agent &optional note)
+  "Start a check of task ID by AGENT; return the new task.
+NOTE, if given, ends the request to the verifier."
   (let ((tk (kiai-kernel--task id)))
     (kiai-kernel--update id :check "pending")
     (kiai-kernel-create-task
@@ -220,13 +222,18 @@ A claim made by a task ends with the task; this is where it is dropped."
      :prompt (format "Verify the work of task %s, \"%s\", done by %s. Its request was:\n\n%s\n\n%s"
                      id (plist-get tk :title) (plist-get tk :agent)
                      (kiai-kernel--head (plist-get tk :prompt) 1500)
-                     (kiai-team--test-line))
+                     (concat (kiai-team--test-line) (if note (concat "\n\n" note) "")))
      :start t)))
 
 (defun kiai-team-role-text (base)
   "What the verifier is told about its role; BASE is where the work began."
-  (format "You are the verifier. Check the changes in this worktree against commit `%s` (run `git diff %s`): run the tests, read the diff, and look for bugs, missing tests and anything that does not do what was asked. Do not change any file and do not fix anything. Record each real problem (something that is wrong, not something you checked) with `memory_add` (kind=issue), naming the task you checked; if there is none, record nothing. Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`, then give the reasons in a few lines."
+  (format "You are the verifier. Check the changes in this worktree against commit `%s` (run `git diff %s`): run the tests, read the diff, and look for bugs, missing tests and anything that does not do what was asked. Judge only the code and the tests: this task has no changes of its own, and kiAI's task reports and memory describe the work, they are not the work. Do not change any file, do not fix anything, and record nothing: kiAI records the problems from your answer. Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`; with FAIL, give each problem in the code on a line of its own."
           base base))
+
+(defvar kiai-team-own-check-functions nil
+  "Functions of a task id; non-nil if they record what its checks find.
+When none does, a check that fails is recorded as an issue in the
+project memory.")
 
 (defun kiai-team-verdict (text)
   "\"pass\" or \"fail\" from the report TEXT of a check, or nil."
@@ -240,6 +247,15 @@ A claim made by a task ends with the task; this is where it is dropped."
     (when (and target (kiai-kernel--task target))
       (let ((verdict (and (equal (plist-get tk :status) "done") (kiai-team-verdict (plist-get tk :summary)))))
         (kiai-kernel--update target :check (or verdict "unknown") :checked_by id)
+        (when (and (equal verdict "fail")
+                   (not (run-hook-with-args-until-success 'kiai-team-own-check-functions target)))
+          (kiai-kernel-memory-add
+           (list :kind "issue"
+                 :title (kiai-t "Problems in %s: %s" target
+                                (kiai-kernel--head (plist-get (kiai-kernel--task target) :title) 60))
+                 :body (format "%s\n\n%s" (string-trim (plist-get tk :summary))
+                               (kiai-t "Found by kiAI task %s (%s) for %s." id (plist-get tk :agent) target))
+                 :author (format "%s (task %s)" (plist-get tk :agent) id))))
         (when (equal verdict "fail")
           (kiai-kernel--notice "info" (kiai-t "%s found problems in %s: see %s"
                                               (plist-get tk :agent) target id)))))))

@@ -113,6 +113,38 @@ and a claim made by a task ends with it."
     (let ((kiai-kernel--config (funcall cfg '(:verify "nobody"))))
       (should-not (kiai-team-verifier)))))
 
+(ert-deftest kiai-team-checks-record-nothing ()
+  "A check cannot record, whatever agent runs it; `task_get' on a check
+says whose work it checks; a failed check is recorded once by kiAI,
+unless something else records it."
+  (kiai-team-test--with-kernel
+      (list (list :id "t1" :title "Add hello" :role "implementer" :agent "codex" :status "done"
+                  :diffstat (list :files 1 :insertions 1 :deletions 0 :paths ["hello.txt"]))
+            (list :id "t2" :title "Verify: Add hello" :role "verifier" :agent "claude" :status "done"
+                  :parent "t1" :base "abc123" :summary "VERDICT: FAIL\nhello.txt has no test.")
+            (list :id "t3" :title "Write docs" :role "general" :agent "claude" :status "running"))
+    (progn
+      (dolist (tool '("memory_add" "memory_update" "task_create" "claim"))
+        (should (string-prefix-p "Not run: a check records nothing"
+                                 (plist-get (kiai-kernel--call-tool "t2" tool (list :kind "issue" :title "x")) :text))))
+      (should (string-prefix-p "Recorded "
+                               (plist-get (kiai-kernel--call-tool "t3" "memory_add" (list :kind "note" :title "x")) :text)))
+      (let ((own (plist-get (kiai-kernel--call-tool "t3" "task_get" (list :id "t2")) :text))
+            (work (plist-get (kiai-kernel--call-tool "t3" "task_get" (list :id "t1")) :text)))
+        (should (string-search "checks the work of task t1, and changes nothing itself" own))
+        (should-not (string-search "changed files" own))
+        (should (string-search "changed files (1, +1 −0): hello.txt" work)))
+      (kiai-team-check-ended "t2")
+      (should (equal (plist-get (kiai-kernel--task "t1") :check) "fail"))
+      (let ((issues (kiai-kernel-memory-list "issue")))
+        (should (= 1 (length issues)))
+        (should (equal (plist-get (car issues) :title) "Problems in t1: Add hello"))
+        (should (string-search "hello.txt has no test." (plist-get (car issues) :body))))
+      ;; When the work's owner records what checks find, kiAI does not.
+      (let ((kiai-team-own-check-functions (list (lambda (id) (equal id "t1")))))
+        (kiai-team-check-ended "t2"))
+      (should (= 1 (length (kiai-kernel-memory-list "issue")))))))
+
 (ert-deftest kiai-team-checks-work-end-to-end ()
   "A task that changes files is checked by another agent on this Mac,
 whose verdict lands on the task; a claim made by a task ends with it."
@@ -175,12 +207,17 @@ whose verdict lands on the task; a claim made by a task ends with it."
                   (should (equal (plist-get (nth 1 ran) :status) "completed")))
                 (should (cl-some (lambda (n) (string-search "found problems" (plist-get n :text)))
                                  (plist-get (kiai-rpc socket "state") :notices)))
+                ;; kiAI recorded what the check found, once.
+                (let ((issues (kiai-rpc socket "memory.list" (list :kind "issue"))))
+                  (should (= 1 (length issues)))
+                  (should (string-prefix-p (format "Problems in %s: " id) (plist-get (aref issues 0) :title))))
                 ;; What the verifier was given: its role, the claims, no tools that write.
                 (let* ((req (with-temp-buffer (insert-file-contents log) (kiai-json-read (buffer-string))))
                        (names (mapcar (lambda (tl) (plist-get (plist-get tl :function) :name)) (plist-get req :tools)))
                        (prompt (plist-get (aref (plist-get req :messages) 1) :content)))
                   (should (member "run" names))
-                  (should (member "claim" names))
+                  (dolist (tool '("claim" "memory_add" "memory_update" "task_create"))
+                    (should-not (member tool names)))
                   (should-not (member "write_file" names))
                   (should-not (member "edit_file" names))
                   (should-not (member "memory_update" names))

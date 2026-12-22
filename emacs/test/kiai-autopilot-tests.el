@@ -204,5 +204,67 @@ yes, and a squash merge that deletes the branch."
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
 
+(ert-deftest kiai-autopilot-asks-again-when-the-fix-changes-nothing ()
+  "A check fails the work; the implementer answers that nothing needs to
+change, and changes nothing; the check is asked again with that answer
+and passes; without GitHub, the work is squashed into main.  Only the
+autopilot records the problems."
+  (let* ((repo (kiai-autopilot-test--repo))
+         (home (make-temp-file "kiai-at-home-" t))
+         (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
+         (port (+ 47300 (random 600)))
+         (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
+         (server nil))
+    (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (with-temp-file (expand-file-name "m.gguf" home))
+    (make-directory (expand-file-name ".kiai" repo))
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert (format "(:test \"cat hello.txt\"
+ :roles (:implementer \"local\")
+ :auto (:agents (\"local\" \"checker\"))
+ :local (:port %d :model %S :server \"python3\" :idle 1)
+ :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
+                      port (expand-file-name "m.gguf" home))))
+    (setq server (make-process :name "fake-llama" :command (list "python3" "-u" fake (number-to-string port))
+                               :noquery t :connection-type 'pipe))
+    (unwind-protect
+        (let* ((up (kiai-ensure-kernel repo))
+               (socket (cdr up))
+               (get (lambda (id) (seq-find (lambda (r) (equal (plist-get r :id) id))
+                                           (kiai-rpc socket "auto.list")))))
+          (unwind-protect
+              (let* ((id (plist-get (kiai-rpc socket "auto.start" (list :goal "dispute-check: add hello")) :id))
+                     run)
+                (with-timeout (60 (error "run %s stopped at %s" id (plist-get (funcall get id) :step)))
+                  (while (member (plist-get (setq run (funcall get id)) :status) '("running"))
+                    (sleep-for 0.2)))
+                (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log))))
+                  (unless (equal (plist-get run :status) "done")
+                    (dolist (l log) (message "run log: %s" l)))
+                  (should (equal (plist-get run :status) "done"))
+                  (should (member "The fix changed nothing; asking again, with the implementer's answer" log))
+                  (should (string-prefix-p "Merged into main" (car (last log)))))
+                (should (eq (plist-get run :disputed) t))
+                (should (equal (plist-get run :found_by) "verifier"))
+                (should (equal (append (plist-get run :issues) nil) '("I2")))
+                ;; The second check saw the implementer's answer.
+                (let* ((checks (plist-get run :checks))
+                       (second (kiai-rpc socket "task.get" (list :id (aref checks 1)))))
+                  (should (= 2 (length checks)))
+                  (should (string-search "answered the problems found in I2 without changing anything"
+                                         (plist-get second :prompt)))
+                  (should (string-search "nothing to change" (plist-get second :prompt))))
+                ;; Two issues, both the autopilot's: the goal and what the check found.
+                (should (equal (sort (mapcar (lambda (r) (plist-get r :id))
+                                             (kiai-rpc socket "memory.list" (list :kind "issue")))
+                                     #'string<)
+                               '("I1" "I2")))
+                (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello"))
+                (should (string-prefix-p "feat: dispute-check: add hello"
+                                         (kiai-kernel--out (kiai-kernel--git repo "log" "-1" "--format=%s" "main")))))
+            (kiai-rpc socket "shutdown")
+            (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
+      (delete-process server))))
+
 (provide 'kiai-autopilot-tests)
 ;;; kiai-autopilot-tests.el ends here

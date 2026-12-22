@@ -1919,6 +1919,16 @@ Call CALLBACK with nil, or with the error."
             (plist-get tk :agent) (plist-get tk :role)
             (if deps (concat " after " (string-join deps ",")) ""))))
 
+(defconst kiai-kernel-checker-roles '("verifier" "judge" "pr-reviewer")
+  "Roles that look at work and change nothing: no files and no records.")
+
+(defconst kiai-kernel-recording-tools '("memory_add" "memory_update" "task_create" "claim" "notify_human")
+  "The tools that record or start something, which a check does not use.")
+
+(defun kiai-kernel-checker-p (task)
+  "Non-nil if TASK (an id) is a check or a judgment of other work."
+  (member (plist-get (kiai-kernel--task task) :role) kiai-kernel-checker-roles))
+
 (defun kiai-kernel--call-tool (task tool a)
   "Run the MCP TOOL for TASK with arguments A; return (:text TEXT)."
   (let ((author (kiai-kernel--author-for task))
@@ -1926,6 +1936,10 @@ Call CALLBACK with nil, or with the error."
     (list
      :text
      (pcase tool
+       ((guard (and (member tool kiai-kernel-recording-tools) (kiai-kernel-checker-p task)))
+        ;; Whatever agent runs a check: what it found is in its answer, and
+        ;; kiAI records it from there.
+        "Not run: a check records nothing; kiAI records the problems from your answer. Finish the check and give your verdict.")
        ("project_brief"
         (format "# Claimed now (do not duplicate)\n%s\n\n# Project memory\n%s\n\n# Task board (newest first)\n%s\n\nYou are task %s."
                 (kiai-team-claims-text)
@@ -1967,11 +1981,16 @@ Call CALLBACK with nil, or with the error."
         (let* ((id (funcall arg :id))
                (tk (or (kiai-kernel--task id) (error "no task %s" id)))
                (ds (plist-get tk :diffstat)))
-          (format "%s [%s] %s\nagent: %s / role: %s\nbranch: %s (base %s)\nchanged files (%s, +%s −%s): %s\n\nFinal report:\n%s"
+          (format "%s [%s] %s\nagent: %s / role: %s\nbranch: %s (base %s)\n%s\n\nFinal report:\n%s"
                   id (plist-get tk :status) (plist-get tk :title) (plist-get tk :agent) (plist-get tk :role)
                   (plist-get tk :branch) (plist-get tk :base)
-                  (kiai-kernel--num ds :files) (kiai-kernel--num ds :insertions) (kiai-kernel--num ds :deletions)
-                  (string-join (append (plist-get ds :paths) nil) ", ")
+                  (if (and (kiai-kernel-checker-p id) (not (string-empty-p (plist-get tk :parent))))
+                      ;; Its own diffstat is empty, which says nothing of the work.
+                      (format "checks the work of task %s, and changes nothing itself: the work is the diff from base %s"
+                              (plist-get tk :parent) (plist-get tk :base))
+                    (format "changed files (%s, +%s −%s): %s"
+                            (kiai-kernel--num ds :files) (kiai-kernel--num ds :insertions) (kiai-kernel--num ds :deletions)
+                            (string-join (append (plist-get ds :paths) nil) ", ")))
                   (if (string-empty-p (plist-get tk :summary)) "(none yet)" (plist-get tk :summary)))))
        ("task_create"
         (let ((made (cl-count-if (lambda (x) (and (not (string-empty-p task)) (equal (plist-get x :parent) task)))
