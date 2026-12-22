@@ -1,0 +1,364 @@
+<div align="center">
+
+# kiAI Emacs
+
+**GNU Emacs, unchanged, for working with AI agents.**
+
+[Install](#install) • [Getting started](#getting-started) • [Configuration](#configuration) • [How it works](#how-it-works) • [日本語](README.ja.md)
+
+![Version 0.4.0](https://img.shields.io/badge/version-0.4.0-58839b.svg?style=flat-square)
+![GNU Emacs 30](https://img.shields.io/badge/GNU_Emacs-30-blueviolet.svg?style=flat-square&logo=GNU%20Emacs&logoColor=white)
+![Written in Emacs Lisp](https://img.shields.io/badge/written_in-Emacs_Lisp-7f5ab6.svg?style=flat-square)
+![macOS](https://img.shields.io/badge/app-macOS-lightgrey.svg?style=flat-square&logo=apple&logoColor=white)
+
+![kiAI Emacs: the board of a project, and Claude and Codex compared on the same task](docs/screenshot.png)
+
+</div>
+
+---
+
+### Table of Contents
+- [Introduction](#introduction)
+- [Features](#features)
+- [Prerequisites](#prerequisites)
+- [Install](#install)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [How it works](#how-it-works)
+- [Command line](#command-line)
+- [Upgrading from 0.3](#upgrading-from-03)
+- [Known issues](#known-issues)
+- [Roadmap](#roadmap)
+- [License](#license)
+
+
+# Introduction
+
+kiAI Emacs is a distribution of [GNU Emacs] for a human and several AI coding
+agents working on the same project: [Claude], [Codex], [Gemini], or any agent
+that speaks the [Agent Client Protocol][ACP]. Each task gets its own git
+worktree and branch. Decisions, open issues and results are kept as project
+memory, in Markdown files inside the repository, so the next agent (and you)
+can pick up where the last one stopped.
+
+The name comes from *kiai* (気合い), Japanese for fighting spirit: with enough
+kiai, anything can be built.
+
+Its design is guided by these rules:
+
++ **Emacs, unchanged.** It starts, looks and behaves exactly like GNU Emacs:
+  the same splash screen, theme, fonts, toolbar and keys. kiAI adds one prefix
+  key (`C-c k`), one menu (Tools → kiAI) and a status mark in the mode line
+  while agents are connected. Nothing else.
++ **Emacs Lisp all the way down.** The kernel that runs the agents, the `kiai`
+  command and the MCP server for the agents are Emacs Lisp, run by Emacs in
+  batch mode. The only other code is a small C launcher for the macOS app.
++ **Buffers, not panels.** Tasks, plans, comparisons and memory are ordinary
+  buffers with their own major modes. Every action is an `M-x` command you can
+  rebind.
++ **You decide.** Agents ask before they act, unless you allow them. An
+  extension an agent proposes is a file you read, and load yourself with
+  `C-c C-c`.
++ **Any agent.** Agents connect over ACP. Adding one that speaks it is a few
+  lines of settings.
+
+> [!NOTE]
+> The interface text (board labels, prompts and messages) is in Japanese for
+> now.
+
+
+# Features
+- **Tasks.** Give one job to one agent. It works in its own worktree on a
+  branch `kiai/<id>-…`, every turn is committed, and the result is adopted into
+  your branch as one squashed commit.
+- **Plans.** Turn a goal into *design → implement → review* tasks, run in order;
+  each task gets the previous branch and final report. Or let a lead agent
+  split the work.
+- **Comparisons.** Send the same prompt to several agents, run your test
+  command in each worktree, and read the results side by side: tests, time,
+  diff, tokens and final report. The outcome is recorded as an experiment.
+- **Project memory.** Decisions (with rationale), issues, experiments, research
+  and notes, one Markdown file each under `.kiai/memory/`. They are committed
+  with the code; agents search and record them as they work.
+- **What needs you.** A sidebar of every project and task with its state, a
+  key that jumps to the next thing that needs you, and macOS notifications
+  when an agent asks for permission or finishes (after [herdr] and [Ghostty]).
+- **A quick question.** A window drops down with a question about where you
+  are (file, line, region, errors), then shows the agent's answer.
+- **Extensions in Emacs Lisp.** `.kiai/ext/*.el` in a project, with hooks for
+  tasks, memory and comparisons. Agents can propose new ones.
+- **A command line.** The same operations from a shell, and `kiai wait` for
+  scripts.
+
+
+# Prerequisites
++ macOS. The Emacs Lisp does not need the app (see
+  [Try it without installing](#try-it-without-installing)), but only macOS has
+  been tested.
++ GNU Emacs 30 from [emacsformacosx.com], in `/Applications/Emacs.app`
+  (tested with 30.2)
++ Git
++ At least one agent:
+  + **Claude:** Node.js, and the ACP adapter installed with
+    `npm install --prefix ~/.kiai/adapters @agentclientprotocol/claude-agent-acp`.
+    It uses your Claude Code login.
+  + **Codex:** the Codex CLI, logged in (the one bundled with ChatGPT.app, or
+    `npm i -g @openai/codex`).
+  + **Gemini:** the Gemini CLI; run `gemini` once in a terminal to log in.
+
+
+# Install
+```sh
+git clone https://github.com/Rhizobium-gits/kiai-emacs ~/kiai-emacs
+cd ~/kiai-emacs
+scripts/make-app.sh --install
+```
+
+This builds `kiAI Emacs.app` from your `/Applications/Emacs.app` and puts it in
+`/Applications` (or `~/Applications` if `/Applications` is not writable). Emacs
+itself is not modified, and keeps its icon.
+
+The app is signed for this Mac only and is not notarized. If macOS will not
+open it, choose *Open Anyway* in System Settings → Privacy & Security.
+
+To use the `kiai` command from a terminal, link it into a directory on your
+`PATH`:
+
+```sh
+ln -s "/Applications/kiAI Emacs.app/Contents/MacOS/bin/kiai" /opt/homebrew/bin/kiai
+kiai doctor      # checks git, the editor and each agent
+```
+
+`scripts/make-app.sh --dev` builds an app that reads the Emacs Lisp from your
+checkout instead of a copy, so edits show on the next start.
+
+### Try it without installing
+```sh
+emacs --init-directory ~/kiai-emacs/emacs
+```
+
+### Only the agents, in your own Emacs
+```elisp
+;; ~/.emacs
+(add-to-list 'load-path "~/kiai-emacs/emacs")
+(autoload 'kiai "kiai" nil t)
+(autoload 'kiai-command-map "kiai" nil t 'keymap)
+(keymap-global-set "C-c k" 'kiai-command-map)
+```
+
+
+# Getting started
+Open the app (or `kiai edit FILE`, or `kiai edit -t FILE` to stay in the
+terminal). It opens on the GNU Emacs splash screen.
+
+Opening a file in a project with a `.kiai` folder connects to its kernel in the
+background. Everything else starts from `C-c k`:
+
+| Key | Command | |
+|---|---|---|
+| `C-c k k` | `kiai` | The board of the current git repository |
+| `C-c k t` | `kiai-new-task` | Give a task to an agent |
+| `C-c k a` | `kiai-ask` | A task about the region (or the current file) |
+| `C-c k p` | `kiai-plan` | Split a goal into design → implement → review |
+| `C-c k c` | `kiai-compare` | The same prompt to several agents |
+| `C-c k b` | `kiai-sidebar-toggle` | Every project and task, most urgent first |
+| `C-c k j` | `kiai-next-attention` | Go to what needs you next (repeat with `j`) |
+| `C-c k i` | `kiai-quick` | Ask about where you are |
+| `C-c k y` | `kiai-answer` | Answer an agent's request for permission |
+| `C-c k m` | `kiai-memory` | Project memory (`/` searches, `r` records) |
+| `C-c k d` | `kiai-doctor` | Check the setup |
+| `C-c k C-h` | | All the keys under `C-c k` |
+
+In the board and task buffers, single keys act on the task at point: `RET`
+open, `s` send more, `k` stop, `a` adopt, `=` diff, `y` answer. `C-h m` lists
+them.
+
+The same marks are used in the sidebar, the board and the mode line:
+
+| Mark | State |
+|---|---|
+| `●` | waits for you (a request for permission) |
+| `◐` | working |
+| `◌` | queued |
+| `◉` | done, not seen yet |
+| `✕` | failed, not seen yet |
+| `○` | nothing to do |
+
+
+# Configuration
+kiAI Emacs keeps away from your usual Emacs setup:
+
+| | kiAI Emacs | GNU Emacs |
+|---|---|---|
+| Init file | `~/.kiai/init.el` (`C-c k ,` opens it) | `~/.emacs`, `~/.emacs.d/init.el` |
+| `M-x customize` saves to | `~/.kiai/custom.el` | the init file |
+| History, auto-saves, packages | `~/.kiai/emacs/` | `~/.emacs.d/` |
+
+`~/.kiai/init.el` is written on the first start, with every example commented
+out. It is ordinary Emacs Lisp:
+
+```elisp
+(setq kiai-auto-connect nil)      ; connect only when you open the board
+(setq kiai-notify t)              ; notify even while Emacs is in front
+(setq kiai-sidebar-side 'right)
+(kiai-setup-keys)                 ; also bind Command-key chords (s-j, s-b, s-i)
+```
+
+Agents, roles and the test command go in `~/.kiai/config.eld`, or in
+`.kiai/config.eld` in a repository, as a plist. What you write is merged over
+the defaults, key by key:
+
+```elisp
+(:test "python3 -m unittest -q"     ; run in each worktree by comparisons
+ :max-parallel 4                     ; tasks running at once
+ :roles (:architect "claude" :implementer "codex"
+         :researcher "gemini" :reviewer "claude")
+ :agents (:claude (:permissions "ask"        ; ask: you decide / allow: always
+                   :mode "acceptEdits")      ; ACP session mode (optional)
+          :myagent (:command "/path/to/agent"  ; any agent that speaks ACP
+                    :args ("--acp"))))
+```
+
+### Extensions
+`.kiai/ext/*.el` in a project are loaded when you connect to it, if you say
+yes. You are asked once a session, and never for projects in
+`kiai-trusted-projects`.
+
+```elisp
+;; Record every failed task as an open issue.
+(add-hook 'kiai-task-failed-functions
+          (lambda (event)
+            (let ((task (plist-get event :task)))
+              (kiai-memory-add "issue" (concat "Failed: " (plist-get task :title))
+                               (or (plist-get task :error) "")))))
+```
+
+Hooks: `kiai-task-created-functions`, `kiai-task-done-functions`,
+`kiai-task-failed-functions`, `kiai-task-stopped-functions`,
+`kiai-memory-added-functions`, `kiai-compare-done-functions`,
+`kiai-permission-functions`. Functions: `kiai-root`, `kiai-tasks`,
+`kiai-create-task`, `kiai-memory-add`, `kiai-memory-update`, `kiai-call`.
+
+An agent can propose an extension with the MCP tool `extension_write`. It is
+saved under `.kiai/ext/` and opened in Emacs; `C-c C-c` loads it, `C-c C-k`
+declines it. Nothing runs until you accept.
+
+
+# How it works
+```
+  kiAI Emacs (kiai.el)      kiai command (kiai-cli.el)      agents' MCP (kiai-mcp.el)
+          \                          |                            /
+           └──────── Unix socket, JSON-RPC, one object a line ───┘
+                                     |
+               kernel: Emacs in batch mode, running kiai-kernel.el
+          ┌──────────────┬───────────┴────────┬──────────────┐
+     tasks, plans     ACP client          git worktrees     memory
+                       |        |        |
+          claude-agent-acp   codex exec --json   gemini --acp
+```
+
+- There is one kernel per repository. It keeps running when you close Emacs, so
+  agents keep working; `kiai stop` stops it.
+- Codex does not speak ACP, so the kernel drives the Codex CLI
+  (`codex exec --json`) and turns its events into ACP updates. Your Codex login
+  and model are used as they are.
+- Agents get an MCP server named `kiai` with these tools: `project_brief`,
+  `memory_search`, `memory_get`, `memory_add`, `memory_update`, `task_list`,
+  `task_get`, `task_create`, `extension_list`, `extension_write`,
+  `notify_human`.
+- Run-time state (tasks, conversations, worktrees, sockets) lives in
+  `~/.kiai/`. What the project knows (memory, extensions, settings) lives in the
+  repository's `.kiai/`.
+
+| Path | |
+|---|---|
+| `emacs/early-init.el`, `emacs/init.el` | Starting kiAI Emacs |
+| `emacs/kiai.el` | The buffers: board, tasks, comparisons, memory, compose, extensions. Also works as a package on its own |
+| `emacs/kiai-flow.el` | The sidebar, what needs you, the quick window |
+| `emacs/kiai-kernel.el` | The kernel: tasks, plans, comparisons, permissions, ACP, Codex, memory, git |
+| `emacs/kiai-mcp.el` | The MCP server for agents |
+| `emacs/kiai-cli.el`, `bin/kiai` | The `kiai` command |
+| `emacs/kiai-base.el` | Shared by all of the above |
+| `emacs/lisp/` | `C-c k` and the menu (`kiai-editor.el`), the setup check (`kiai-doctor.el`) |
+| `emacs/test/` | ERT tests |
+| `macos/` | The app's launcher (`launcher.c`) and About text |
+| `scripts/make-app.sh` | Builds kiAI Emacs.app |
+| `scripts/fake-agent.py` | A test agent that speaks ACP without any AI |
+
+Running the tests:
+
+```sh
+cd emacs
+emacs -Q --batch -L . -l test/kiai-kernel-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-editor-tests.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -L . -L lisp -l test/kiai-flow-tests.el -f ert-run-tests-batch-and-exit
+KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-run-tests-batch-and-exit
+```
+
+The last kernel test starts a real kernel on a temporary repository and runs a
+task and a request for permission against `scripts/fake-agent.py`.
+
+
+# Command line
+```
+kiai edit [PATH...] [-t]            open in kiAI Emacs.app (-t: in this terminal)
+kiai doctor [--json]                check git, the editor and each agent
+kiai up / stop / status             the kernel of the current repository
+kiai task "PROMPT" [--agent A] [--role R]
+kiai plan "GOAL" [--template design-implement-review|research|lead]
+kiai compare "PROMPT" --agents claude,codex [--test "CMD"]
+kiai send ID "TEXT" | start ID | cancel ID | rm ID
+kiai log ID | diff ID | adopt ID
+kiai wait ID [--until finished|done|blocked] [--timeout SECS]
+kiai mem add KIND "TITLE" ["BODY"] | mem search "Q" | mem brief | mem list [KIND]
+kiai watch                          stream the kernel's events
+```
+
+`kiai help` lists everything. `kiai wait` exits 0 when the state is reached, 1
+if the task ended some other way, and 2 on timeout.
+
+
+# Upgrading from 0.3
+- Settings moved from `config.toml` to `config.eld` (an Emacs Lisp plist).
+  `kiai doctor` tells you when an old `config.toml` is still there.
+- The Rust kernel was rewritten in Emacs Lisp. Tasks, conversations, worktrees
+  and memory carry over.
+- kiAI's own theme, fonts, splash screen and icon are gone: it looks like GNU
+  Emacs.
+- Command-key chords are bound only if you call `(kiai-setup-keys)`.
+
+
+# Known issues
+- The app is not notarized, so macOS may refuse to open it the first time.
+- The 0.4 kernel has been tested with test agents (`scripts/fake-agent.py` and
+  a stand-in for the Codex CLI), not yet with Claude, Codex and Gemini
+  themselves.
+- A conversation is not resumed after the kernel restarts; a new session starts
+  with the previous final report.
+
+
+# Roadmap
+- [ ] Notarization (a Developer ID signature)
+- [ ] Apps for Linux and Windows
+- [ ] Resuming conversations across kernel restarts
+- [ ] An English interface
+- [ ] `kiai.el` on MELPA
+
+
+# License
+kiAI Emacs.app contains GNU Emacs, which is free software under the GNU General
+Public License, version 3 or later. Giving the app to someone else means
+distributing GNU Emacs, so its source must be made available under the GPL.
+The app's About window names GNU Emacs and emacsformacosx.com.
+
+No license has been chosen yet for kiAI's own code.
+
+
+[GNU Emacs]: https://www.gnu.org/software/emacs/
+[emacsformacosx.com]: https://emacsformacosx.com
+[ACP]: https://agentclientprotocol.com
+[Claude]: https://claude.com/claude-code
+[Codex]: https://github.com/openai/codex
+[Gemini]: https://github.com/google-gemini/gemini-cli
+[herdr]: https://herdr.dev
+[Ghostty]: https://ghostty.org
