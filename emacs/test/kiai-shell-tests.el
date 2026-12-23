@@ -322,7 +322,9 @@ llama-server and %S for its model."
      (with-temp-file (expand-file-name ".kiai/config.eld" repo)
        (insert (format ,config (process-get server :port) (expand-file-name "m.gguf" home))))
      (unwind-protect
-         (let ((socket (cdr (kiai-ensure-kernel repo))))
+         ;; A minute to start, not ten seconds: the computer may be busy,
+         ;; and a kernel that comes up late would be left running.
+         (let ((socket (cdr (kiai-ensure-kernel repo nil 60))))
            (ignore socket)
            (unwind-protect (progn ,@body)
              (kiai-rpc socket "shutdown")
@@ -336,6 +338,15 @@ WHAT says what was waited for, if it never comes."
     (with-timeout (secs (error "Waited %d s for %s" secs what))
       (while (not (setq v (funcall pred))) (sleep-for 0.2)))
     v))
+
+(defun kiai-shell-test--plain ()
+  "A new folder that is in no git repository; return it, with a slash.
+Skip the test where the temporary folder is itself inside a repository:
+the lines run there would be for that repository and its kernel."
+  (let ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t)))))
+    (when (kiai-git-toplevel dir)
+      (ert-skip "the temporary folder is inside a git repository"))
+    dir))
 
 (defun kiai-shell-test--kiai (dir input &rest args)
   "Run the `kiai' command with ARGS in DIR, as bin/kiai runs it.
@@ -357,7 +368,7 @@ output being what it wrote to the standard output and standard error."
   "!COMMAND runs in the folder, its output is what the line says, and a
 status that is not 0 is said too.  Nothing here needs a kernel."
   (skip-unless (not (eq system-type 'windows-nt)))
-  (let ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t)))))
+  (let ((dir (kiai-shell-test--plain)))
     (with-temp-file (expand-file-name "here.txt" dir) (insert "x\n"))
     (should (equal (kiai-shell-run "!echo hi" dir) "hi\n"))
     (should (equal (kiai-shell-run "!false" dir) "[exit 1]\n"))
@@ -375,7 +386,7 @@ status that is not 0 is said too.  Nothing here needs a kernel."
 (ert-deftest kiai-shell-says-what-is-wrong-on-one-line ()
   "An error is one line that begins with \"kiai: \"; it is never a signal
 to the caller, and the words of the shell need no kernel."
-  (let ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t)))))
+  (let ((dir (kiai-shell-test--plain)))
     (should (equal (kiai-shell-run "fix the parser" dir)
                    "kiai: unknown command `fix' (help lists the lines kiai sh takes)\n"))
     (should (equal (kiai-shell-run "@codex" dir) "kiai: say what to do after @codex\n"))
@@ -466,7 +477,7 @@ recorded, and an unknown word starts nothing."
 standard input, each shown after the prompt.  The status is 0 when all
 ran, 1 after an error or a shell command that failed."
   (skip-unless (not (eq system-type 'windows-nt)))
-  (let ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t)))))
+  (let ((dir (kiai-shell-test--plain)))
     (should (equal (kiai-shell-test--kiai dir nil "sh" "-c" "!echo hi") '(0 . "hi\n")))
     (should (equal (kiai-shell-test--kiai dir nil "sh" "-c" "!false") '(1 . "[exit 1]\n")))
     (should (equal (kiai-shell-test--kiai dir nil "sh" "-c" "!echo 日本語; exit 4") '(1 . "日本語\n[exit 4]\n")))
@@ -600,7 +611,7 @@ No history file is read or written."
   "M-x kiai-shell is a comint buffer: a line typed after the prompt is
 run, what it says comes after it, then the prompt again."
   (skip-unless (not (eq system-type 'windows-nt)))
-  (let ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t)))))
+  (let ((dir (kiai-shell-test--plain)))
     (kiai-shell-test--with-buffer dir
       (should (derived-mode-p 'kiai-shell-mode 'comint-mode))
       (should (equal (buffer-name) (format "*kiai sh: %s*" (file-name-nondirectory (directory-file-name dir)))))
@@ -640,7 +651,7 @@ run, what it says comes after it, then the prompt again."
 
 (ert-deftest kiai-shell-the-buffer-leaves-on-exit ()
   "The line exit closes the buffer of the shell."
-  (let* ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t))))
+  (let* ((dir (kiai-shell-test--plain))
          (kiai-shell-history-file nil)
          (buffer (kiai-shell--buffer dir)))
     (unwind-protect
@@ -655,7 +666,7 @@ run, what it says comes after it, then the prompt again."
   "The lines typed are written to `kiai-shell-history-file' when the
 shell is closed, and come back in the next one."
   (skip-unless (not (eq system-type 'windows-nt)))
-  (let* ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t))))
+  (let* ((dir (kiai-shell-test--plain))
          (kiai-shell-history-file (expand-file-name "history" dir)))
     (with-current-buffer (kiai-shell--buffer dir)
       (kiai-shell-test--type "!echo one")
@@ -673,7 +684,7 @@ shell is closed, and come back in the next one."
 `conn' is its connection; `event' gives it an event, as the kernel's
 reach the editor.  Nothing is announced outside Emacs."
   (declare (indent 0))
-  `(let* ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t))))
+  `(let* ((dir (kiai-shell-test--plain))
           (kiai-seen-file (make-temp-file "kiai-st-seen" nil ".eld"))
           (kiai--seen nil)
           (kiai--seen-timer nil)
@@ -774,7 +785,7 @@ stopped, or left for a person, with the last line of its log."
 (ert-deftest kiai-shell-completes-the-first-word-agents-and-tasks ()
   "TAB completes a command, an agent after @, a task after > and after
 the commands that take one."
-  (let* ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t))))
+  (let* ((dir (kiai-shell-test--plain))
          (conn (kiai--conn-create :root "/nowhere/project" :name "project"
                                   :agents (vector (list :name "claude") (list :name "codex") (list :name "local"))
                                   :tasks (list (list :id "t3k9x2" :agent "codex" :status "done" :title "Fix it")
