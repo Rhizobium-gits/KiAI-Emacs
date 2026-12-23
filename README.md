@@ -88,16 +88,17 @@ are the same in a terminal and in Emacs (`M-x kiai-shell`, or `C-c k S`):
 kiai> @codex fix the parser      a task for that agent (@ alone: the default agent)
 kiai> @claude,codex fix it       the same task for each of them, compared
 kiai> >t12 also handle tabs      more for the task t12
-kiai> #12,#15                    those issues, for the autopilot (I3: one of the project memory)
+kiai> #12,#15                    those issues, for the autopilot (I3: without GitHub, one of the memory)
 kiai> ?fermentation              search your own notes
 kiai> ??parser                   search the project memory
 kiai> !make test                 a shell command, in the repository
 kiai> ls                         the tasks and their state
-kiai> diff t12                   any other kiai command, as it is
+kiai> diff t12                   most other kiai commands, as they are
 kiai> help                       these lines
 ```
 
-Each line is another way to write a `kiai` command. The text after
+Apart from `!`, each of these is another way to write a `kiai` command;
+`kiai serve` and `kiai sh` are not taken here. The text after
 `@agent`, `>ID`, `?`, `??` and `!` runs to the end of the line, with no
 quotes. A first word that is no command is an error and starts nothing,
 so a slip of the fingers starts no agent. The marks may be typed full
@@ -193,9 +194,9 @@ How it does it:
   `M-x kiai-shell` in Emacs, is a shell for driving the agents:
   `@codex fix the parser` is a task for Codex, `>t12 also handle tabs`
   more for the task t12, `#12` an issue for the autopilot, `?words` a
-  search of your notes, `!make test` a shell command. Each line is
-  another way to write a `kiai` command, and a first word that is none
-  starts nothing.
+  search of your notes, `!make test` a shell command. Apart from
+  that last, each is another way to write a `kiai` command, and a first
+  word that is none starts nothing.
 + **A second AI checks each change.** When an implementing task ends with
   changes, an agent checks it in a task of its own, as a rule not the one
   that did the work: it runs your tests,
@@ -1295,8 +1296,9 @@ repository, too). `kiai wait` exits 0 when the state is reached, 1 if the
 task ended some other way, and 2 on timeout; `kiai auto --wait` exits 0 when
 every run was merged, and 1 if not. In `kiai auto '#12,#15'` the quotes
 keep `#` from your shell, which reads it as the start of a comment; an
-issue named that is not open, or that a run has taken on already, is an
-error that names it, and then no run starts.
+issue named that is not open, that a run has taken on already, that has
+a label in `:skip-labels`, or that is a record kiAI keeps (its journal)
+is an error that names it, and then no run starts.
 
 Every key and command is also in a two-page sheet to print,
 [docs/kiai-emacs-commands.pdf](docs/kiai-emacs-commands.pdf) (in Japanese:
