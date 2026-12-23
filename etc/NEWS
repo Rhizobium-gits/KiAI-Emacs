@@ -76,10 +76,11 @@ was measured, and "What is new" now begins with it.  [#105]
 +++
 *** The README gives three more runs of kiAI on the 7 real issues.
 "After the comparison: three more runs of kiAI" sets runs 13, 14 and
-15, with implementers told to change only what the issue asks for,
-beside the kiAI side of runs 10, 11 and 12.  VS Code was not run
-again.  A section, "What kiAI measured", shows 'kiai stats' and says
-what the autopilot takes from the record.  [#115]
+15, with implementers told to change only what the issue asks for and
+checks told which program ran the tests, beside the kiAI side of runs
+10, 11 and 12.  VS Code was not run again.  A section, "What kiAI
+measured", shows 'kiai stats' and says what the autopilot takes from
+the record.  [#115]
 
 +++
 *** The README begins with who kiAI is for, and what it gives back.
@@ -289,24 +290,32 @@ times in 6 runs, and such results were still in 3 of the 6 merged
 trees.  The implementer of a run is now told that what the code gives
 for an input the issue does not name must stay as it was, and to say
 which and why in its report when it changes such a result on purpose.
-In three runs of kiAI with it, checks at medium effort, no input of
-1,020 gave another result where the base and the maintainers' fixes
-agree, against 4, 4 and 2 in the three runs before, and none of the 6
-results that checks had named was changed, against 2 of 3 trees.  The
-hidden tests passed 21 of 21 in all six.  The runs were not faster:
-the last merge came after 45.8, 23.1 and 22.0 minutes, against 30.0,
-19.7 and 13.4, and Claude Code changed between runs 13 and 14, so the
-times and tokens of the last two cannot be set beside the others.
-VS Code was not run again.  [#115]
+In three runs of kiAI with this text and that of the next entry,
+checks at medium effort, no input of 1,020 gave another result where
+the base and the maintainers' fixes agree, against 4, 4 and 2 in the
+three runs before, and none of the 6 results that checks had named
+was changed, against 2, 4 and 0 of them.  Of the 4, 4 and 2 inputs,
+2 in each run are two REPEAT ... END REPEAT inputs, which every tree
+of both sides of the comparison had changed, VS Code's too; the other
+2 of the first two runs are BEGIN TRAN inputs.  The hidden tests
+passed 21 of 21 in all six.  The runs were not faster: the last merge
+came after 45.8, 23.1 and 22.0 minutes, against 30.0, 19.7 and 13.4.
+Claude Code changed between runs 13 and 14, so only run 13 is like
+for like with the runs before: the results, times and tokens of the
+last two are those of kiAI's change and of another Claude Code
+together.  VS Code was not run again.  [#115]
 
 +++
 *** A check is told which program ran the tests.
 When kiAI's own run of ':test' passes, the check is told so; it is now
 also told the program kiAI ran, when ':test' begins with the plain
-name of one that is in the PATH the kernel started with.  The shell of
-an agent may find another: in three runs on 7 real issues, the
-transcripts of 19 of 22 checks by Codex have "No module named pytest",
-and in the three runs with this, 1 of 25.  [#115]
+name of one that is in a folder of the PATH the kernel started with,
+the system's own (/usr/bin, /bin, /usr/sbin, /sbin) left out.  The
+shell of an agent may find another: in three runs on 7 real issues,
+the transcripts of 19 of 22 checks by Codex have "No module named
+pytest", and in the three runs with this text and that of the entry
+above, 1 of 25; the last two of those had another Claude Code.
+[#115]
 
 +++
 *** No plan B on this computer once the last 5 were not kept.

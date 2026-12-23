@@ -179,11 +179,16 @@ Code with the Claude Code extension, six times side by side (see
   them at the highest effort, for results that no test tried, and each
   was fixed. A check that passes is no proof: such cases were still in
   3 of kiAI's 6 merged trees. Since then the implementer is told to
-  change only what the issue asks ([#115]). In three more runs of kiAI
-  alone, no such case was left, and none of 1,020 inputs gave another
-  result where the base and the maintainers' fixes agree (4, 4 and 2
-  in the three runs before). The runs were not faster, and VS Code was
-  not run again.
+  change only what the issue asks, and a check which program ran the
+  tests ([#115]). In three more runs of kiAI alone, with the two texts,
+  no such case was left, and none of 1,020 inputs gave another result
+  where the base and the maintainers' fixes agree, against 4, 4 and 2
+  in the three runs before. Of those, 2 in each run are the two
+  `REPEAT … END REPEAT` inputs, which every tree of both sides in the
+  comparison changed, VS Code's too; the other 2 of runs 10 and 11 are
+  `BEGIN TRAN` inputs. The last two of the three runs also had a newer
+  Claude Code, so only the first is like for like with the runs before.
+  The runs were not faster, and VS Code was not run again.
 
 On six issues of a small project, with earlier versions, the developer
 acted 6 to 10 times instead of 28
@@ -675,7 +680,7 @@ goal to a merged pull request without you:
 |---|---|
 | Issue | An issue for the goal: on GitHub when `origin` is there and `gh` is logged in, otherwise in the project memory |
 | Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run. It is told to change only what the issue asks for: what the code gives for an input the issue does not name must stay as it was, and a result it changes on purpose is to be named in its report, with the reason |
-| Tests | kiAI runs the project's tests (`:test`) on the work itself. When they fail, the work goes back with what they said, as a round of fixes, without a check and without an issue. When they pass, the check is told so, and with which program kiAI ran them (when `:test` begins with the plain name of a program that is in the `PATH` the kernel started with): the shell of an agent may find another `python3`, one that lacks what the tests need |
+| Tests | kiAI runs the project's tests (`:test`) on the work itself. When they fail, the work goes back with what they said, as a round of fixes, without a check and without an issue. When they pass, the check is told so, and with which program kiAI ran them (when `:test` begins with the plain name of a program that is in a folder of the `PATH` the kernel started with, the system's own `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin` left out): the shell of an agent may find another `python3`, one that lacks what the tests need |
 | Check | A `verifier` task by another agent, one that is not a model on this computer first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
 | Judge | At the same time as the check, a `judge` task, the model on this computer first, is given the issue, the changes and how the tests went, and answers `MERGE: YES` or `MERGE: NO`. kiAI goes on only when the check passes and the judge says yes. A no becomes an issue and another round of fixes, together with what the check found |
 | Remix (plan B) | When the work fails its tests or a check, the model on this computer, when it has room (one of its slots is kept for answers), gets a copy of the work and the problems; from round `:remix-after` (2), another agent that is not a model on this computer can, too. It first sees whether the problems are real, then fixes its copy its own way while the implementer fixes its own, as in a Scratch remix. kiAI runs the tests on each attempt, and each is checked against the issue. The attempt that passes its check first is kept and the other stops; when the other is being checked at that moment, kiAI waits for that check only: if it fails, the attempt that passed is kept, and if it passes, a `picker` task compares them and answers `PICK: A` or `PICK: B`. Each attempt has `:rounds` fixes of its own. Then the kept attempt is judged. A remix that ends without having changed its copy is left out, with no check. With `:remix "auto"`, the model on this computer is not given a copy once the last 5 plan Bs it made in this project were not kept: the log of the run says so, `kiai stats` shows the count, and an agent in the cloud can still remix from round `:remix-after`. `:remix "local"` names the model, which then remixes from round `:remix-after` whatever the record says |
@@ -748,8 +753,10 @@ the judge post plain review comments (or, where a review is refused, comments).
 `kiai stats` (in Emacs `C-c k M`, or `M-x kiai-stats`; `stats` in the agent
 shell) prints what kiAI measured in the project, from its own record of
 the tasks and of the runs of the autopilot. No agent is asked, so it costs
-no tokens. Part of what it printed after the 7 issues of the last run
-below ([After the comparison](#after-the-comparison-three-more-runs-of-kiai)):
+no tokens. Part of what `kiai stats` of this version prints from the
+record that the last run below left
+([After the comparison](#after-the-comparison-three-more-runs-of-kiai);
+the command was not yet in the kiAI of that run):
 
 ```
 Runs of the autopilot: 7.  Done (merged, or ready for you to merge): 7.
@@ -1117,8 +1124,8 @@ with the maintainers' 7 fixes.
   work, so this says little about VS Code's trees. What it shows is
   that a check finds some of what the tests do not try, not all of it.
   Since these runs the implementer is told to change only what the
-  issue asks for: in the three runs made with that, none of the 6
-  results was changed
+  issue asks for, and a check which program ran the tests: in the
+  three runs made with the two texts, none of the 6 results was changed
   ([three more runs of kiAI](#after-the-comparison-three-more-runs-of-kiai)).
 - **Conflicts.** Every conflict in these runs was of one kind: both
   sides had added lines at the same place, in the changelog or near the
@@ -1204,7 +1211,7 @@ is told which program ran the tests. The checks ran at medium effort,
 set by hand as in runs 10 to 12. The Mac was as busy (a load average
 with a median of 42 to 75 in each run, and peaks of 322 to 830).
 
-| kiAI only | Runs 10, 11, 12 | Runs 13, 14, 15, implementers told to change only what was asked |
+| kiAI only | Runs 10, 11, 12 | Runs 13, 14, 15, with the two texts (implementers told to change only what was asked; checks told which program ran the tests) |
 |---|---|---|
 | Hidden tests passed, of 21 | 21, 21, 21 | 21, 21, 21 |
 | The project's own tests that fail on the merged code | 0, 0, 0 | 0, 0, 0 |
@@ -1222,8 +1229,10 @@ with a median of 42 to 75 in each run, and peaks of 322 to 830).
   runs, no input of the 1,020 gave another result where the base and
   the maintainers' fixes agree, against 4, 4 and 2 in the three runs
   before; and the 6 results that checks had named in earlier runs were
-  as in the base in all three trees, where 2 of the 3 trees before had
-  changed some. A count of 0 also means that the two
+  as in the base in all three trees, where run 10 had changed 2 of
+  them, run 11 4, and run 12 none. Of the 4, 4 and 2 inputs, 2 in each
+  run are the two `REPEAT … END REPEAT` inputs, and the other 2 of
+  runs 10 and 11 are the `BEGIN TRAN` inputs. A count of 0 also means that the two
   `REPEAT … END REPEAT` blocks, which every tree of the six runs above
   kept whole, are split again as the base splits them. The hidden tests,
   the project's tests and the crashes are as before.
@@ -1231,11 +1240,14 @@ with a median of 42 to 75 in each run, and peaks of 322 to 830).
   minutes, against 30.0, 19.7 and 13.4. The checks sent work back 1, 2
   and 1 times, against 1, 0 and 0, and the issues sent back were the
   last to be merged in each run.
-- **The times and tokens of runs 14 and 15 cannot be set beside the
-  others.** Claude Code went from 2.1.353 to 2.1.357 between runs 13
-  and 14, and Claude's tokens fell from 9.7 M in run 13 to 2.5 M and
-  2.0 M, with no change in kiAI. What the change in Claude Code does
-  to the results was not measured.
+- **Only run 13 is like for like with runs 10 to 12.** Claude Code
+  went from 2.1.353 to 2.1.357 between runs 13 and 14, and Claude's
+  tokens fell from 9.7 M in run 13 to 2.5 M and 2.0 M, with no change
+  in kiAI. So the results of runs 14 and 15, and not only their times
+  and tokens, are those of kiAI's change and of another Claude Code
+  together: only run 13 isolates kiAI's change (0 inputs against 4, 4
+  and 2; none of the 6 results changed against 2, 4 and 0). What the
+  change in Claude Code does to the results was not measured.
 - **The checks found the tests' program.** In runs 10 to 12, the
   transcripts of 19 of the 22 checks by Codex have the error
   `No module named pytest`, from a `python3` that is not the one of
@@ -1245,7 +1257,9 @@ with a median of 42 to 75 in each run, and peaks of 322 to 830).
   the cloud, took 5.3 M tokens; in run 13, Claude checked a remix that
   had changed nothing in its copy, for 332,000 tokens. So kiAI now
   leaves such a remix out, and starts no plan B on this computer once
-  the last 5 of a project were not kept. Neither was in these runs.
+  the last 5 of a project were not kept. Neither was in these runs,
+  and no run's record had more than 2 remixes, so the rule of 5 would
+  not have applied in any of them.
 - **Limits.** Three runs each way, one project, one Mac, run by the
   makers of kiAI. The two texts were added together, so the runs do
   not say what each does alone. `kiai stats`, the end of plan B after
