@@ -89,6 +89,9 @@
 (defvar kiai-kernel--run-dir)
 (defvar kiai-kernel--memory)
 (declare-function kiai-kernel--task "kiai-kernel")
+(declare-function kiai-stats-plan-b-off-p "kiai-stats")
+(declare-function kiai-stats-slower "kiai-stats")
+(defvar kiai-stats-plan-b-tries)
 (declare-function kiai-kernel--run "kiai-kernel")
 (declare-function kiai-kernel--git "kiai-kernel")
 (declare-function kiai-kernel--ok "kiai-kernel")
@@ -352,6 +355,10 @@ once and spends no tokens; not AVOID; the least busy.  Return
          (preferred (kiai-kernel--agent-for-role "implementer"))
          (verifier (kiai-team-verifier))
          (slots (plist-get (kiai-local-settings) :slots))
+         ;; Measured here: slower at this kind of work than another that
+         ;; is ready.  Half a point: it decides between equals only.
+         (slower (kiai-stats-slower (pcase job ("implement" "implementer") ("check" "verifier") (_ "judge"))
+                                    (mapcar (lambda (a) (plist-get a :name)) ready)))
          (score (lambda (name)
                   (let ((busy (kiai-autopilot--busy name)) (local (kiai-autopilot--local-p name)))
                     (+ (if (and local (>= busy slots)) 1000 0)
@@ -366,6 +373,7 @@ once and spends no tokens; not AVOID; the least busy.  Return
                        ;; Independence outweighs six busy tasks, not seven,
                        ;; and a check on this computer.
                        (if (equal name avoid) 70 0)
+                       (if (member name slower) 0.5 0)
                        (* 10 busy)))))
          (names (sort (mapcar (lambda (a) (plist-get a :name)) ready)
                       (lambda (a b) (< (funcall score a) (funcall score b))))))
@@ -727,6 +735,13 @@ Then, when every run of a batch has ended, say so to
             ("merge" (kiai-autopilot--step-merge run)))
         (error (kiai-autopilot--wait-for-you run (kiai-t "Stopped: %s" (error-message-string err))))))))
 
+(defconst kiai-autopilot-keep-text
+  "Change only what the issue asks for: what the code gives for an input the issue does not name must stay as it was. If you change such a result on purpose, say which and why in your report."
+  "What an implementer is told about results the issue does not ask to change.
+Work that passes every test still changes such results (issue #110):
+on 7 real issues, checks sent work back for them 6 times in 6 runs,
+and missed as many.")
+
 (defun kiai-autopilot--step-issue (run)
   "Open the issue of RUN."
   (let ((ref (kiai-autopilot--open-issue
@@ -758,9 +773,10 @@ there is none.  Lessons never stop a run."
       (let ((tk (kiai-kernel-create-task
                  :title (plist-get run :title) :role "implementer" :agent (car pick)
                  :group (plist-get run :id)
-                 :prompt (format "%s\n\n%sThis is issue %s. Make the change in small, tested steps: add or update tests, and run them%s before you finish. Do not commit or push: kiAI makes the commit and the pull request."
+                 :prompt (format "%s\n\n%sThis is issue %s. Make the change in small, tested steps: add or update tests, and run them%s before you finish. %s Do not commit or push: kiAI makes the commit and the pull request."
                                  (plist-get run :goal) (kiai-autopilot--lessons run) (plist-get run :issue)
-                                 (if (string-empty-p test) "" (format " (`%s`)" test))))))
+                                 (if (string-empty-p test) "" (format " (`%s`)" test))
+                                 kiai-autopilot-keep-text))))
         (plist-put run :task (plist-get tk :id))
         (plist-put run :step "work")
         (kiai-autopilot--log run (kiai-t "Implementing: %s" (cdr pick)))))))
@@ -870,10 +886,34 @@ CALLBACK gets the exit code, the output and the seconds it took."
     (concat (kiai-t "Tests run by kiAI (`%s`): failed (exit %d) in %.1f s." test code secs)
             "\n\n```\n" (kiai-kernel--tail (string-trim out) 1500) "\n```")))
 
+(defun kiai-autopilot--tests-program ()
+  "The program of the `:test' command as kiAI's own run of it finds it.
+Nil when the command does not begin with the plain name of a program,
+or when that program is not in a folder of the PATH the kernel started
+with (`kiai-start-path-first').  An agent's own shell may find another
+one: a login shell leaves out a virtual environment, and the python3 it
+finds instead may lack what the tests need."
+  (let ((word (car (split-string (kiai-kernel--str kiai-kernel--config :test)))))
+    (and word (not (string-match-p "[/=\\$`'\"]" word))
+         ;; On MS-Windows the file has a suffix the command leaves out.
+         (cl-loop for d in (kiai-start-path-first)
+                  thereis (cl-loop for suffix in (if (member "" exec-suffixes) exec-suffixes
+                                                   (append exec-suffixes '("")))
+                                   for f = (expand-file-name (concat word suffix) d)
+                                   when (and (file-executable-p f) (not (file-directory-p f)))
+                                   return f)))))
+
 (defun kiai-autopilot--tests-note ()
   "What a check is told when kiAI's run of the tests passed."
-  (format "kiAI ran the project's tests (`%s`) on this work: they pass. You need not run them again; read the changes, and run anything else you need."
-          (kiai-kernel--str kiai-kernel--config :test)))
+  (let ((program (kiai-autopilot--tests-program)))
+    (concat
+     (format "kiAI ran the project's tests (`%s`) on this work: they pass. You need not run them again; read the changes, and run anything else you need."
+             (kiai-kernel--str kiai-kernel--config :test))
+     (if program
+         (format " kiAI ran them with `%s`: use that one if the `%s` your shell finds lacks what you need."
+                 ;; The name as the command gives it: on MS-Windows the file has a suffix.
+                 program (car (split-string (kiai-kernel--str kiai-kernel--config :test))))
+       ""))))
 
 (defun kiai-autopilot--screen (run tk &optional joined)
   "Run the project's tests on the work of TK, then have it checked.
@@ -1113,6 +1153,9 @@ added to the report."
         (plist-put run :step "work")
         (kiai-autopilot--log run (if ref (kiai-t "%s, recorded as %s; fixing, round %d" what ref round)
                                    (kiai-t "%s; fixing, round %d" what round)))
+        (when (and (null rival) (= round 1) (kiai-autopilot--remix-held-p run from))
+          (kiai-autopilot--log run (kiai-t "No plan B: the last %d in this project were not kept (`kiai stats')"
+                                           kiai-stats-plan-b-tries)))
         (when rival (kiai-autopilot--start-remix run from ref report rival))
         (kiai-kernel-send (plist-get run :task) (kiai-autopilot--fix-request from ref report))))))
 
@@ -1171,8 +1214,10 @@ One of its slots is kept for answers: judging, picking, resolving."
   "The agent to remix the work of AVOID in ROUND, or nil when none can now.
 :remix names it, from round :remix-after (2).  With \"auto\": a model on
 this computer from the first round, as it spends no tokens, when it can
-take the work and AVOID is not one; else, from round :remix-after, the
-least busy agent that is not a model on this computer.  Never AVOID."
+take the work and AVOID is not one, unless the last plan Bs of this
+project were not kept (`kiai-stats-plan-b-off-p'); else, from round
+:remix-after, the least busy agent that is not a model on this
+computer.  Never AVOID."
   (let* ((s (kiai-autopilot-settings))
          (set (plist-get s :remix))
          (late (>= (or round most-positive-fixnum) (plist-get s :remix-after)))
@@ -1180,10 +1225,27 @@ least busy agent that is not a model on this computer.  Never AVOID."
     (cond
      ((equal set "off") nil)
      ((not (equal set "auto")) (and late (member set names) set))
-     (t (or (and (not (kiai-autopilot--local-p avoid))
-                 (kiai-autopilot--least-busy
-                  (seq-filter (lambda (n) (and (kiai-autopilot--local-p n) (kiai-autopilot--room-p n))) names)))
+     (t (or (and (not (kiai-stats-plan-b-off-p))
+                 (kiai-autopilot--local-rival avoid names))
             (and late (kiai-autopilot--least-busy (seq-remove #'kiai-autopilot--local-p names))))))))
+
+(defun kiai-autopilot--local-rival (avoid names)
+  "The model on this computer, of NAMES, that can remix the work of AVOID now.
+Nil when AVOID is such a model itself, or none has room."
+  (and (not (kiai-autopilot--local-p avoid))
+       (kiai-autopilot--least-busy
+        (seq-filter (lambda (n) (and (kiai-autopilot--local-p n) (kiai-autopilot--room-p n))) names))))
+
+(defun kiai-autopilot--remix-held-p (run from)
+  "Non-nil when only the record of this project keeps RUN from a plan B.
+FROM found the problems.  See `kiai-stats-plan-b-off-p'."
+  (let ((agent (plist-get (kiai-kernel--task (plist-get run :task)) :agent)))
+    (and (string-empty-p (plist-get run :remix))
+         (member (plist-get from :role) '("verifier" "tests"))
+         (string-empty-p (plist-get run :branch))
+         (equal (plist-get (kiai-autopilot-settings) :remix) "auto")
+         (kiai-stats-plan-b-off-p)
+         (kiai-autopilot--local-rival agent (remove agent (kiai-autopilot--ready))))))
 
 (defun kiai-autopilot--start-remix (run from ref report agent)
   "Have AGENT fix a copy of RUN's work while the implementer fixes its own.
@@ -1229,6 +1291,10 @@ REPORT is what FROM found, recorded as REF if it was."
       (kiai-autopilot--drop run i (kiai-t "%s stopped (%s)" id (plist-get tk :status))))
      ((= 0 (kiai-kernel--num (plist-get tk :diffstat) :files))
       (kiai-autopilot--drop run i (kiai-t "%s changed nothing" id)))
+     ;; The remix left the copy as the work it was sent back: a check of
+     ;; it would find what the first one found.
+     ((and (eql i 1) (null last) head (equal head (plist-get tk :from)))
+      (kiai-autopilot--drop run i (kiai-t "%s changed nothing in the copy of the work" id)))
      ((and last (equal (plist-get last :base) head))
       ;; It answered the problems without changing anything, and may be
       ;; right: the check looks again, with its answer, once in a run.

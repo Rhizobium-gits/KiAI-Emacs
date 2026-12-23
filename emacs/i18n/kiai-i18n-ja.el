@@ -1161,7 +1161,11 @@
  "教訓: "
 
  "Lesson for all your projects: "
- "全プロジェクト向けの教訓: ")
+ "全プロジェクト向けの教訓: "
+ "No plan B: the last %d in this project were not kept (`kiai stats')"
+ "プラン B は始めません: このプロジェクトでは直近 %d 回とも採用されませんでした（`kiai stats'）"
+ "%s changed nothing in the copy of the work"
+ "%s は作業の写しを何も変えませんでした")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

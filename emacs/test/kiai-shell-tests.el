@@ -257,7 +257,7 @@ kiai-cli.el dispatches on, read from that code."
     ;; The first `pcase' of the function is the one on the command; those
     ;; inside it are on a second word (mem add, auto list...).
     (dolist (c '("status" "task" "plan" "compare" "send" "start" "cancel" "rm" "adopt" "log" "diff"
-                 "mem" "lesson" "auto" "journal" "review" "brain" "claims" "claim" "release" "ext" "call"
+                 "mem" "lesson" "auto" "stats" "journal" "review" "brain" "claims" "claim" "release" "ext" "call"
                  "watch" "wait"))
       (should (member c heads))
       (should (member c kiai-shell-commands)))

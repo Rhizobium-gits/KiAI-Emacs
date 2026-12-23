@@ -1161,7 +1161,11 @@
  "교훈: "
 
  "Lesson for all your projects: "
- "모든 프로젝트를 위한 교훈: ")
+ "모든 프로젝트를 위한 교훈: "
+ "No plan B: the last %d in this project were not kept (`kiai stats')"
+ "플랜 B를 시작하지 않습니다: 이 프로젝트에서 최근 %d번 모두 채택되지 않았습니다(`kiai stats')"
+ "%s changed nothing in the copy of the work"
+ "%s이(가) 작업 사본에서 아무것도 바꾸지 않았습니다")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

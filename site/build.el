@@ -144,6 +144,7 @@
     (kiai-brain-search . "自分のノート（Obsidian など）を探し、合った行を開く")
     (kiai-shell . "エージェントシェルを開く：1 行に 1 つの操作でエージェントを動かす")
     (kiai-lesson . "このプロジェクトのエージェントに教訓を 1 文で教える（前置引数で、自分の全プロジェクトに）")
+    (kiai-stats . "kiAI がこのプロジェクトで測ったことを見せる（エージェントには聞かない）")
     (kiai-sidebar-toggle . "サイドバーを出す・しまう（出したらそこへ移る）")
     (kiai-goto . "接続中のどのプロジェクトのタスクでも、状態と題名で選んで開く")
     (kiai-quick . "いまいる所について聞く窓を下ろす")
@@ -214,6 +215,8 @@
     ("kiai auto '" "The same for the open issues you name, and no other, in that order."
      "名前を挙げた issue だけを、その順に引き受ける")
     ("kiai auto list" "List, read or stop autopilot runs." "自動運転を一覧する・記録を見る・止める")
+    ("kiai stats" "What kiAI measured in this project, from its own record: each agent's time and tokens by role, the runs, plan B."
+     "kiAI がこのプロジェクトで測ったこと（自分の記録から）：エージェントと役ごとの時間とトークン・実行・裏の案")
     ("kiai sh -c" "Run one line of the agent shell." "エージェントシェルの 1 行を走らせる")
     ("kiai sh <" "Run each line of the standard input in the agent shell." "標準入力の各行をエージェントシェルで走らせる")
     ("kiai sh" "The agent shell, in this terminal: one short line per action." "エージェントシェルをこの端末で開く：1 行に 1 つの操作")

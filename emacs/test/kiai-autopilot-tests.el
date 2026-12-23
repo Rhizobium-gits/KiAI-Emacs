@@ -195,6 +195,12 @@ squash merge that deletes the branch."
                   ;; The check is told the tests passed.
                   (should (string-search "they pass. You need not run them again"
                                          (plist-get (seq-elt tasks 3) :prompt)))
+                  ;; The implementer is told to keep what the issue does
+                  ;; not ask to change; the check is not told so.
+                  (should (string-search "Change only what the issue asks for"
+                                         (plist-get (seq-elt tasks 0) :prompt)))
+                  (should-not (string-search "Change only what the issue asks for"
+                                             (plist-get (seq-elt tasks 1) :prompt)))
                   ;; The check after the fix is told what the work was
                   ;; sent back for, and to fail it only for that; the
                   ;; first check is not.
@@ -584,6 +590,54 @@ round of fixes for the other."
       (should (equal (aref (plist-get run :pair_verdicts) 0) "out"))
       (should (= 0 (plist-get run :round))))))
 
+(ert-deftest kiai-autopilot-starts-no-plan-b-where-none-was-kept ()
+  "With :remix \"auto\", the model on this computer remixes from the first
+round, unless the record of the project says its plan Bs are not kept
+\(`kiai-stats-plan-b-off-p'): then only an agent in the cloud does, from
+round :remix-after.  An agent that :remix names is not held back."
+  (let ((remix "auto") (off nil))
+    (cl-letf (((symbol-function 'kiai-autopilot-settings) (lambda () (list :remix remix :remix-after 2)))
+              ((symbol-function 'kiai-autopilot--ready) (lambda (&optional _any) (list "claude" "codex" "local")))
+              ((symbol-function 'kiai-autopilot--local-p) (lambda (a) (equal a "local")))
+              ((symbol-function 'kiai-autopilot--room-p) (lambda (_n) t))
+              ((symbol-function 'kiai-autopilot--busy) (lambda (_n) 0))
+              ((symbol-function 'kiai-stats-plan-b-off-p) (lambda () off)))
+      (should (equal (kiai-autopilot-rival "claude" 1) "local"))
+      (setq off t)
+      (should-not (kiai-autopilot-rival "claude" 1))
+      (should (equal (kiai-autopilot-rival "claude" 2) "codex"))
+      (setq remix "local")
+      (should-not (kiai-autopilot-rival "claude" 1))
+      (should (equal (kiai-autopilot-rival "claude" 2) "local")))))
+
+(ert-deftest kiai-autopilot-leaves-out-a-plan-b-that-changed-nothing ()
+  "A remix that left the copy as it got it is left out with no check: a
+check would find what the first one found.  One that changed the copy
+is tested and checked, and so is the implementer's own work."
+  (let* ((head "abc")
+         (tasks (list (list :id "t1" :status "done" :worktree temporary-file-directory :from "abc"
+                            :diffstat '(:files 2))
+                      (list :id "t2" :status "done" :worktree temporary-file-directory :from "abc"
+                            :diffstat '(:files 2))))
+         (run (list :id "a1" :task "t1" :remix "t2" :pair t :checks []))
+         dropped screened)
+    (cl-letf (((symbol-function 'kiai-kernel--task)
+               (lambda (id) (seq-find (lambda (x) (equal (plist-get x :id) id)) tasks)))
+              ((symbol-function 'kiai-kernel-git-rev) (lambda (_wt _ref) head))
+              ((symbol-function 'kiai-autopilot--drop) (lambda (_run i why) (push (cons i why) dropped)))
+              ((symbol-function 'kiai-autopilot--screen) (lambda (_run tk) (push (plist-get tk :id) screened))))
+      (kiai-autopilot--pair-work-ended run "t2")
+      (should (equal dropped '((1 . "t2 changed nothing in the copy of the work"))))
+      (should-not screened)
+      ;; The implementer's own work is not a copy.
+      (kiai-autopilot--pair-work-ended run "t1")
+      (should (equal screened '("t1")))
+      ;; A remix that changed the copy goes on.
+      (setq head "def" dropped nil screened nil)
+      (kiai-autopilot--pair-work-ended run "t2")
+      (should (equal screened '("t2")))
+      (should-not dropped))))
+
 (ert-deftest kiai-autopilot-trims-the-lines-around-a-conflict ()
   "Lines a resolver wrote again from around the conflict are written once."
   (let ((b (list :text (concat "<<<<<<< HEAD\n    t = total(dates)\n=======\n"
@@ -631,6 +685,31 @@ again."
                                   (plist-get (nth 4 tasks) :prompt))))
          (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello\nhi from main"))
          (should (string-empty-p (kiai-kernel--out (kiai-kernel--git repo "status" "--porcelain")))))))))
+
+(ert-deftest kiai-autopilot-tells-a-check-which-program-ran-the-tests ()
+  "A check is told the program kiAI's own run of the tests found, when it
+is in a folder of the PATH the kernel started with: the agent's own
+shell may find another one, without what the tests need."
+  (let* ((bin (directory-file-name (file-truename (make-temp-file "kiai-at-bin-" t))))
+         ;; On MS-Windows a program is a file with a suffix such as .exe.
+         (py (expand-file-name (if (eq system-type 'windows-nt) "python3.exe" "python3") bin))
+         (kiai-start-path (string-join (list bin "/usr/bin" "/bin") path-separator)))
+    (unwind-protect
+        (progn
+          (with-temp-file py (insert "#!/bin/sh\n"))
+          (set-file-modes py #o755)
+          (make-directory (expand-file-name "tool" bin))
+          (let ((kiai-kernel--config '(:test "python3 -m pytest -q tests")))
+            (should (equal (kiai-autopilot--tests-program) py))
+            (should (string-search (format "kiAI ran them with `%s`: use that one if the `python3` your shell finds" py)
+                                   (kiai-autopilot--tests-note))))
+          ;; A program of the system, a folder, a path and an assignment
+          ;; name no program to tell.
+          (dolist (test '("make check" "tool run" "./run-tests.sh" "PYTHONPATH=. python3 -m pytest" ""))
+            (let ((kiai-kernel--config (list :test test)))
+              (should-not (kiai-autopilot--tests-program))
+              (should (string-suffix-p "run anything else you need." (kiai-autopilot--tests-note))))))
+      (delete-directory bin t))))
 
 (ert-deftest kiai-autopilot-runs-the-tests-before-a-check ()
   "The implementer's first work fails the project's tests: kiAI sends it
