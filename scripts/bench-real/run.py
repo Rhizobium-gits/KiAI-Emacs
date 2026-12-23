@@ -288,7 +288,15 @@ def report(out):
             "cost": round(sum(r["cost"] or 0 for r in runs)
                           + sum(((t.get("usage") or {}).get("cost") or {}).get("amount", 0) or 0 for t in cloud), 2),
             "agents": per_agent,
-            "rounds": {r["id"]: r.get("round") for r in d.get("runs", [])},
+            # The most rounds of fixes a run went through: its :round
+            # starts again when a remix's work is kept.
+            "rounds": {r["id"]: max([int(m.group(1)) for e in r.get("log", [])
+                                     if (m := re.search(r"fixing, round (\d+)", e.get("text", "")))] or [0])
+                       for r in d.get("runs", [])},
+            "joined": sum(1 for r in d.get("runs", []) for e in r.get("log", [])
+                          if e.get("text", "").startswith("Kept the lines that")),
+            "resolved": sum(1 for r in d.get("runs", []) for e in r.get("log", [])
+                            if e.get("text", "").startswith("The work conflicts with")),
             "follow_ups": [i for i in d.get("issues_after", []) if i["title"].startswith("Follow-ups from")],
             "memory_peak_mb": {k: max((m.get(k, 0) for m in mem), default=0) for k in (mem[0] if mem else {})
                                if k != "t"},

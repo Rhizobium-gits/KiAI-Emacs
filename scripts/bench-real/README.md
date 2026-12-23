@@ -1,4 +1,4 @@
-# realbench: 7 real sqlparse issues on one base commit
+# bench-real: 7 real sqlparse issues on one base commit
 
 A benchmark for comparing ways of having AI coding agents fix several issues
 at once. Every task is a real GitHub issue of
@@ -11,20 +11,28 @@ base commit.
 - **Size at the base:** package 4,146 lines (21 files), tests 3,459 lines
   (12 files). The project's own suite: 479 passed, 2 xfailed, 1 xpassed in
   about 1 second.
-- **Tasks:** 7 issues, 21 hidden test cases. `python3 verify.py` passes every
-  check (`verify.txt`).
+- **Tasks:** 7 issues, 21 hidden test cases. `verify.py` passes every check.
+- **Fair, but not hard:** an agent given only the issue texts, with no hidden
+  tests, fixed all 7 so that all 21 hidden tests passed. The suite therefore
+  shows what each way of working costs (time, tokens, the developer's actions)
+  better than how good the work is: both sides can reach the top score.
+
+`run.py` runs the comparison of kiAI with VS Code on this suite; see
+[Running the comparison](#running-the-comparison).
 
 ## Files
 
 | Path | What it is | Shown to agents? |
 |---|---|---|
-| `base/` | The tree at the base, from `git archive` (no history) | yes, as a new repository with one commit |
+| `base/` | The tree at the base, from `git archive` (no history); not kept in this repository, `make_base.sh` makes it | yes, as a new repository with one commit |
 | `make_base.sh` | Recreates `base/` from the public repository and checks it against a manifest hash | no |
 | `issues/<id>.md` | The task text: the issue's title and body | yes |
 | `hidden/test_<id>.py` | Hidden tests, one file per issue | no |
 | `fixes/<id>.patch` | The source-only part of the real fix, rebased onto the base (only used by `verify.py`) | no |
 | `suite.json` | Everything in machine-readable form, including what was cut from each issue and how each hidden test was changed | no |
-| `verify.py`, `verify.txt` | The check script and its output | no |
+| `verify.py` | The check script | no |
+| `run.py` | The comparison of kiAI with VS Code | no |
+| `regress.py`, `regress/probes.json` | What else each side's fixes changed, against the base and the maintainers' fixes | no |
 | `requirements-verify.txt` | Exact pytest version used for `verify.py` | no |
 
 ## The tasks
@@ -48,11 +56,10 @@ of a block (task 1) or breaking `schema.name` (task 5).
 
 ## How it was built
 
-1. **Choosing the project.** sqlparse was the first choice and was enough, so
-   click was not needed. It is pure Python, has no runtime dependencies, its
+1. **Choosing the project.** sqlparse is pure Python, has no runtime dependencies, its
    suite runs in about a second, and its maintainers add a regression test with
    almost every fix.
-2. **Choosing the base.** I took the release tag `0.5.5`. Every real issue
+2. **Choosing the base.** The release tag `0.5.5`. Every real issue
    fixed after it, up to the last release 0.6.1, became a candidate. The fix
    for #845 is the first commit after the tag. The others came between May and
    November 2026. All 7 bugs reproduce at the base.
@@ -68,7 +75,7 @@ of a block (task 1) or breaking `schema.name` (task 5).
      (commit 60cdc64)`. That commit is after the base and is not in the agents'
      repository. Also the contributors' "I'll take this" comments.
    - Nothing else. No images, no requirements added.
-4. **Hidden tests.** I copied the tests that the fix added and trimmed them to
+4. **Hidden tests.** The tests that the fix added, trimmed to
    what the issue text decides. Each change is recorded in the test file's
    header and in `suite.json`:
    - #845: dropped the fix's test for a procedural `CASE ... END CASE;` inside
@@ -103,8 +110,11 @@ of a block (task 1) or breaking `schema.name` (task 5).
      pass together, and the whole suite passes;
    - a check that `base/` matches the manifest hash.
 
-   Separately, I confirmed that all 21 hidden tests pass on the upstream
-   release 0.6.1, so the behaviour they test is what the project kept.
+   All 21 hidden tests also pass on the upstream release 0.6.1 (checked by
+   hand), so the behaviour they test is what the project kept.
+7. **A blind fix.** One agent was given the 7 issue texts and the base, and
+   nothing else. All 21 hidden tests passed on its work, and so did the
+   project's own suite. The tests ask for nothing the issues leave out.
 
 ## Considered and dropped
 
@@ -112,7 +122,7 @@ of a block (task 1) or breaking `schema.name` (task 5).
   - PR #867 (lowercase `as` in `CREATE TABLE ... AS SELECT`), which is only a
     PR;
   - the 0.6.1 change that stops `sqlformat --in-place` from emptying files on
-    errors (commit 20caed8); I found no public issue for it;
+    errors (commit 20caed8), which has no public issue;
   - the PHP `$` escaping and the backslash escaping in the output formats,
     which are security advisories;
   - the quadratic-time DoS fixes, which are advisories. Open issue #621
@@ -129,6 +139,7 @@ of a block (task 1) or breaking `schema.name` (task 5).
 ## Using it
 
 ```sh
+sh make_base.sh                 # base/, from the public repository
 # the agents' repository: no history, one commit
 cp -R base work && cd work && git init -q && git add -A && \
   git commit -qm "sqlparse 0.5.5"
@@ -139,7 +150,7 @@ Grading a finished tree (run in its root; `import sqlparse` must resolve to
 the tree, so run from the root with `python3 -m pytest`):
 
 ```sh
-mkdir -p _hidden && cp <realbench>/hidden/test_<id>.py _hidden/
+mkdir -p _hidden && cp <bench-real>/hidden/test_<id>.py _hidden/
 python3 -m pytest -q _hidden/test_<id>.py     # the task: must pass
 python3 -m pytest -q tests                    # regressions: must pass
 ```
@@ -152,6 +163,7 @@ Re-running the checks:
 
 ```sh
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-verify.txt
+sh make_base.sh                               # makes base/
 .venv/bin/python verify.py > verify.txt      # about 20 seconds; exit status 0 = all passed
 sh make_base.sh --check                       # base/ unchanged?
 ```
@@ -159,6 +171,74 @@ sh make_base.sh --check                       # base/ unchanged?
 `verify.py` writes scratch copies to `.verify_tmp/` next to itself and deletes
 them at the end. It was run with Python 3.14.3 and pytest 9.2.0. The base
 declares Python >= 3.8.
+
+## Running the comparison
+
+`run.py` has the developer fix all 7 issues twice, on two copies of the
+base: once with seven Claude Code sessions as in VS Code, once with
+`kiai auto`. Both sides run the same `claude` program with the same model,
+and both are told not to look the project up online. Neither sees the hidden
+tests.
+
+- **VS Code side.** Seven sessions at once, each in a git worktree of its
+  own. When a session ends, the developer runs the tests, sends the failures
+  back (three rounds at most) and merges; when a merge conflicts, Claude
+  resolves it. The developer answers at once and does not read the code.
+- **kiAI side.** The issues are filed in the project memory, and the
+  developer runs `kiai auto --agent claude` once. kiAI takes on all 7
+  issues at the same time, runs the tests, has each piece of work checked by
+  another agent while the model on the computer judges it, sends back what
+  blocks a merge, records smaller points as issues for later, and merges. A
+  run that stops for a person is then handled as on the other side.
+
+```sh
+python3 run.py setup OUT     # OUT/base (one commit) and OUT/venv (pytest)
+python3 run.py vscode OUT    # the VS Code side, in OUT/vscode
+python3 run.py kiai OUT      # the kiAI side, in OUT/kiai
+python3 run.py report OUT    # both sides as JSON, with the hidden tests
+```
+
+It needs the `claude` program of the Claude Code extension (`CLAUDE_BIN`),
+and for the kiAI side Codex and the model on the computer
+(`BENCH_KIAI_AGENTS`, default `claude,codex,local`). `BENCH_MODEL` picks
+the model (default `opus`). The report counts the developer's actions, the
+minutes until the last merge, the tokens of each agent, the memory of the
+processes, the hidden tests that pass and the project's own tests (as they
+were at the base) on the merged tree. The results are in the main README,
+under "Comparison with VS Code".
+
+## What else a fix changed (`regress.py`)
+
+The hidden tests ask whether each issue is fixed. `regress.py` asks
+whether a fix also changed something it should not have. It runs each
+side's merged `sqlparse/` on 1,020 SQL inputs, and so two references:
+the base, and the base with the maintainers' 7 fixes applied
+(`fixes/`, the oracle). For each input it compares eight results:
+`split()`, the tokens and the grouping of `parse()`, `format()` with
+`reindent`, `strip_whitespace`, `reindent_aligned` and keyword case,
+and the names of each identifier.
+
+- **Changed what both kept** (`regression`): the base and the oracle
+  agree, and the side differs. Most of these break something, such as
+  `BEGIN TRAN; UPDATE ...; COMMIT TRAN;` no longer split in three; a few
+  mend what the base got wrong as well, so the report lists examples.
+- **New crash:** the side raises an exception or hangs (5 s) where the
+  oracle does not.
+- **Other:** the oracle changed the result, and the side's differs from
+  the oracle's.
+
+An input counts once, however many of its results differ. The inputs
+are the 457 SQL strings in the base's own tests (`tests/*.py`,
+`tests/files/`) and 563 of the 576 in `regress/probes.json` (the others
+repeat one already there). The probes were
+written by an agent that was given only the base and the 7 issue texts,
+and saw no side's work: for each issue, about three inputs that the base
+already handles and a careless fix could break, for each input of the
+issue itself. The base and the oracle differ on 156 of the 1,020.
+
+```sh
+python3 regress.py report OUT     # both sides of OUT, as JSON
+```
 
 ## Risks and caveats
 
@@ -191,3 +271,6 @@ declares Python >= 3.8.
   and #885/#886 (grouping and filters on malformed input) are real work.
 - **Size.** sqlparse is a real, widely used library, but it is about 4k lines.
   It is bigger than a toy, but not a large codebase.
+- **The top score is reachable.** One agent with only the issue texts passed
+  all 21 hidden tests (step 7 above). A difference in quality between two
+  ways of working can only show as a lower score on one side.
