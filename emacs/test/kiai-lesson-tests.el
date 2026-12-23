@@ -386,7 +386,14 @@ llama-server and %S for its model."
      (unwind-protect
          (let ((socket (cdr (kiai-ensure-kernel repo))))
            (unwind-protect (progn ,@body)
-             (kiai-rpc socket "shutdown")
+             ;; A kernel that is gone says why in its log.
+             (condition-case nil (kiai-rpc socket "shutdown")
+               (error
+                (dolist (f (directory-files (expand-file-name "logs" home) t "\\.log\\'"))
+                  (message "kernel log %s:\n%s" (file-name-nondirectory f)
+                           (with-temp-buffer
+                             (insert-file-contents f)
+                             (buffer-substring (max (point-min) (- (point-max) 4000)) (point-max)))))))
              (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
        (delete-process server))))
 
