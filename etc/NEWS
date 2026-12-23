@@ -63,6 +63,23 @@ project and the issues, not the work on them.  [#85]
 With BENCH_VSCODE_EXTENSION=DIR, it also opens Visual Studio Code with
 the extension in DIR installed, such as Claude Code.  [#85]
 
++++
+*** 'scripts/bench-real': 7 real issues of sqlparse, against VS Code.
+Seven issues of the tracker of sqlparse, word for word, that its
+maintainers fixed after its release 0.5.5, with 21 hidden tests taken
+from their fixes.  'run.py' runs the two sides as 'scripts/bench-backlog'
+does, and 'regress.py' runs each merged tree on 1,020 SQL inputs,
+against the base and against the base with the maintainers' fixes.  A
+section of the README, "Against VS Code, on 7 real issues", gives what
+was measured, and "What is new" now begins with it.  [#105]
+
++++
+*** The README begins with who kiAI is for, and what it gives back.
+Three lines: who it is for, what you hand over ('kiai auto' and your
+open issues, or a goal), and what you get back (merged pull requests,
+each tested by kiAI and checked by another AI, and a journal).  Then
+comes the 'kiai' command, which needs no editor.  [#105]
+
 ---
 *** The repository is now Rhizobium-gits/KiAI-Emacs on GitHub.
 The links in the README, the site and 'kiai.el' point there.  GitHub
@@ -70,6 +87,32 @@ sends the old address on.  [#69]
 
 
 ** Command line
+
++++
+*** 'kiai', with nothing after it, writes the journal of the project.
+kiAI gathers what happened since the last entry: the autopilot runs and
+how they ended, the rounds of fixes they took, their pull requests, the
+commits on the branch, the open issues and the tokens each agent used.
+The model on this computer writes a few sentences above those facts,
+from them only, with no cloud tokens; without it, the entry is the
+facts.  The entry goes on the issue "kiAI journal" on GitHub, which
+kiAI opens the first time, or without GitHub in the project memory as a
+note.  When nothing happened, nothing is written.  'kiai journal
+--dry-run' writes it without recording it; ':journal (:writer "off")'
+leaves out the sentences.  Outside a git repository, 'kiai' still
+prints the help.  [#105]
+
++++
+*** 'kiai auto', with no goal, takes on every open issue.
+The open issues of GitHub, or without GitHub those of the project
+memory, oldest first, ':auto (:parallel N)' (4) at a time; the others
+wait for their turn.  Left out are issues with a label of
+':auto (:skip-labels ...)' (question, discussion, duplicate, invalid,
+wontfix, blocked, human, kiai-skip), the issues that record what a
+check of a run found, the journal, and the issues a run has already
+taken on.  When every run of the batch has ended, kiAI writes the
+journal, unless ':journal (:after-auto :false)'.  'kiai auto --wait'
+waits until the runs have ended, and exits 0 when all were merged.  [#105]
 
 ---
 *** The settings template says what ':test' is for.
@@ -84,6 +127,32 @@ It used to print both as {}, and sent a false in its own parameters as
 
 
 ** Kernel
+
+---
+*** Tests run in a login shell keep the PATH the kernel started with first.
+A login shell sets PATH again, and left out a virtual environment
+activated in the terminal that started the kernel: kiAI's own run of
+the tests did not find pytest there, and every run of a real benchmark
+used up its rounds of fixes on "No module named pytest".  The folders
+of the kernel's starting PATH, but the system's own, now come first.
+A kernel started by the app has only the system's, and runs as before.
+[#105]
+
++++
+*** ':effort' sets the reasoning effort of Codex for a role.
+':effort (:verifier "medium")' runs Codex at that effort in the tasks
+of the role, here the checks; without it, Codex's own setting stands,
+as before.  On 7 real issues of sqlparse, a check at medium took 97,000
+to 131,000 tokens, against 232,000 to 289,000 at Codex's highest
+effort (the median of each of three runs), and the last merge came as
+soon as in VS Code; the checks at the highest effort sent work back 5
+times, and those at medium once.  [#107]
+
+---
+*** The last kernel to end stops the model server.
+Kernels stop the server of the model on this computer when it has been
+idle; after 'kiai stop' of the last one, no one did, and it kept about
+8 GB of memory.  [#105]
 
 ---
 *** A kernel listens on TCP when the path of its socket is too long.
@@ -105,6 +174,78 @@ the turn ends.  [#81]
 
 
 ** Autopilot
+
++++
+*** A check fails work only for what should stop its merge.
+It used to fail the work for any problem it saw, and each one cost a
+round of fixes: on six issues of the earlier comparison, one was sent
+back four times.  A check now fails the work only when it does
+not do what was asked, a test fails, or a user would meet a bug, a
+crash, data loss or a security hole.  It lists smaller points after
+'FOLLOW-UP:', and kiAI opens one issue of them ("Follow-ups from #N"),
+which does not hold up the merge and which a later 'kiai auto' takes
+on.  The judge does not say no for them either.  ':follow-ups :false'
+keeps the old way.  [#105]
+
++++
+*** A check after a fix fails the work only for what it was sent back for.
+Each check looked at the whole work again, and found a new case each
+time: on 7 real issues of sqlparse, a one-line fix was sent back twice
+by Codex, first for 'user .1table' and then for 'user .1$col', both
+results that the maintainers' own fix gives too.  A check of work that
+was sent back is now told what for, and fails it only if one of those
+problems is still there, a test fails, or the work crashes, loses data
+or opens a security hole.  Any other wrong result it finds becomes a
+follow-up issue, and the work is merged.  The first check is as before;
+':follow-ups :false' keeps the old way.  [#108]
+
++++
+*** The agents of an autopilot run get a short working agreement.
+They were told how to record decisions and issues, hand work on, claim
+it and write extensions of Emacs, and got the 13 tools of kiAI for it,
+though in a run kiAI does all that itself; what an agent is told is
+read again with each step it takes.  They now get four lines, without
+the brief of the project memory, and the tools that read:
+'project_brief', 'memory_search', 'memory_get' and 'task_get'.
+':auto (:lean :false)' gives them the whole agreement again.  [#105]
+
++++
+*** A check or a judge whose agent hits its usage limit is tried again.
+It stopped the run for a person: in a run of the sqlparse benchmark
+Codex hit the limit of its plan, and 5 of 7 issues waited, though
+Claude and the model on this computer could have checked them.  When a
+check or a judge fails to run, kiAI now tries again with an agent that
+can run, twice in a run at most.  An agent whose error says that it hit
+its usage limit rests until the time it names ("try again at 7:05 PM",
+"resets 3am"), or for an hour, and is not chosen meanwhile.  [#105]
+
++++
+*** Conflicts where both sides only added lines are joined by kiAI.
+When other work reached main, every conflict went to an agent, and the
+merge was checked again.  On 7 real issues of sqlparse, all of them
+were of one kind: both sides had added lines at the same place, in the
+changelog and at the end of a file of tests.  kiAI now keeps the lines
+of both, this work's first, tests them, and goes on as after a clean
+merge, with no new check.  Lines that both begin with, up to a blank
+line (a heading of the changelog that both added), are written once;
+others, such as the same decorator on two new tests, are kept in each.
+A file that both sides created is not joined.  When the work is that of the model on this
+computer, its conflicts are asked of it in one answer first.  [#105]
+
+---
+*** The commit type of a run comes from the labels and the title first.
+On 7 real issues of sqlparse, all bug reports, 4 squashed commits were
+given another type ("docs: parse/split methods break ..."), as the
+title and the body were read together and the body of a bug report
+named the docs or the tests.  A type written before the title wins,
+then the issue's labels (bug, documentation, enhancement ...), then
+the words of the title; the body counts only when it is a bug report
+("Describe the bug", "To Reproduce", a traceback).  [#106]
+
+---
+*** Without GitHub, a merge resolves the issues of its run in the memory.
+The issue of the goal and those of the problems found stayed open after
+the local squash merge.  [#105]
 
 +++
 *** A remix: another agent fixes a copy of work that keeps failing.

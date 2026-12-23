@@ -1,0 +1,240 @@
+{
+  "project": "sqlparse",
+  "repository_url": "https://github.com/andialbrecht/sqlparse",
+  "license": "BSD-3-Clause (LICENSE in the tree)",
+  "base_commit": "0d240230939bfb3b751b504878b1c7df04a3cab3",
+  "base_tag": "0.5.5",
+  "base_date": "2025-12-19",
+  "base_export": "base/ (git archive of base_commit, no history); make_base.sh recreates it from the public repository and checks it against the manifest hash",
+  "base_manifest_sha256": "287912ade7f461a714da614ac385b068d76a0363fd195b2f61a7326b10762cdf",
+  "python": "requires-python >= 3.8 at the base; verified with Python 3.14.3",
+  "install_test_dependencies": "python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-verify.txt   (pytest 9.2.0 and its dependencies, pinned; the only test dependency is pytest. sqlparse has no runtime dependencies and is imported from the tree, not installed)",
+  "test_command": "python3 -m pytest -q tests   (run in the tree root; with the venv: .venv/bin/python -m pytest -q tests)",
+  "test_result_at_base": "479 passed, 2 xfailed, 1 xpassed (no failures)",
+  "test_runtime_at_base_seconds": 1.0,
+  "hidden_test_command": "copy hidden/test_<id>.py into the tree (verify.py uses _hidden/) and run: python3 -m pytest -q _hidden/test_<id>.py   (in the tree root, so that `import sqlparse` resolves to the tree)",
+  "lines_of_code_at_base": {
+    "package_sqlparse": {
+      "py_files": 21,
+      "lines": 4146,
+      "non_blank_lines": 3444
+    },
+    "tests": {
+      "py_files": 12,
+      "lines": 3459,
+      "non_blank_lines": 2798
+    }
+  },
+  "files_in_base_export": 88,
+  "agent_visible_project_files_note": "The tree at the base contains the project's own AGENTS.md and CLAUDE.md (CLAUDE.md only includes AGENTS.md). They tell agents to run tests with pixi; pixi is not needed, `python3 -m pytest` works. They are part of the real project and are left in place.",
+  "combined_application_order": [
+    "1-split-anonymous-begin-end",
+    "2-materialized-keyword",
+    "3-row-format-keyword",
+    "4-real-name-dotted",
+    "5-between-leading-dot-float",
+    "6-stripws-short-parenthesis",
+    "7-aligned-case-missing-end"
+  ],
+  "files_touched_by_more_than_one_fix": {
+    "sqlparse/keywords.py": [
+      "1-split-anonymous-begin-end",
+      "2-materialized-keyword",
+      "3-row-format-keyword",
+      "5-between-leading-dot-float"
+    ]
+  },
+  "known_interactions": [
+    "The fix for 6-stripws-short-parenthesis changes grouping (sqlparse/engine/grouping.py). That change alone also makes one of the three inputs of 7-aligned-case-missing-end ('case , end') stop crashing; the other two still fail, so hidden test 7 still fails at base + fix 6 (checked in verify.py, cross check)."
+  ],
+  "hidden_tests_on_upstream_release": "All 21 hidden tests also pass on the upstream release 0.6.1 (checked once by hand; not part of verify.py because it needs the repository's history).",
+  "verify_command": ".venv/bin/python verify.py > verify.txt   (after: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-verify.txt)",
+  "dropped_candidates": [
+    {
+      "what": "PR #867, lowercase 'as' in CREATE TABLE ... AS SELECT disables function grouping",
+      "why": "a PR only, no issue written by a user"
+    },
+    {
+      "what": "commit 20caed8, sqlformat --in-place / --outfile empties the file on errors (0.6.1)",
+      "why": "no public issue found"
+    },
+    {
+      "what": "PHP '$' escaping (PR #937) and backslash escaping (53ff44b) in the output formats",
+      "why": "security advisories, not issues"
+    },
+    {
+      "what": "quadratic-time DoS fixes in 0.6.0 / 0.6.1 (related open issue #621)",
+      "why": "advisories; the behaviour could only be tested by timing"
+    },
+    {
+      "what": "late-binding closure fix in TokenList.token_not_matching",
+      "why": "no issue"
+    },
+    {
+      "what": "issue #828 (token limit too low for dbt)",
+      "why": "closed the day after the base with no related code change"
+    },
+    {
+      "what": "issue #827",
+      "why": "fixed before the base (in 0.5.5)"
+    },
+    {
+      "what": "base 0.5.3 with issues #801, #809, #812, #826",
+      "why": "#809, #812, #826 and #845 rewrite the same statement splitter in sequence, so the fixes would not apply to the base one by one; not needed"
+    },
+    {
+      "what": "the fix's test for procedural CASE ... END CASE (from #845)",
+      "why": "fails at the base but the issue does not name END CASE"
+    }
+  ],
+  "issue_text_edits_common_to_all": "CRLF turned into LF, trailing spaces removed, runs of blank lines collapsed to one. Comments by people other than the maintainer are not included (no issue has a maintainer reply). No images in any of the issues.",
+  "issues": [
+    {
+      "id": "1-split-anonymous-begin-end",
+      "issue_number": 845,
+      "issue_url": "https://github.com/andialbrecht/sqlparse/issues/845",
+      "title": "parse/split methods break BEGIN...END blocks containing FOR/IF/WHILE or inline CASE outside CREATE PROCEDURE",
+      "issue_opened": "2026-05-20",
+      "fix_commit": "8f978caa7cc777d845d358bfc82ea30110395d32",
+      "fix_commit_url": "https://github.com/andialbrecht/sqlparse/commit/8f978caa7cc777d845d358bfc82ea30110395d32",
+      "pr_url": null,
+      "pr_note": "No PR: the maintainer committed the fix directly (commit message 'fixes #845'). The commit is the first one after the base.",
+      "fix_files": [
+        "sqlparse/engine/statement_splitter.py",
+        "sqlparse/keywords.py"
+      ],
+      "fix_patch": "fixes/1-split-anonymous-begin-end.patch",
+      "task_file": "issues/1-split-anonymous-begin-end.md",
+      "hidden_test": "hidden/test_1-split-anonymous-begin-end.py",
+      "hidden_tests_from_fix": "tests/test_split.py, 5 of the 6 tests the fix added, unchanged",
+      "hidden_test_changes": "Dropped test_split_procedural_case_end_case (procedural CASE ... END CASE; inside BEGIN ... END): it fails at the base, but the issue names only FOR / IF / WHILE blocks and an inline CASE ... END, so a fix that follows the issue need not handle END CASE. Of the 5 kept tests, 2 fail at the base (the two cases of the issue) and 3 already pass (FOR UPDATE / FOR SHARE inside and outside a block, FOR ... LOOP); they guard against treating every FOR as a block opener.",
+      "removed_from_issue_text": "nothing",
+      "unambiguous_because": "The issue gives both inputs and says each compound block must come back as a single statement; the test checks the statement count and that the block's text stays in that one statement."
+    },
+    {
+      "id": "2-materialized-keyword",
+      "issue_number": 752,
+      "issue_url": "https://github.com/andialbrecht/sqlparse/issues/752",
+      "title": "In `CREATE MATERIALIZED VIEW` statements `MATERIALIZED` is not recognized as a keyword",
+      "issue_opened": "2023-11-17",
+      "fix_commit": "ac3b9e0b25627feb42a7053074b6549df81dcfaf",
+      "fix_commit_url": "https://github.com/andialbrecht/sqlparse/commit/ac3b9e0b25627feb42a7053074b6549df81dcfaf",
+      "pr_url": "https://github.com/andialbrecht/sqlparse/pull/854",
+      "fix_files": [
+        "sqlparse/keywords.py"
+      ],
+      "fix_patch": "fixes/2-materialized-keyword.patch",
+      "task_file": "issues/2-materialized-keyword.md",
+      "hidden_test": "hidden/test_2-materialized-keyword.py",
+      "hidden_tests_from_fix": "tests/test_regressions.py::test_materialized_view_issue752, adapted",
+      "hidden_test_changes": "`ttype == T.Keyword` replaced by `is_keyword` and `normalized == 'MATERIALIZED'` (what the issue asks), so a keyword subtype is accepted. The keyword_case='upper' assertion is kept. Added the issue's own example as a second test.",
+      "removed_from_issue_text": "nothing",
+      "unambiguous_because": "The issue states the two expected values itself (is_keyword is True, normalized is 'MATERIALIZED'); upper-casing under keyword_case='upper' follows from it being a keyword."
+    },
+    {
+      "id": "3-row-format-keyword",
+      "issue_number": 773,
+      "issue_url": "https://github.com/andialbrecht/sqlparse/issues/773",
+      "title": "Unable to parse ALTER statement with ROW_FORMAT into correct tokens",
+      "issue_opened": "2024-05-13",
+      "fix_commit": "26d7d652218757828b64cfe7914660d529ab21e3",
+      "fix_commit_url": "https://github.com/andialbrecht/sqlparse/commit/26d7d652218757828b64cfe7914660d529ab21e3",
+      "pr_url": "https://github.com/andialbrecht/sqlparse/pull/860",
+      "fix_files": [
+        "sqlparse/keywords.py"
+      ],
+      "fix_patch": "fixes/3-row-format-keyword.patch",
+      "task_file": "issues/3-row-format-keyword.md",
+      "hidden_test": "hidden/test_3-row-format-keyword.py",
+      "hidden_tests_from_fix": "tests/test_regressions.py::test_alter_table_row_format_issue773, adapted",
+      "hidden_test_changes": "Dropped the requirement that ROW_FORMAT is a top-level token of type exactly T.Keyword (the issue only says it should be its own token); replaced by: the Identifier is exactly 'mytable' and ROW_FORMAT appears after it. Kept: Identifier, real name 'mytable', no alias, the ENGINE sanity check. Also runs the issue's statement with the trailing semicolon.",
+      "removed_from_issue_text": "nothing (the issue's unfilled template lines 'Python: [e.g. 3.8.10]' are kept as written)",
+      "unambiguous_because": "The issue says the table's Identifier must not contain ROW_FORMAT; the test checks exactly that and not which token type ROW_FORMAT gets."
+    },
+    {
+      "id": "4-real-name-dotted",
+      "issue_number": 332,
+      "issue_url": "https://github.com/andialbrecht/sqlparse/issues/332",
+      "title": "get_real_name can't get name of column where dbname is included.",
+      "issue_opened": "2017-05-05",
+      "fix_commit": "f66d12c245412f28c58f045b646eb53c0e691b8b",
+      "fix_commit_url": "https://github.com/andialbrecht/sqlparse/commit/f66d12c245412f28c58f045b646eb53c0e691b8b",
+      "pr_url": "https://github.com/andialbrecht/sqlparse/pull/865",
+      "fix_files": [
+        "sqlparse/sql.py"
+      ],
+      "fix_patch": "fixes/4-real-name-dotted.patch",
+      "task_file": "issues/4-real-name-dotted.md",
+      "hidden_test": "hidden/test_4-real-name-dotted.py",
+      "hidden_tests_from_fix": "tests/test_parse.py::test_get_real_name_multi_part_dotted, adapted",
+      "hidden_test_changes": "Dropped get_parent_name() == 'db' for 'db.schema.tbl.col' (the issue says nothing about the parent name) and get_real_name() == 'func' for 'mydb.sch.func(1)' (the issue is about column names). Added the issue's own example (select list with 'db1.table1.a1 ... as BBB' -> real name 'a1').",
+      "removed_from_issue_text": "nothing",
+      "unambiguous_because": "The issue says the real name of db1.table1.a1 must be a1, not table1, i.e. the last dotted part; only assertions of that kind are kept."
+    },
+    {
+      "id": "5-between-leading-dot-float",
+      "issue_number": 601,
+      "issue_url": "https://github.com/andialbrecht/sqlparse/issues/601",
+      "title": "Error paring `BETWEEN .. AND ..` clause when decimal's '0' is omitted",
+      "issue_opened": "2020-12-31",
+      "fix_commit": "a194d3187b04b0aed7a935c3401f068236fb6264",
+      "fix_commit_url": "https://github.com/andialbrecht/sqlparse/commit/a194d3187b04b0aed7a935c3401f068236fb6264",
+      "pr_url": "https://github.com/andialbrecht/sqlparse/pull/868",
+      "fix_files": [
+        "sqlparse/keywords.py"
+      ],
+      "fix_patch": "fixes/5-between-leading-dot-float.patch",
+      "task_file": "issues/5-between-leading-dot-float.md",
+      "hidden_test": "hidden/test_5-between-leading-dot-float.py",
+      "hidden_tests_from_fix": "tests/test_regressions.py::test_between_leading_dot_float_issue601 and ::test_keyword_before_qualified_name_still_grouped, unchanged",
+      "hidden_test_changes": "None to the fix's tests (the second already passes at the base and guards member access like schema.name). Added the issue's own query: its WHERE clause must parse the same way as the '0.03 / 0.06' spelling, which is the expectation the issue states.",
+      "removed_from_issue_text": "The only comment (2026-07-08, by a contributor who opened another PR, not the maintainer), which explains the cause and the regex change of a fix.",
+      "unambiguous_because": "The issue shows the expected parse: the same as with 0.03 and 0.06 (BETWEEN and AND stay keywords, the numbers are standalone float tokens)."
+    },
+    {
+      "id": "6-stripws-short-parenthesis",
+      "issue_number": 885,
+      "issue_url": "https://github.com/andialbrecht/sqlparse/issues/885",
+      "title": "strip_whitespace=True raises IndexError on \"( AS )\"",
+      "issue_opened": "2026-09-03",
+      "issue_state_note": "Still open on GitHub, but fixed by the maintainer's commit below (released in 0.6.1; the CHANGELOG names this exact input).",
+      "fix_commit": "3512a9d86912720ae67181ad2e9fd9cc28a73408",
+      "fix_commit_url": "https://github.com/andialbrecht/sqlparse/commit/3512a9d86912720ae67181ad2e9fd9cc28a73408",
+      "pr_url": null,
+      "pr_note": "No PR: maintainer's direct commit, which fixes #885 and #886 together. Its source change is split by file: grouping.py + filters/others.py here, filters/aligned_indent.py for #886. Each part alone makes its own hidden test pass (checked in verify.py).",
+      "fix_files": [
+        "sqlparse/engine/grouping.py",
+        "sqlparse/filters/others.py"
+      ],
+      "fix_patch": "fixes/6-stripws-short-parenthesis.patch",
+      "task_file": "issues/6-stripws-short-parenthesis.md",
+      "hidden_test": "hidden/test_6-stripws-short-parenthesis.py",
+      "hidden_tests_from_fix": "tests/test_regressions.py::test_format_malformed_input_does_not_crash, adapted",
+      "hidden_test_changes": "Accepts sqlparse's SQLParseError as well as a string result (the issue allows 'a clear parse error'); any other exception fails. Kept only inputs run with strip_whitespace=True: the issue's '( AS )', the fix's '( as )' and '( :: )' (the fix ran '( :: )' with reindent=True; here it is run with strip_whitespace=True, where it crashes in the same _stripws_parenthesis line). Dropped the reindent=True runs, because reindent also runs the reindent filter, which the issue does not cover.",
+      "removed_from_issue_text": "The line '**Version:** reproduced on current `master` (commit `60cdc64`).' (that commit is after the base and is not in the agents' repository; the bug reproduces at the base). Two comments by a contributor ('I'll take this ...' and 'Stepping back — #918 already covers this').",
+      "unambiguous_because": "A crash; the issue allows either formatting the input or raising a clear parse error, and the test accepts both (a str result or SQLParseError)."
+    },
+    {
+      "id": "7-aligned-case-missing-end",
+      "issue_number": 886,
+      "issue_url": "https://github.com/andialbrecht/sqlparse/issues/886",
+      "title": "reindent_aligned=True raises ValueError (token_index) on a malformed CASE input",
+      "issue_opened": "2026-09-03",
+      "issue_state_note": "Still open on GitHub, but fixed by the maintainer's commit below (released in 0.6.1; the CHANGELOG names this case).",
+      "fix_commit": "3512a9d86912720ae67181ad2e9fd9cc28a73408",
+      "fix_commit_url": "https://github.com/andialbrecht/sqlparse/commit/3512a9d86912720ae67181ad2e9fd9cc28a73408",
+      "pr_url": null,
+      "pr_note": "No PR: same maintainer commit as #885; this task gets its filters/aligned_indent.py part.",
+      "fix_files": [
+        "sqlparse/filters/aligned_indent.py"
+      ],
+      "fix_patch": "fixes/7-aligned-case-missing-end.patch",
+      "task_file": "issues/7-aligned-case-missing-end.md",
+      "hidden_test": "hidden/test_7-aligned-case-missing-end.py",
+      "hidden_tests_from_fix": "tests/test_regressions.py::test_format_malformed_input_does_not_crash, adapted",
+      "hidden_test_changes": "Accepts SQLParseError as well as a string result (the issue allows 'a clear parse error'). Added the issue's own reproducer; kept the fix's two reindent_aligned inputs ('case , end' and 'case when a then begin b end else c end'), which at the base fail exactly as the issue describes (CASE without its END at that level -> _process_case -> insert_before -> token_index ValueError).",
+      "removed_from_issue_text": "The line '**Version:** reproduced on current `master` (commit `60cdc64`).' (as for #885). One comment by a contributor ('Working on this — guard AlignedIndentFilter._process_case ...').",
+      "unambiguous_because": "A crash; the issue allows either formatting the input or raising a clear parse error, and the test accepts both."
+    }
+  ]
+}

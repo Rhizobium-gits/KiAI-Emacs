@@ -228,10 +228,53 @@ is what the work was asked to do, in place of the task's own prompt."
                      (concat (kiai-team--test-line) (if note (concat "\n\n" note) "")))
      :start t)))
 
+(defun kiai-team-follow-ups-p ()
+  "Non-nil if checks fail work only for what should stop its merge.
+Then smaller points become follow-up issues; with :follow-ups :false
+in config.eld, any problem fails the work, as before."
+  (not (eq (plist-get kiai-kernel--config :follow-ups) :false)))
+
 (defun kiai-team-role-text (base)
   "What the verifier is told about its role; BASE is where the work began."
-  (format "You are the verifier. Check the changes in this worktree against commit `%s` (run `git diff %s`): run the tests, read the diff, and look for bugs, missing tests and anything that does not do what was asked. Judge only the code and the tests: this task has no changes of its own, and kiAI's task reports and memory describe the work, they are not the work. Do not change any file, do not fix anything, and record nothing: kiAI records the problems from your answer. Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`; with FAIL, give each problem in the code on a line of its own."
-          base base))
+  (format "You are the verifier. Check the changes in this worktree against commit `%s` (run `git diff %s`): run the tests, read the diff, and look for bugs, missing tests and anything that does not do what was asked. Judge only the code and the tests: this task has no changes of its own, and kiAI's task reports and memory describe the work, they are not the work. Do not change any file, do not fix anything, and record nothing: kiAI records the problems from your answer. Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`; %s"
+          base base
+          (if (kiai-team-follow-ups-p)
+              "FAIL only for a problem that should stop the merge: the work does not do what was asked, a test fails, or a bug, crash, data loss or security hole that a user would meet. Give each such problem on a line of its own. Smaller points (style, naming, more tests you would like, improvements beyond what was asked) do not fail the work: list them after a line `FOLLOW-UP:`, one per line, and kiAI opens them as an issue for later."
+            "with FAIL, give each problem in the code on a line of its own.")))
+
+(defconst kiai-team-follow-up-mark "<!-- kiai:follow-up -->"
+  "Ends the issues of smaller points a check listed: work for later.")
+
+(defun kiai-team-follow-ups-body (items check agent target)
+  "The body of an issue for the smaller points ITEMS.
+The check task CHECK, by AGENT, listed them, and passed the work of
+TARGET."
+  (format "%s\n\n%s\n\n%s"
+          (mapconcat (lambda (i) (concat "- " i)) items "\n")
+          (kiai-t "Listed by kiAI task %s (%s), whose check passed the work of %s: they did not hold up its merge."
+                  check agent target)
+          kiai-team-follow-up-mark))
+
+(defun kiai-team-follow-ups (text)
+  "The smaller points a check listed in TEXT after `FOLLOW-UP:', or nil.
+One string per point, at most ten; \"none\" and the like are no point."
+  (when (and (stringp text)
+             (let ((case-fold-search nil))
+               (string-match "^[ \t*#]*FOLLOW[- ]UPS?\\*?\\*?:\\*?\\*?[ \t]*\\(.*\\)$" text)))
+    (let ((lines (cons (match-string 1 text)
+                       (split-string (substring text (match-end 0)) "\n")))
+          items seen)
+      (catch 'end
+        (dolist (l lines)
+          (let ((item (string-trim (replace-regexp-in-string
+                                    "\\`[ \t]*\\(?:[-*+•]\\|[0-9]+[.)]\\)[ \t]+" "" l))))
+            (cond ((string-empty-p item) (when seen (throw 'end nil)))
+                  ((string-match-p "\\`\\(?:VERDICT\\|MERGE\\|#\\)" item) (throw 'end nil))
+                  ((string-match-p "\\`\\(?:none\\|nothing\\|n/a\\|-\\)[.!]?\\'" (downcase item))
+                   (setq seen t))
+                  (t (setq seen t)
+                     (when (< (length items) 10) (push (kiai-kernel--head item 300) items)))))))
+      (nreverse items))))
 
 (defvar kiai-team-own-check-functions nil
   "Functions of a task id; non-nil if they check its work themselves.
@@ -259,6 +302,13 @@ fails is recorded as an issue in the project memory.")
                                 (kiai-kernel--head (plist-get (kiai-kernel--task target) :title) 60))
                  :body (format "%s\n\n%s" (string-trim (plist-get tk :summary))
                                (kiai-t "Found by kiAI task %s (%s) for %s." id (plist-get tk :agent) target))
+                 :author (format "%s (task %s)" (plist-get tk :agent) id))))
+        (when-let* ((items (and (equal verdict "pass") (kiai-team-follow-ups-p)
+                                (not (run-hook-with-args-until-success 'kiai-team-own-check-functions target))
+                                (kiai-team-follow-ups (plist-get tk :summary)))))
+          (kiai-kernel-memory-add
+           (list :kind "issue" :title (kiai-t "Follow-ups from %s" target)
+                 :body (kiai-team-follow-ups-body items id (plist-get tk :agent) target)
                  :author (format "%s (task %s)" (plist-get tk :agent) id))))
         (when (equal verdict "fail")
           (kiai-kernel--notice "info" (kiai-t "%s found problems in %s: see %s"

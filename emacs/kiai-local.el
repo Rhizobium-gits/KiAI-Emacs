@@ -293,6 +293,16 @@ it loads or answers."
           (signal-process pid 'SIGTERM)
           t)))))
 
+(defun kiai-local-kernel-ending (own-socket)
+  "This kernel, of OWN-SOCKET, is ending: stop the server if no one is left.
+Kernels stop it when it has been idle; with no kernel left running, no
+one would, and it would keep its memory."
+  ;; Its own turns end with it: only other kernels count.
+  (when (and (not (seq-some (lambda (f) (and (not (equal (expand-file-name f) (expand-file-name own-socket)))
+                                             (kiai-socket-live-p f)))
+                            (directory-files (expand-file-name "run" (kiai-home)) t "\\.sock\\'"))))
+    (kiai-local--kill-server)))
+
 ;;;###autoload
 (defun kiai-local-stop ()
   "Stop the local model's server now, to give its memory back.

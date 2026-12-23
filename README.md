@@ -4,9 +4,11 @@
 
 # kiAI Emacs
 
-**A new Emacs for the age of AI.** Give it many tasks: it runs the agents, checks their work, and merges it.
+**Who:** developers who give work to Claude Code or Codex in a git repository. You need not use Emacs.<br>
+**You hand over:** your open issues (`kiai auto`), or one goal (`kiai auto "GOAL"`).<br>
+**You get back:** merged pull requests, each tested by kiAI and checked by another AI first, and a journal of what happened (`kiai`).
 
-[What is new](#what-is-new) • [Cheatsheet](#cheatsheet) • [Install](#install) • [Getting started](#getting-started) • [Configuration](#configuration) • [日本語](README.ja.md)
+[The kiai command](#the-kiai-command) • [What is new](#what-is-new) • [Cheatsheet](#cheatsheet) • [Install](#install) • [Getting started](#getting-started) • [Configuration](#configuration) • [日本語](README.ja.md)
 
 ![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-58839b.svg?style=flat-square)
 [![License GPL 3](https://img.shields.io/badge/license-GPL_3-blue.svg?style=flat-square)](COPYING)
@@ -21,6 +23,7 @@
 ---
 
 ### Table of Contents
+- [The kiai command](#the-kiai-command)
 - [Introduction](#introduction)
 - [What is new](#what-is-new)
 - [Cheatsheet](#cheatsheet)
@@ -30,6 +33,7 @@
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
 - [How it works](#how-it-works)
+- [Against VS Code, on 7 real issues](#against-vs-code-on-7-real-issues)
 - [Against VS Code, on six issues](#against-vs-code-on-six-issues)
 - [Compared with other editors](#compared-with-other-editors)
 - [With real agents](#with-real-agents)
@@ -40,9 +44,42 @@
 - [License](#license)
 
 
+# The kiai command
+
+You need not use Emacs to use kiAI: the `kiai` command runs it in any
+terminal, in any git repository. It needs GNU Emacs 30 to be installed,
+which it runs in the background without a window
+([Prerequisites](#prerequisites)). Put it on your PATH
+([Install](#install)), and in your repository:
+
+```sh
+kiai auto          # take on every open issue, :parallel (4) at a time
+kiai auto "GOAL"   # the same, for one goal (kiAI opens its issue)
+kiai               # write the journal: what happened since last time
+kiai auto list     # how the runs go; kiai auto log ID: what one did
+```
+
+What happens to each issue, with no one watching:
+
+| Step | Who | What |
+|---|---|---|
+| Work | an agent (`--agent`, or `:roles`) | changes the code in a git worktree of its own |
+| Tests | kiAI | runs your tests (`:test`); work that fails them goes straight back |
+| Check | another AI | reads the changes and runs things; only what should stop the merge sends the work back, and smaller points become an issue for later |
+| Judge | the model on your computer, by default | reads the issue and the changes, and says merge or not |
+| Merge | kiAI | one Conventional Commit, a pull request with the check and the judgment on it, a squash merge |
+| Journal | the model on your computer | when the batch has ended: what was merged, what waits for you, the tokens each agent used, on the issue "kiAI journal" |
+
+Issues with a label such as `question`, `wontfix` or `blocked`
+(`:skip-labels`), and those a run has already taken on, are left out.
+Without GitHub, the issues are those of the project memory
+(`kiai mem add issue "TITLE" "BODY"`), the merge is a squash in your
+checkout, and the journal is a note in the memory. `kiai auto --wait`
+waits until every run has ended, for scripts.
+
 # Introduction
 
-kiAI Emacs is a distribution of [GNU Emacs] for a human and several AI coding
+kiAI Emacs, a new Emacs for the age of AI, is a distribution of [GNU Emacs] for a human and several AI coding
 agents working on the same project: [Claude], [Codex], [Gemini], or any agent
 that speaks the [Agent Client Protocol][ACP]. Each task gets its own git
 worktree and branch. Decisions, open issues and results are kept as project
@@ -78,23 +115,38 @@ Its design is guided by these rules:
 # What is new
 kiAI gives each project a kernel that runs several AI agents at once, each
 on a task of its own, has another AI check each change, and merges it. On
-six issues of one project, with the same AI doing the work, kiAI was
-measured against Visual Studio Code with the Claude Code extension (see
-[Against VS Code, on six issues](#against-vs-code-on-six-issues)):
+7 real issues of [sqlparse](https://github.com/andialbrecht/sqlparse),
+with the same AI doing the work, kiAI was measured against Visual Studio
+Code with the Claude Code extension, six times side by side (see
+[Against VS Code, on 7 real issues](#against-vs-code-on-7-real-issues)):
 
-+ **Hand it the work, and come back.** The six issues took 6 to 10 actions
-  of the developer instead of 28. After starting the work, the developer
-  was needed 0 to 2 times, against 8 to 10 times in 5 to 6 minutes in VS
-  Code: kiAI ran the tests, sent failures back, resolved conflicts and
++ **Hand it the work, and come back.** One `kiai auto`, against 31 to 34
+  actions of the developer in VS Code. After starting the work, the
+  developer was needed 0 times, against 18 to 21: kiAI ran the tests,
+  had each change checked, sent failures back, joined the conflicts and
   merged by itself.
-+ **As much done.** By hidden tests that neither side saw, every run of both
-  finished the 6 issues.
-+ **It takes longer, and more tokens.** Each change waits for a check and a
-  judgment. With Codex checking, the last issue was merged after 14
-  minutes, against 5 to 6 in VS Code; with the model on this computer
-  also checking, after 63 to 64. With that model judging and trying plan B,
-  and agents in the cloud checking (this version), after 14 to 47. Claude used
-  7.8 to 10.8 M tokens, against 6.0 to 6.7 M, and Codex 0.9 to 3.3 M more.
++ **As fast, with checks at medium effort.** With Codex checking at
+  medium effort, the last issue was merged after 30.0, 19.7 and 13.4
+  minutes, against 29.7, 22.4 and 14.9 in VS Code in the same runs. At
+  Codex's highest effort the checks found more, and the last merge came
+  after 33.8 to 77.1 minutes, against 11.8 to 27.7.
++ **Fewer of Claude's tokens; Codex's on top.** Claude used 6.8 to
+  10.0 M tokens a run, against 8.8 to 12.9 M in VS Code, and fewer in
+  each of the six runs: kiAI joins the conflicts itself, where the
+  developer in VS Code asked Claude 3 to 6 times a run. Codex used 0.8
+  to 1.2 M tokens at medium effort and 2.3 to 3.1 M at the highest,
+  nearly all for the checks, and 42 of the 48 judgments were made by
+  the model on this computer, with no tokens in the cloud.
++ **The same on every test, and no better.** Every run of both sides
+  passed the 21 hidden tests taken from the maintainers' fixes, and the
+  project's own. The checks sent work back 6 times, 5 of them at the
+  highest effort, for results that no test tried, and each was fixed.
+  A check that passes is no proof: such cases were still in 3 of
+  kiAI's 6 merged trees.
+
+On six issues of a small project, with earlier versions, the developer
+acted 6 to 10 times instead of 28
+([Against VS Code, on six issues](#against-vs-code-on-six-issues)).
 
 How it does it:
 
@@ -108,7 +160,7 @@ How it does it:
   that did the work: it runs your tests,
   reads the diff and puts PASS or FAIL on the task. A model on your computer
   (a GGUF file run by llama.cpp) can do it without cloud tokens, more slowly:
-  7 minutes a check above (the median), against 1 for Codex. With `:review (:watch
+  7 minutes a check on the six issues below (the median), against 1 for Codex. With `:review (:watch
   t)`, kiAI also reviews new pull requests on GitHub every 10 minutes.
 + **Git keeps the work apart.** Each task has its own git worktree and branch
   (`kiai/<id>-…`), so agents edit separate copies, not each other's files or
@@ -121,8 +173,10 @@ How it does it:
   another agent checks the work while a judge reads the changes, and kiAI
   merges only when both agree; what they find goes back as an issue, for up
   to `:rounds` fixes. When other work was merged meanwhile, the work is
-  brought up to date and tested with it, conflict or not; the merge of a
-  conflict is checked again, not judged again.
+  brought up to date and tested with it, conflict or not. Where both only
+  added lines at the same place (a changelog, tests at the end of a file),
+  kiAI keeps both, with no agent; the merge of another conflict is checked
+  again, not judged again.
   Then kiAI makes one Conventional Commit and a pull request, posts the
   check and the judge's verdict on it, and squash-merges it, or leaves the
   merge to you. Without GitHub, issues go to the memory and the merge is a
@@ -295,8 +349,9 @@ names. As on GNU/Linux, `kiai edit` starts it with kiAI's init directory.
   connection that does not give the secret first is closed. `KIAI_TCP=1` does
   the same on the other systems.
 - **Commands** (`:test`, and those of checks and reviews) run in a login
-  shell: zsh on macOS, bash on GNU/Linux. On MS-Windows, in
-  `shell-file-name` (cmd).
+  shell: zsh on macOS, bash on GNU/Linux. The `PATH` that kiAI was started
+  with comes first in it, so a virtual environment you started it in is the
+  one the tests use. On MS-Windows, in `shell-file-name` (cmd).
 - **Notifications** go to the Notification Center on macOS, to D-Bus on
   GNU/Linux, and to a balloon in the notification area on MS-Windows.
 - **Text.** On MS-Windows, kiAI reads and writes UTF-8 rather than the
@@ -407,6 +462,7 @@ the defaults, key by key:
  :max-parallel 4                     ; tasks running at once
  :roles (:architect "claude" :implementer "codex"
          :researcher "gemini" :reviewer "claude")
+ :effort (:verifier "medium")        ; Codex's reasoning effort, by role (else its own)
  :agents (:claude (:permissions "ask"        ; ask: you decide / allow: always
                    :mode "acceptEdits")      ; ACP session mode (optional)
           :myagent (:command "/path/to/agent"  ; any agent that speaks ACP
@@ -544,17 +600,42 @@ goal to a merged pull request without you:
 | Commit | One Conventional Commit (`feat: …`, `fix: …`) on a branch named after the issue (`feature/12-…`, `fix/12-…`), from the default branch |
 | Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check and the judge that let it through are posted on it as review comments |
 | Merge | A squash merge; the branch is deleted |
-| Catch up | When other work reached the base branch after this work began, kiAI merges the base branch into the work, in its worktree, before the commit or the merge, and runs the tests on the two together: two changes that join without a conflict can still break each other. When they join without a conflict and the tests pass, the work goes on; when the tests fail, it goes back for a fix. A conflict is resolved by the implementer, or, with `:resolve "local"`, first by the model on this computer in a `resolver` task, which answers with the lines that take each conflict's place (kiAI writes them in and runs the tests; when that fails, the conflicts are put back for the implementer). The merge of a conflict is checked (by the agent whose check passed the work, when it can run). The work is not judged again; a conflict is resolved 3 times at most. Your checkout is never left half merged |
+| Catch up | When other work reached the base branch after this work began, kiAI merges the base branch into the work, in its worktree, before the commit or the merge, and runs the tests on the two together: two changes that join without a conflict can still break each other. When they join without a conflict and the tests pass, the work goes on; when the tests fail, it goes back for a fix. Where in every conflict both sides only added lines at the same place, as in a changelog or at the end of a file of tests, kiAI keeps the lines of both (this work's first) and goes on as after a clean merge; a file both sides created is not joined so. Another conflict is resolved by the implementer, or, with `:resolve "local"` or when the implementer is the model on this computer, first by that model in a `resolver` task, which answers with the lines that take each conflict's place (kiAI writes them in and runs the tests; when that fails, the conflicts are put back for the implementer). The merge of a conflict is checked (by the agent whose check passed the work, when it can run). The work is not judged again; a conflict is resolved 3 times at most. Your checkout is never left half merged |
+| Limits | When a check or a judge fails to run, kiAI tries again with an agent that can run, twice in a run at most. An agent whose error says that it hit the usage limit of its plan rests until the time the error names ("try again at 7:05 PM", "resets 3am"), or for an hour, and is not chosen meanwhile |
 
 ```elisp
 (:auto (:merge "ai"      ; "human": stop at the pull request, for you to merge
+        :parallel 4      ; `kiai auto' with no goal: runs at a time
+        :skip-labels ("question" "discussion" "duplicate" "invalid"
+                      "wontfix" "blocked" "human" "kiai-skip")
+        :lean t          ; the agents of a run: a short agreement, the tools that read
         :rounds 3        ; rounds of fixes before it waits for you
         :remix "auto"    ; who tries plan B: "auto", an agent, or "off"
         :remix-after 2   ; from this round, an agent in the cloud may remix too
         :resolve "implementer" ; or "local": the local model tries conflicts first
         :github "auto"   ; t; or nil: issues in the memory, a local squash merge
-        :agents nil))    ; the agents it may use; nil: every one that can run
+        :agents nil)     ; the agents it may use; nil: every one that can run
+ :follow-ups t           ; :false: a check fails work for any problem, as before
+ :journal (:writer "local"      ; "off": the journal is the facts alone
+           :after-auto t))      ; write it when a batch of `kiai auto' ends
 ```
+
+A check fails the work only for a problem that should stop the merge:
+it does not do what was asked, a test fails, or a bug, a crash, data
+loss or a security hole that a user would meet. It lists smaller points
+(style, naming, more tests it would like) after `FOLLOW-UP:`, and kiAI
+opens one issue of them, which does not hold up the merge and which a
+later `kiai auto` takes on. The judge, too, does not say no for them.
+A check of work that was sent back is told what for, and fails it only
+if one of those problems is still there, a test fails, or the work
+crashes, loses data or opens a security hole: any other wrong result
+it finds becomes a follow-up, so that each round finds less ([#108]).
+
+The agents of a run get a short working agreement and only the tools of
+kiAI that read (`project_brief`, `memory_search`, `memory_get`,
+`task_get`): kiAI records the problems, commits and opens the pull
+request itself, and what an agent is told is read again with each step it
+takes.
 
 Who does each step is chosen when the step starts: an agent that can run now
 and is not full; for the work, the one `:roles` names; for checking, an agent
@@ -714,6 +795,7 @@ declines it. Nothing runs until you accept.
 | `emacs/kiai-local.el` | The local agent: the llama.cpp server, the agent loop and its tools |
 | `emacs/kiai-team.el` | Claims, and the checks of finished work |
 | `emacs/kiai-autopilot.el` | The autopilot: from a goal to a merged pull request |
+| `emacs/kiai-journal.el` | The journal: what happened in the project, gathered by kiAI and written by the model on your computer |
 | `emacs/kiai-review.el` | Reviews of pull requests, on demand or as they come |
 | `emacs/lisp/` | `C-c k` and the menu (`kiai-editor.el`), the setup check (`kiai-doctor.el`) |
 | `emacs/test/` | ERT tests |
@@ -740,6 +822,171 @@ KIAI_TEST_WS=<repo> emacs -Q --batch -L . -L lisp -l test/kiai-tests.el -f ert-r
 
 The last kernel test starts a real kernel on a temporary repository and runs a
 task and a request for permission against `scripts/fake-agent.py`.
+
+
+# Against VS Code, on 7 real issues
+Measured on the Mac below on 23 December 2026, with
+`scripts/bench-real/run.py`. The project is
+[sqlparse](https://github.com/andialbrecht/sqlparse) 0.5.5, an SQL parser
+for Python in wide use (4,146 lines in 21 files, and 482 tests), with 7
+issues of its tracker that its maintainers fixed after that release, word
+for word (`scripts/bench-real/`). Four of the fixes change the same file.
+Both sides use the same AI for the work: the `claude` program of the
+Claude Code extension for VS Code (2.1.353), with the Opus model, on all
+7 issues at once.
+
+- **VS Code with Claude Code**: a session for each issue, each in a git
+  worktree of its own, as in the six issues below: the developer runs the
+  tests, sends the failures back (3 rounds at most), merges, and asks
+  Claude to resolve conflicts. A script plays the developer: it acts at
+  once and does not read the code.
+- **kiAI**: the issues are in the project memory, and the developer runs
+  `kiai auto --agent claude` once. Codex (0.171.0) checks each change,
+  the model on this computer judges it, and kiAI merges. Codex ran at
+  the reasoning effort of its user's settings, the highest, in runs 6, 8
+  and 9, and at medium (`:effort (:verifier "medium")`) in runs 10, 11
+  and 12.
+
+The two sides of a run ran at the same time on this Mac, which other
+programs kept busy: its load average over one minute had a median of 38
+to 70 on each side of each run, and peaks of 303 to 826. Set a time
+beside the other side of the same run, not beside another run.
+Afterwards, 21 hidden
+tests taken from the maintainers' fixes, which neither side saw, say
+which issues are done, and `regress.py` runs each merged tree on 1,020
+SQL inputs (the project's own, and 563 written for the issues by an
+agent that saw no side's work), against the base and against the base
+with the maintainers' 7 fixes.
+
+| | VS Code (runs 6, 8, 9) | kiAI, checks at the highest effort (runs 6, 8, 9) | VS Code (runs 10, 11, 12) | kiAI, checks at medium effort (runs 10, 11, 12) |
+|---|---|---|---|---|
+| The developer's actions | 31, 34, 31 | 1, 1, 1 | 32, 31, 32 | 1, 1, 1 |
+| Times the developer was needed after starting the work | 19, 18, 21 | 0, 0, 0 | 19, 19, 19 | 0, 0, 0 |
+| Hidden tests passed, of 21 | 21, 21, 21 | 21, 21, 21 | 21, 21, 21 | 21, 21, 21 |
+| The project's own tests that fail on the merged code | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| New crashes, of 1,020 inputs | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| Inputs, of 1,020, whose result differs where the base and the maintainers' fixes agree | 2, 3, 2 | 2, 2, 2 | 2, 2, 2 | 4, 4, 2 |
+| Times a check sent work back | no checks | 1, 2, 2 | no checks | 1, 0, 0 |
+| Time until 6 of 7 issues were merged, minutes | 9.8, 20.5, 18.0 | 8.8, 26.1, 29.1 | 24.8, 13.6, 13.2 | 20.8, 15.0, 10.0 |
+| Time until the last issue was merged, minutes | 11.8, 27.7, 27.6 | 53.9, 77.1, 33.8 | 29.7, 22.4, 14.9 | 30.0, 19.7, 13.4 |
+| Claude's tokens | 9.2 M, 12.9 M, 9.8 M | 8.9 M, 10.0 M, 9.1 M | 12.6 M, 8.8 M, 9.4 M | 8.4 M, 6.8 M, 7.1 M |
+| Codex's tokens | none | 2.3 M, 3.1 M, 2.3 M | none | 1.2 M, 0.8 M, 0.9 M |
+| The local model's tokens, on this computer | none | 1.14 M, 0.02 M, 0.03 M | none | 0.02 M, 0.02 M, 0.02 M |
+| Memory of the agents, at most, GB | 1.1, 1.0, 1.1 | 2.7, 3.0, 2.4 | 1.2, 1.2, 1.3 | 2.6, 2.1, 2.8 |
+| Memory of the local model, at most, GB | none | 4.8, 5.3, 3.2 | none | 4.2, 2.7, 2.6 |
+
+- **Hand it over.** In VS Code, the developer acted 31 to 34 times in
+  each run: 7 prompts, 14 test runs, 7 merges and 3 to 6 requests to
+  resolve conflicts, and was needed 18 to 21 times after starting the
+  work. In kiAI: one `kiai auto`, and no run stopped for the developer.
+- **The same on every test, and no better.** Every run of both sides
+  passed the 21 hidden tests and the project's own tests, and the
+  merged code raised an error on none of the 1,020 inputs that the code
+  with the maintainers' fixes handles. One agent with only the issue texts
+  also passes every hidden test: this suite cannot show one way of
+  working doing better, only worse. On the 1,020 inputs, the results
+  changed where the base and the maintainers' fixes agree on 5 inputs
+  in these runs, and each was read
+  ([`scripts/bench-real`](scripts/bench-real/README.md)): two
+  `REPEAT … END REPEAT` blocks that every tree of both sides now keeps
+  whole; one name whose parent changed, in VS Code's run 8; and
+  `BEGIN TRAN; …; COMMIT TRAN;` and its `DISTRIBUTED TRANSACTION` form,
+  split in three in kiAI's runs 10 and 11, as the base's code means to
+  and does not, by a change that also splits a block that calls a
+  routine named `work`.
+- **What the checks found, and what they missed.** Codex's checks sent
+  work back 6 times: 1, 2 and 2 times at the highest effort, and 1, 0
+  and 0 times at medium. Each time it named a result that the base and
+  the maintainers' fixes agree on and the work changed, though every
+  test passed: a block that calls a routine named `work` split in three
+  (`BEGIN work(); NULL; END;`), `get_parent_name()` of `db1.table1.a1`
+  answering `table1` where it answered `db1`. (Of the 9 results the 6
+  checks named, 3 are ones that the maintainers' fixes change too.)
+  Each was fixed in one round, and the smaller points went to 5 issues
+  for later. The 6 results of that kind were then tried on every merged
+  tree: they were still there in 3 of kiAI's 6 trees (1 of 3 at the
+  highest effort, 2 of 3 at medium), in runs whose checks did not find
+  them, and in 1 of VS Code's 6. The cases come from checks of kiAI's
+  work, so this says little about VS Code's trees. What it shows is
+  that a check finds some of what the tests do not try, not all of it.
+- **Conflicts.** Every conflict in these runs was of one kind: both
+  sides had added lines at the same place, in the changelog or near the
+  end of a file of tests. kiAI joined them itself (23 times in the six
+  runs), ran the tests on the result, and went on with no new check
+  ([#103]). In VS Code, the developer asked Claude each time.
+- **Tokens.** Claude used fewer tokens on the kiAI side in each of the
+  six runs. Over the six, 9.9 M of the 12.3 M difference is the
+  conflicts: the developer in VS Code asked Claude to resolve them 3 to
+  6 times a run, for 1.2 to 2.3 M tokens, and kiAI joined them without
+  an agent. The work itself took 7.5 to 10.6 M for VS Code's 7
+  sessions, and 6.8 to 9.9 M for kiAI's, with the fixes that the checks
+  asked for. Codex made 48 of the 49 checks, and Claude one: 232,000
+  to 289,000 tokens a check by Codex at the highest effort and
+  97,000 to 131,000 at medium (the median of each run). With Codex's
+  added, kiAI used 7.7 to 9.6 M tokens in the cloud at medium, against
+  8.8 to 12.6 M in VS Code, and 11.3 to 13.1 M at the highest effort,
+  against 9.2 to 12.9 M. The model on this computer made 42 of the 48
+  judgments, with no tokens in the cloud (1,938 to 2,419 tokens a
+  judgment, in 24 to 80 s; the median of each run); Codex made 5 of
+  the others and Claude 1. The model's tokens in the table leave out
+  three remixes of runs 8 and 10 that were stopped before they ended,
+  which record none.
+- **Time.** kiAI adds the checks, and the fixes they ask for. The last
+  merge, with VS Code's in the same run in brackets: at the highest
+  effort after 53.9 (11.8), 77.1 (27.7) and 33.8 (27.6) minutes; at
+  medium after 30.0 (29.7), 19.7 (22.4) and 13.4 (14.9). When a check
+  sent work back, it was each time the issue that takes longest to
+  implement (in runs 8 and 9 one more as well), and that issue was the
+  last to be merged, after its fix (Claude, 3.6 to 28.3 minutes) and a
+  second check. In runs 11 and 12 no check sent work back. A check took 247
+  to 414 s at the highest effort and 133 to 313 s at medium (the median
+  of each run), on a Mac this busy. By default Codex runs at the effort
+  of its own settings: `:effort (:verifier "medium")` sets it for the
+  checks ([#107]).
+- **Earlier versions.** kiAI ran 6 more times while this version was
+  made, and what a run showed was fixed before the next version ran
+  (runs 1 and 2 are of one version). The last merge is given with VS
+  Code's in the run of the same number in brackets; in runs 1, 2 and 4
+  the two sides did not run at the same time.
+  - Runs 1 and 2, 51.5 (17.2) and 18.2 (13.9) minutes: every conflict
+    went to an agent, 5 and 7 times, and each merge was checked again.
+    Since then kiAI joins lines that both sides added ([#103]).
+  - Run 3, 24.2 (20.4) minutes: 6 joins; one wrote a line that two new
+    tests began with only once, and cost a round. Since then only lines
+    up to a blank line are written once.
+  - Run 4, 17.1 (12.6) minutes: Codex hit the usage limit of its plan,
+    and 5 issues waited for the developer, who acted 19 times. Since
+    then a check or a judge whose agent hits its limit is tried again
+    with another ([#104]).
+  - Run 7, kiAI only, with Codex still at its limit, 66.7 minutes: no
+    issue waited for a person. Claude and the model on this computer
+    checked instead, and Claude used 17.2 M tokens.
+  - Run 5, 45.3 (21.0) minutes: a one-line fix was sent back twice,
+    each time for a rarer case (`user .1table`, then `user .1$col`),
+    both of them results that the maintainers' own fix gives too. Since
+    then a check after a fix fails the work only for what it was sent
+    back for, a failing test or a crash ([#108]): in the six runs
+    above, no issue took a second round.
+- **Limits.** One project of about 4,000 lines, 7 issues, 3 runs at
+  each effort, on one Mac that was busy; the developer in VS Code is a
+  script that acts at once, so its times are those of someone who
+  watches the work all the time; and the makers of kiAI ran it.
+
+To run it on your computer (it uses your Claude Code and Codex logins):
+
+```sh
+cd scripts/bench-real
+sh make_base.sh
+python3 run.py setup /tmp/real
+python3 run.py vscode /tmp/real & python3 run.py kiai /tmp/real; wait
+python3 run.py report /tmp/real
+python3 regress.py report /tmp/real
+```
+
+[#103]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/103
+[#104]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/104
+[#107]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/107
+[#108]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/108
 
 
 # Against VS Code, on six issues
@@ -983,15 +1230,20 @@ kiai log ID | diff ID | adopt ID
 kiai wait ID [--until finished|done|blocked] [--timeout SECS]
 kiai mem add KIND "TITLE" ["BODY"] | mem search "Q" | mem brief | mem list [KIND]
 kiai claims | claim "WHAT" [--who NAME] | release ID
-kiai auto "GOAL" [--agent A] [--merge ai|human] [--rounds N]
+kiai                                write the journal of what happened, and record it
+kiai journal [--dry-run] | journal list
+kiai auto [--wait]                  take on every open issue
+kiai auto "GOAL" [--agent A] [--merge ai|human] [--rounds N] [--wait]
 kiai auto list | auto log ID | auto stop ID
 kiai review N [--agent A] | review list
 kiai brain "QUERY" [--limit N]      search your own notes, read only
 kiai watch                          stream the kernel's events
 ```
 
-`kiai help` lists everything. `kiai wait` exits 0 when the state is reached, 1
-if the task ended some other way, and 2 on timeout.
+`kiai help` lists everything (`kiai` with nothing after it, outside a git
+repository, too). `kiai wait` exits 0 when the state is reached, 1 if the
+task ended some other way, and 2 on timeout; `kiai auto --wait` exits 0 when
+every run was merged, and 1 if not.
 
 Every key and command is also in a two-page sheet to print,
 [docs/kiai-emacs-commands.pdf](docs/kiai-emacs-commands.pdf) (in Japanese:

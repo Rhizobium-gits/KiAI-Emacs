@@ -1,0 +1,2306 @@
+[
+ {
+  "area": "split",
+  "sql": "SELECT 1; SELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "select * from foo;\n\nselect * from bar;\n"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT 1;;; SELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": ";\n;\n"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT 1; -- c1\n-- c2\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT 1 /* ; */ ; SELECT 2"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT 1; -- comment ; with semicolon\nSELECT 2; /* block ; comment */ SELECT 3;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT 'a;b', \"c;d\", `e;f` FROM t; SELECT 3;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT 'BEGIN'; SELECT 'END'; SELECT 'END IF;';"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT * FROM t WHERE a IN (SELECT b FROM u WHERE c = ';');\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "DROP TABLE IF EXISTS foo;\nCREATE TABLE IF NOT EXISTS foo (id int);\nDROP VIEW IF EXISTS v;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE TABLE t (id INT PRIMARY KEY, name VARCHAR(10));\nINSERT INTO t VALUES (1, 'a');\nSELECT * FROM t;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nUPDATE accounts SET balance = balance + 100 WHERE id = 2;\nCOMMIT;"
+ },
+ {
+  "area": "split",
+  "sql": "begin;\nupdate foo\n       set bar = 1;\ncommit;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN TRANSACTION;\nDELETE FROM t WHERE id = 1;\nEND TRANSACTION;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\nTRANSACTION;\nSELECT 1;\nEND\nTRANSACTION;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN WORK;\nINSERT INTO t VALUES (1);\nCOMMIT WORK;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN TRAN;\nUPDATE t SET a = 1;\nCOMMIT TRAN;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN DEFERRED TRANSACTION;\nSELECT 1;\nCOMMIT;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN IMMEDIATE;\nINSERT INTO t VALUES (1);\nCOMMIT;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN DISTRIBUTED TRANSACTION;\nUPDATE t SET x = 1;\nCOMMIT TRANSACTION;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN;\nSELECT 1;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "START TRANSACTION;\nSELECT * FROM t FOR UPDATE;\nCOMMIT;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN;\nSELECT CASE WHEN a > 0 THEN 'pos' ELSE 'neg' END FROM t;\nCOMMIT;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN TRANSACTION;\nUPDATE t SET a = CASE WHEN a > 1 THEN 1 ELSE a END;\nCOMMIT;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN WORK; SELECT * FROM t WHERE a = 1 FOR UPDATE; COMMIT WORK;"
+ },
+ {
+  "area": "split",
+  "sql": "/* leading comment */ BEGIN; SELECT 1; COMMIT;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  -- only a comment\n  ;\nSELECT 1;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT CASE WHEN x = 1 THEN 'a' ELSE 'b' END AS c FROM t; SELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT CASE x WHEN 1 THEN 'one' WHEN 2 THEN 'two' END FROM t;\nUPDATE t SET y = CASE WHEN y IS NULL THEN 0 ELSE y END;\nDELETE FROM t WHERE CASE WHEN a THEN b END = 1;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE VIEW v AS SELECT CASE WHEN a THEN 1 END AS x FROM t; SELECT * FROM v;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE TABLE t2 AS SELECT CASE WHEN a IS NULL THEN 0 ELSE a END AS a FROM s; DROP TABLE s;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT * FROM t FOR UPDATE; SELECT * FROM u FOR SHARE;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT a FROM t WHERE EXISTS (SELECT 1 FROM u WHERE u.id = t.id) FOR UPDATE NOWAIT; SELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT IF(a > 1, 'x', 'y') FROM t; SELECT IFNULL(a, 0) FROM t;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT \"begin\", \"end\" FROM t; SELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT t.begin, t.end FROM t; SELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT [begin], [end] FROM t; SELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE TABLE events (id INT, \"end\" TIMESTAMP, \"begin\" TIMESTAMP);\nINSERT INTO events VALUES (1, NULL, NULL);"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT 1 AS \"if\", 2 AS \"for\", 3 AS \"while\"; SELECT 4;"
+ },
+ {
+  "area": "split",
+  "sql": "USE master;\nGO\nSELECT 1;\nGO"
+ },
+ {
+  "area": "split",
+  "sql": "SELECT 1\nGO 2\nSELECT 2\nGO"
+ },
+ {
+  "area": "split",
+  "sql": "select 1;\ngo\nselect 2;"
+ },
+ {
+  "area": "split",
+  "sql": "IF OBJECT_ID('dbo.t', 'U') IS NOT NULL\n    DROP TABLE dbo.t;\nCREATE TABLE dbo.t (id int);"
+ },
+ {
+  "area": "split",
+  "sql": "IF EXISTS (SELECT 1 FROM t) DROP TABLE t; SELECT 1;"
+ },
+ {
+  "area": "split",
+  "sql": "IF @x = 1\nBEGIN\n    SELECT 1;\n    SELECT 2;\nEND\nELSE\nBEGIN\n    SELECT 3;\nEND;\nSELECT 4;"
+ },
+ {
+  "area": "split",
+  "sql": "WHILE @i < 10\nBEGIN\n    SET @i = @i + 1;\n    PRINT @i;\nEND;\nSELECT @i;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN TRY\n    SELECT 1/0;\nEND TRY\nBEGIN CATCH\n    SELECT ERROR_MESSAGE();\nEND CATCH;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE PROCEDURE dbo.p AS\nBEGIN\n    SET NOCOUNT ON;\n    SELECT 1;\nEND;\nGO\nEXEC dbo.p;"
+ },
+ {
+  "area": "split",
+  "sql": "IF @a = 1 BEGIN SELECT 1; END\nIF @b = 1 BEGIN SELECT 2; END;\nSELECT 3;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE PROCEDURE p()\nBEGIN\n  DECLARE i INT DEFAULT 0;\n  WHILE i < 5 DO\n    SET i = i + 1;\n  END WHILE;\nEND;\nCALL p();"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE PROCEDURE p(IN x INT)\nBEGIN\n  IF x > 0 THEN\n    SELECT 'pos';\n  ELSEIF x < 0 THEN\n    SELECT 'neg';\n  ELSE\n    SELECT 'zero';\n  END IF;\nEND;\nCALL p(1);"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE PROCEDURE p()\nBEGIN\n  REPEAT\n    SET @i = @i + 1;\n  UNTIL @i > 10 END REPEAT;\nEND;\nSELECT @i;"
+ },
+ {
+  "area": "split",
+  "sql": "create procedure proc1()\nbegin\n  declare handler for foo begin end;\n  select 1;\nend;\n\ncreate procedure proc2()\nbegin\n  select 1;\nend;\n"
+ },
+ {
+  "area": "split",
+  "sql": "create procedure procName()\nbegin\n  select case when column = 'value' then column else 0 end;\nend;\ncreate procedure procName()\nbegin\n  select 1;\nend;\n"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE PROCEDURE p(x INT)\nBEGIN\n  CASE x\n    WHEN 1 THEN SELECT 'one';\n    ELSE SELECT 'other';\n  END CASE;\nEND;\nCALL p(1);"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE PROCEDURE p()\nBEGIN\n  lbl: LOOP\n    LEAVE lbl;\n  END LOOP lbl;\nEND;\nSELECT 1;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE PROCEDURE p()\nBEGIN\n  DECLARE done INT DEFAULT FALSE;\n  DECLARE cur CURSOR FOR SELECT id FROM t;\n  DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;\n  OPEN cur;\n  CLOSE cur;\nEND;\nCALL p();"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE FUNCTION f(x INT) RETURNS INT\nBEGIN\n  RETURN CASE WHEN x > 0 THEN 1 ELSE 0 END;\nEND;\nSELECT f(1);"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE PROCEDURE p() BEGIN SELECT * FROM t FOR UPDATE; END; SELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN IF NEW.a < 0 THEN SET NEW.a = 0; END IF; END; INSERT INTO t VALUES (-1);"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE EVENT e ON SCHEDULE EVERY 1 HOUR DO BEGIN DELETE FROM t; END; SELECT 1;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE TRIGGER mytrig\nAFTER UPDATE OF vvv ON mytable\nBEGIN\n    UPDATE aa\n        SET mycola = (CASE WHEN (A=1) THEN 2 END);\n    UPDATE bb\n        SET mycolb = (CASE WHEN (B=1) THEN 5 END);\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE TRIGGER trg AFTER INSERT ON t\nBEGIN\n  UPDATE c SET n = n + 1;\n  INSERT INTO log VALUES (new.id);\nEND;\nINSERT INTO t VALUES (1);"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE TRIGGER trg BEFORE UPDATE ON t\nFOR EACH ROW WHEN NEW.a IS NULL\nBEGIN\n  SELECT RAISE(ABORT, 'a is null');\nEND;\nSELECT 1;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE TASK t1 AS\nBEGIN\n    CREATE OR REPLACE TABLE temp1;\n    DROP TABLE IF EXISTS temp1;\nEND;\nEXECUTE TASK t1;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE FUNCTION f() RETURNS trigger AS $$\nBEGIN\n  IF NEW.a IS NULL THEN\n    RAISE EXCEPTION 'null';\n  END IF;\n  RETURN NEW;\nEND;\n$$ LANGUAGE plpgsql;\nCREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW EXECUTE FUNCTION f();"
+ },
+ {
+  "area": "split",
+  "sql": "DO $$\nBEGIN\n  FOR r IN SELECT * FROM t LOOP\n    RAISE NOTICE '%', r;\n  END LOOP;\nEND\n$$;\nSELECT 1;"
+ },
+ {
+  "area": "split",
+  "sql": "DO $body$ BEGIN PERFORM 1; END $body$ LANGUAGE plpgsql; SELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "DECLARE\n  v NUMBER := 0;\nBEGIN\n  v := v + 1;\n  DBMS_OUTPUT.PUT_LINE(v);\nEND;\n/\nSELECT 1 FROM dual;"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE OR REPLACE PROCEDURE p IS\nBEGIN\n  FOR i IN 1..10 LOOP\n    INSERT INTO t VALUES (i);\n  END LOOP;\n  COMMIT;\nEND p;\n/"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE OR REPLACE PACKAGE BODY pkg AS\n  PROCEDURE p IS\n  BEGIN\n    NULL;\n  END p;\nEND pkg;\n/\nSELECT 1 FROM dual;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  INSERT INTO t VALUES (1);\nEXCEPTION\n  WHEN DUP_VAL_ON_INDEX THEN\n    NULL;\nEND;\nSELECT 1 FROM dual;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN SELECT 1; END; SELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN -- start a block\n  SELECT 1;\nEND;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  BEGIN\n    SELECT 1;\n  END;\n  SELECT 2;\nEND;\nSELECT 3;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN ATOMIC\n  INSERT INTO t VALUES (1);\n  INSERT INTO t VALUES (2);\nEND;\nSELECT 1;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN NOT ATOMIC\n  SELECT 1;\nEND;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  DROP TABLE IF EXISTS t;\n  CREATE TABLE IF NOT EXISTS t (a int);\nEND;\nSELECT 1;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  SELECT 1;\nEND\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN SELECT 1; END; SELECT CASE WHEN 1 THEN 2 END; SELECT 3;"
+ },
+ {
+  "area": "split",
+  "sql": "EXECUTE IMMEDIATE $$\nBEGIN\n  RETURN 1;\nEND;\n$$;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "WITH\nFUNCTION meaning_of_life()\n  RETURNS tinyint\n  BEGIN\n    DECLARE a tinyint DEFAULT CAST(6 as tinyint);\n    DECLARE b tinyint DEFAULT CAST(7 as tinyint);\n    RETURN a * b;\n  END\nSELECT meaning_of_life();"
+ },
+ {
+  "area": "split",
+  "sql": "CREATE OR REPLACE PROCEDURE mydataset.create_customer()\nBEGIN\n  DECLARE id STRING;\n  SET id = GENERATE_UUID();\n  INSERT INTO mydataset.customers (customer_id)\n    VALUES(id);\n  SELECT FORMAT(\"Created customer %s\", id);\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  IF @a = 1 SELECT 1;\n  ELSE SELECT 2;\nEND;\nSELECT 3;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  WHILE @i < 3\n  BEGIN\n    SET @i = @i + 1;\n  END;\n  SELECT 1;\nEND;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "\nBEGIN\n    SELECT 1;\n    FOR R DO\n        SELECT 1;\n    END FOR;\nEND;\n"
+ },
+ {
+  "area": "split",
+  "sql": "\nBEGIN\n    SELECT 1;\n    IF 1 THEN\n        SELECT CASE WHEN 1 THEN 2 ELSE 3 END AS COUNT;\n    ELSE\n        SELECT 2;\n    END IF;\nEND;\n"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n    SELECT 1;\n    FOR R DO\n        SELECT 1;\n    END FOR;\nEND;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n    WHILE x < 10 DO\n        SET x = x + 1;\n    END WHILE;\nEND;\nSELECT 1;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  IF a = 1 THEN\n    SELECT 1;\n  END IF;\n  SELECT 2;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  IF a THEN SELECT 1; ELSEIF b THEN SELECT 2; ELSE SELECT 3; END IF;\nEND;\nSELECT 4;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  FOR r AS c CURSOR FOR SELECT * FROM t DO\n    INSERT INTO log VALUES (r.id);\n  END FOR;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  FOR i IN 1 TO 3 DO\n    SELECT i;\n  END FOR;\n  RETURN 1;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  FOR r IN (SELECT id FROM t) LOOP\n    UPDATE t SET x = 1 WHERE id = r.id;\n  END LOOP;\nEND;\nSELECT 1 FROM dual;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  IF v > 0 THEN\n    x := 1;\n  ELSIF v < 0 THEN\n    x := -1;\n  ELSE\n    x := 0;\n  END IF;\nEND;\n"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  SELECT CASE WHEN a THEN 1 END INTO v FROM t;\n  SELECT 2;\nEND;\nSELECT 3;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  CASE\n    WHEN x = 1 THEN SELECT 1;\n    ELSE SELECT 2;\n  END CASE;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  WHILE i < 3 DO\n    IF i = 1 THEN\n      SELECT CASE i WHEN 1 THEN 'a' END;\n    END IF;\n    SET i = i + 1;\n  END WHILE;\nEND;\nSELECT 'done';"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  lbl: WHILE TRUE DO\n    LEAVE lbl;\n  END WHILE lbl;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  REPEAT\n    SET i = i + 1;\n  UNTIL i > 5\n  END REPEAT;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  LOOP\n    SELECT 1;\n    LEAVE;\n  END LOOP;\nEND;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "begin\n  select 1;\n  for r do\n    select 1;\n  end for;\nend;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  IF 1 THEN SELECT 1; END IF;\nEND;\nBEGIN\n  FOR R DO SELECT 2; END FOR;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  IF 1 THEN SELECT 1; END IF;\nEND;\nBEGIN TRANSACTION;\nSELECT 2;\nCOMMIT;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN;\nSELECT CASE WHEN a THEN 1 ELSE 2 END FROM t;\nSELECT CASE WHEN b THEN 3 END FROM u;\nCOMMIT;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  DECLARE c INT DEFAULT 0;\n  WHILE c < 3 DO\n    SET c = c + 1;\n  END WHILE;\n  SELECT c;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  DECLARE x INT64 DEFAULT 0;\n  LOOP\n    SET x = x + 1;\n    IF x >= 10 THEN\n      BREAK;\n    END IF;\n  END LOOP;\n  SELECT x;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  SELECT 1/0;\nEXCEPTION WHEN ERROR THEN\n  SELECT @@error.message;\nEND;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  SELECT * FROM t FOR UPDATE;\n  UPDATE t SET a = 1;\nEND;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  IF x THEN\n    SELECT 1;\n  END\n  IF;\nEND;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  FOR r DO\n    SELECT 1;\n  END /* loop */ FOR;\nEND;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  IF a THEN\n    BEGIN\n      SELECT CASE WHEN b THEN 1 END;\n    END;\n  END IF;\nEND;\nSELECT 3;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  SELECT CASE WHEN a THEN CASE WHEN b THEN 1 END END;\n  SELECT 2;\nEND;\nSELECT 3;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  IF a THEN\n    SELECT 1;\nEND;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  SELECT CASE WHEN a THEN 1;\nEND;\nSELECT 2;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN\n  FOR R DO\n    SELECT 1;\n"
+ },
+ {
+  "area": "split",
+  "sql": "END IF; END FOR; END WHILE; END;"
+ },
+ {
+  "area": "split",
+  "sql": "BEGIN SELECT 1; END; END; SELECT 2;"
+ },
+ {
+  "area": "keywords",
+  "sql": "create materialized view x.y.z as select 1 as id"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE MATERIALIZED VIEW mv AS SELECT a, count(*) FROM t GROUP BY a;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE MATERIALIZED VIEW IF NOT EXISTS mv AS SELECT 1;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE OR REPLACE MATERIALIZED VIEW sch.mv AS SELECT * FROM t;"
+ },
+ {
+  "area": "keywords",
+  "sql": "DROP MATERIALIZED VIEW IF EXISTS mv CASCADE;"
+ },
+ {
+  "area": "keywords",
+  "sql": "REFRESH MATERIALIZED VIEW CONCURRENTLY mv;"
+ },
+ {
+  "area": "keywords",
+  "sql": "REFRESH MATERIALIZED VIEW mv WITH NO DATA;"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER MATERIALIZED VIEW mv RENAME TO mv2;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE MATERIALIZED VIEW mv TABLESPACE ts AS SELECT 1 WITH DATA;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE MATERIALIZED VIEW mv BUILD IMMEDIATE REFRESH FAST ON COMMIT AS SELECT * FROM t;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE MATERIALIZED VIEW LOG ON t WITH ROWID;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE OR REPLACE SECURE MATERIALIZED VIEW mv AS SELECT a FROM t;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE MATERIALIZED VIEW `proj.ds.mv` OPTIONS (enable_refresh = true) AS SELECT a FROM `proj.ds.t`"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE MATERIALIZED VIEW mv TO dst AS SELECT a FROM src"
+ },
+ {
+  "area": "keywords",
+  "sql": "WITH w AS MATERIALIZED (SELECT * FROM t) SELECT * FROM w;"
+ },
+ {
+  "area": "keywords",
+  "sql": "WITH w AS NOT MATERIALIZED (SELECT 1) SELECT * FROM w"
+ },
+ {
+  "area": "keywords",
+  "sql": "Create Materialized View mv as select 1"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE\n  MATERIALIZED\n  VIEW mv AS SELECT 1"
+ },
+ {
+  "area": "keywords",
+  "sql": "create materialized view x.y.z as select 1 as id; select * from x.y.z;"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT materialized FROM t"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT t.materialized, \"materialized\" FROM t"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE VIEW v AS SELECT 1"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE OR REPLACE VIEW sch.v AS SELECT a FROM t"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE TEMPORARY VIEW v AS SELECT 1"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE RECURSIVE VIEW v (n) AS SELECT 1"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE VIEW materialized_v AS SELECT 1"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT * FROM pg_matviews WHERE matviewname = 'mv'"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable ROW_FORMAT=Dynamic;"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable ROW_FORMAT = COMPRESSED;"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE db.mytable ROW_FORMAT=DYNAMIC, ALGORITHM=INPLACE, LOCK=NONE;"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE `mytable` ROW_FORMAT=REDUNDANT"
+ },
+ {
+  "area": "keywords",
+  "sql": "alter table mytable row_format=compact;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE TABLE t (id INT) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE TABLE t (id INT) ROW_FORMAT=COMPRESSED KEY_BLOCK_SIZE=8;"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE t ENGINE=InnoDB, ROW_FORMAT=FIXED;"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable ROW_FORMAT=DEFAULT"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable\n  ROW_FORMAT=Dynamic,\n  COMMENT='x';"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable ROW_FORMAT Dynamic"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT table_name, row_format FROM information_schema.tables WHERE row_format = 'Dynamic';"
+ },
+ {
+  "area": "keywords",
+  "sql": "SHOW TABLE STATUS WHERE Row_format = 'Dynamic'"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable KEY_BLOCK_SIZE=8;"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable AUTO_INCREMENT=100;"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable ENGINE=MyISAM;"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable CHARSET=latin1;"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable COMMENT='hello';"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE mytable STATS_PERSISTENT=0;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE TABLE t (a INT) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_bin COMMENT='t'"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE TABLE t (a STRING) ROW FORMAT DELIMITED FIELDS TERMINATED BY ',' STORED AS TEXTFILE;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE TABLE t (a STRING) ROW FORMAT SERDE 'org.apache.hadoop.hive.serde2.OpenCSVSerde';"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT ROW_NUMBER() OVER (ORDER BY a) AS rn FROM t"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT * FROM t WHERE ROW(a, b) = ROW(1, 2)"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT ROW_COUNT();"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT dynamic, compressed, compact, redundant, fixed FROM opts"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT user, name, status, type, data FROM accounts"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT `key`, `value` FROM kv"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT \"order\", \"group\" FROM \"table\""
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT [order], [user] FROM [dbo].[table]"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT date, time, year FROM events"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT count(*) AS count FROM t"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT a AS type FROM t"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT * FROM t WHERE level > 1 AND position = 2"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT id FROM t ORDER BY id DESC NULLS LAST"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT a FROM t GROUP BY a HAVING count(*) > 1"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT * FROM a LEFT OUTER JOIN b ON a.id = b.id NATURAL JOIN c"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT * FROM a STRAIGHT_JOIN b"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT * FROM t WHERE a NOT LIKE 'x%' AND b ILIKE 'y' AND c REGEXP BINARY 'z'"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT a FROM t UNION ALL SELECT b FROM u EXCEPT SELECT c FROM v"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT TIMESTAMP '2020-01-01 00:00:00' AT TIME ZONE 'UTC'"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT INTERVAL '1' DAY, DATE '2020-01-01'"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT CAST(x AS DOUBLE PRECISION), CAST(y AS CHARACTER VARYING(10))"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE TABLE t (id SERIAL PRIMARY KEY, a INT NOT NULL, b TEXT DEFAULT NULL)"
+ },
+ {
+  "area": "keywords",
+  "sql": "INSERT INTO t (a) VALUES (1) ON CONFLICT (a) DO NOTHING"
+ },
+ {
+  "area": "keywords",
+  "sql": "INSERT INTO t (a) VALUES (1) ON DUPLICATE KEY UPDATE a = a + 1"
+ },
+ {
+  "area": "keywords",
+  "sql": "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET t.a = s.a WHEN NOT MATCHED THEN INSERT (id, a) VALUES (s.id, s.a)"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT a FROM t LATERAL VIEW EXPLODE(arr) x AS a"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT * FROM t QUALIFY ROW_NUMBER() OVER (PARTITION BY a ORDER BY b) = 1"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT * FROM t TABLESAMPLE SYSTEM (10)"
+ },
+ {
+  "area": "keywords",
+  "sql": "GRANT SELECT, INSERT ON t TO user1; REVOKE ALL ON t FROM user1;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE INDEX CONCURRENTLY idx ON t (a); DROP INDEX idx;"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE UNIQUE INDEX idx ON t USING btree (lower(a))"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT * FROM t1 FULL OUTER JOIN t2 USING (id)"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT DISTINCT ON (a) a, b FROM t"
+ },
+ {
+  "area": "keywords",
+  "sql": "select * from foo where bar = 1 limit 10 offset 5"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE TABLE t (a VARCHAR2(10), b NUMBER(10,2), c ROWID)"
+ },
+ {
+  "area": "keywords",
+  "sql": "SELECT NVL(a, 0), DECODE(b, 1, 'x', 'y') FROM dual"
+ },
+ {
+  "area": "keywords",
+  "sql": "CREATE TABLE t (a INT) PARTITION BY RANGE (a) (PARTITION p0 VALUES LESS THAN (10))"
+ },
+ {
+  "area": "keywords",
+  "sql": "ALTER TABLE t ADD CONSTRAINT fk FOREIGN KEY (a) REFERENCES u (id) ON DELETE CASCADE"
+ },
+ {
+  "area": "keywords",
+  "sql": "select MATERIALIZED, Row_Format, view from v"
+ },
+ {
+  "area": "identifiers",
+  "sql": "\nselect a, db1.table1.a1    # here\nas BBB\nfrom test_table\n"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select a, db1.table1.a1 as BBB from test_table"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select db1.table1.a1 from test_table"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select db1.table1.a1 BBB from test_table"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select a.b.c.d as e from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select a.b.c.d.e from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select \"db1\".\"table1\".\"a1\" as \"BBB\" from \"test_table\""
+ },
+ {
+  "area": "identifiers",
+  "sql": "select `db1`.`table1`.`a1` as bbb from test_table"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select [db1].[dbo].[table1].[a1] as bbb from [db1].[dbo].[table1]"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select db1.table1.a1, db2.table2.a2 from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select db1 . table1 . a1 as BBB from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select db1.table1.* from db1.table1"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select count(db1.table1.a1) as n from db1.table1"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT * FROM db1.schema1.table1 AS t1 JOIN db2.schema2.table2 t2 ON t1.id = t2.id"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select catalog.db.tbl.col from catalog.db.tbl"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select db1.table1.a1::int as x from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select a from t order by db1.table1.a1 desc, db2.t2.b asc"
+ },
+ {
+  "area": "identifiers",
+  "sql": "UPDATE db1.table1 SET a1 = 1 WHERE db1.table1.a1 = 2"
+ },
+ {
+  "area": "identifiers",
+  "sql": "INSERT INTO db1.schema1.table1 (a1) SELECT db2.schema2.table2.b FROM db2.schema2.table2"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select db1.sch.fn(x) as y from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select db1..a1 from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select server.db.dbo.tbl.col from server.db.dbo.tbl"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select db1.table1.a1 as BBB, db2.t2.a2 CCC, a3 from test_table"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT \"Schema\".\"Table\".\"Column\" \"Alias\" FROM \"Schema\".\"Table\""
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT foo.bar.baz() FROM t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select db1.table1.a1[1] from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select a from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select a as b from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select a b from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select t.a from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select t.a as b from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select t.a b from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select * from sch.tbl"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select * from sch.tbl as x"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select * from sch.tbl x"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select t.* from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select \"t\".\"a\" from \"t\""
+ },
+ {
+  "area": "identifiers",
+  "sql": "select \"my table\".\"my col\" as \"alias name\" from \"my table\""
+ },
+ {
+  "area": "identifiers",
+  "sql": "select `t`.`a` from `t`"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select [t].[a] from [t]"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select foo.bar(baz) from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select sch.fn(a.b, c.d) as r from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select count(*) as cnt, max(t.a) mx from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select a::text, t.b::varchar(10) as c from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select col::pg_catalog.text from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select payload->'a' as x, t.payload->>'b' from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select payload #>> '{a,b}' from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select a[1], t.b[2][3] from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select x.y as z, x.y z2, x.y from t x"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select 1 as one, 2 two, 3"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select (a + b) as s, (select 1) as sub from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select case when a then b end as c from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT a.id, b.name FROM schema_a.table_a a INNER JOIN schema_b.table_b b ON a.id = b.a_id"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT foo.bar AS \"Foo Bar\" FROM foo"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT user.name FROM user"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT public.users.id FROM public.users"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT sys.objects.name FROM sys.objects"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT information_schema.columns.column_name FROM information_schema.columns"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT t.order, t.group, t.select FROM t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT @var, @@version, #temp.col FROM #temp"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT :param, ?, %s, %(name)s, $1 FROM t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT a.b AS c, COUNT(DISTINCT d.e) AS f FROM g"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT e.name AS employee, m.name AS manager FROM emp e LEFT JOIN emp m ON e.mgr = m.id"
+ },
+ {
+  "area": "identifiers",
+  "sql": "WITH cte AS (SELECT a FROM t) SELECT cte.a FROM cte"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT ´a´.´b´ FROM ´t´"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT ünïcode.cölumn FROM ünïcode"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT t.a AS \"x.y\" FROM t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT \"a.b\".c FROM \"a.b\""
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT a.\"b.c\".d FROM t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT t.'a' FROM t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select x . y from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select x. y from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select x .y from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT p.name, p.price * 1.1 AS new_price FROM products p"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT tbl.col1 + tbl.col2 AS total FROM db.tbl"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT a FROM b.c.d.e"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select row_to_json(t.*) from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "select t.a desc from t"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT x AS y, z FROM a.b AS c"
+ },
+ {
+  "area": "identifiers",
+  "sql": "SELECT sch.t.a AS x FROM sch.t"
+ },
+ {
+  "area": "numbers",
+  "sql": "-- test_sql\nselect\n    l_discount\nfrom\n    lineitem\nwhere\n    l_discount between .03 and .06;"
+ },
+ {
+  "area": "numbers",
+  "sql": "-- test_sql\nselect\n    l_discount\nfrom\n    lineitem\nwhere\n    l_discount between 0.03 and 0.06;"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x BETWEEN .5 AND 1.5"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x BETWEEN -.5 AND .5"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x NOT BETWEEN .1 AND .9"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x > .5 AND y < .25 OR z = .125"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT .5"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT .5 AS half, .25 quarter"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT CASE WHEN x > .5 THEN .75 ELSE .25 END FROM t"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x IN (.1, .2, .3)"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT x * .5 FROM t"
+ },
+ {
+  "area": "numbers",
+  "sql": "UPDATE t SET a = .5 WHERE b = .25"
+ },
+ {
+  "area": "numbers",
+  "sql": "INSERT INTO t VALUES (.5, .25)"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT .5e3, .5E-3, 1.5e3"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT ROUND(x, 2) FROM t WHERE x BETWEEN .03 AND .06 ORDER BY x"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x BETWEEN .03 AND .06 AND y BETWEEN .1 AND .2"
+ },
+ {
+  "area": "numbers",
+  "sql": "select * from t where x between\n    .03\n  and\n    .06"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x BETWEEN SYMMETRIC .06 AND .03"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x BETWEEN .03 AND 0.06"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x BETWEEN 5 AND .06"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x = 1 OR .5 < y"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE a = 1 AND .5 = b"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE NOT .5 > x"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT x FROM t WHERE x BETWEEN .03 AND .06 GROUP BY x HAVING SUM(x) > .1"
+ },
+ {
+  "area": "numbers",
+  "sql": "select sum(l_extendedprice * l_discount) as revenue from lineitem where l_shipdate >= date '1994-01-01' and l_shipdate < date '1994-01-01' + interval '1' year and l_discount between .06 - 0.01 and .06 + 0.01 and l_quantity < 24;"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x BETWEEN.03 AND.06"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT CASE WHEN x THEN .5 END"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT a FROM t WHERE a > ALL (SELECT .5)"
+ },
+ {
+  "area": "numbers",
+  "sql": "CREATE TABLE t (a NUMERIC DEFAULT .5, b REAL DEFAULT -.25)"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT x FROM t WHERE x BETWEEN .03 AND .06;\nSELECT y FROM u WHERE y BETWEEN 0.1 AND 0.2;"
+ },
+ {
+  "area": "numbers",
+  "sql": "select max(.5), min(-.5) from t"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE a=.5"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE a<>.5 and b>=.25 and c<=.75"
+ },
+ {
+  "area": "numbers",
+  "sql": "select * from t where x between .03 and .06 or x between .5 and .7"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t LIMIT 10 OFFSET .5"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t ORDER BY .5"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1, 1.0, 1.5, -1, -1.5, 0.5, 10.25"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1e10, 1E10, 1.5e-3, -2.5E-10, 1e+10"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 0x1F, -0xff, X'1F', 0b101"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1."
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1.e5"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 123abc, 1_000_000"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT a1, t1.c2 FROM t1"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT schema . tbl . col FROM schema . tbl"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM sch .tbl"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM sch. tbl"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT tbl.col1, tbl .col2 FROM tbl"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT a.b FROM a WHERE a.b > 0.5"
+ },
+ {
+  "area": "numbers",
+  "sql": "BEGIN FOR i IN 1..10 LOOP NULL; END LOOP; END;"
+ },
+ {
+  "area": "numbers",
+  "sql": "BEGIN FOR i IN 1 .. 10 LOOP NULL; END LOOP; END;"
+ },
+ {
+  "area": "numbers",
+  "sql": "BEGIN FOR i IN lo..hi LOOP NULL; END LOOP; END;"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT '1.5', '.5', \".5\" FROM t"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT price*1.08 AS tax, qty/2.0, mod(a, 3) FROM t"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1 - -1, 2-1, 3 -1, a-1, a - 1, a -1 FROM t"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1+.5, 2*.25, 3/.5, 4-.5"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT (1.5), (.5), (-.5)"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT x FROM t WHERE x BETWEEN 1 AND 10"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT x FROM t WHERE x BETWEEN a AND b AND c = 1"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT x FROM t WHERE x BETWEEN t.a AND t.b"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT x FROM t WHERE x BETWEEN (SELECT min(y) FROM u) AND (SELECT max(y) FROM u)"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT x FROM t WHERE d BETWEEN DATE '2020-01-01' AND DATE '2020-12-31'"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE a = 1 AND b.c = 2 OR d.e = 3"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE a BETWEEN sch.lo AND sch.hi"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE a BETWEEN 0 AND sch .hi"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT CAST(1.5 AS DECIMAL(10, 2)), CAST(.5 AS NUMERIC)"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1::numeric, .5::float8, 2.5::int"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1 AS a, 2.5 b, -3 c"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t LIMIT 10 OFFSET 20"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT a FROM t WHERE a > 1.5E3 AND b < 2E-2"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1.5AS x"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1x, 1e, 1.5f FROM t"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1 . 2, 1.5.5, .."
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT version FROM t WHERE version = '1.2.3'"
+ },
+ {
+  "area": "numbers",
+  "sql": "INSERT INTO t VALUES (1.5, -2.25, 3e2, .5)"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 1 between 0 and 2"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT AVG(x) FILTER (WHERE x > .5) FROM t"
+ },
+ {
+  "area": "numbers",
+  "sql": "VALUES (.5), (.25)"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT a, .5 FROM t"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT t.1, t.2col FROM t"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT 00.50, 0., .0, -0.0"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE a BETWEEN 1 AND 2 AND b.x = .5"
+ },
+ {
+  "area": "numbers",
+  "sql": "SELECT * FROM t WHERE x BETWEEN 1e-3 AND 1e3"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( AS )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "(AS)"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( as )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "(\tAS\n)"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT ( AS ) FROM t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT ( AS ), ( AS ) FROM t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "(( AS ))"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT f( AS ) FROM t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT CAST( AS ) FROM t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( :: )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "(::)"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( := )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT x FROM ( AS ) t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( AS ) ;"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( AS ); ( AS );"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT * FROM t WHERE ( AS )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "INSERT INTO t VALUES ( AS )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( AS x )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( x AS )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "(x AS)"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( AS AS )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( AS ( AS ) )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT CASE WHEN ( AS ) THEN 1 END"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select   *   from   foo"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select\n\n*\nfrom\tfoo"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select * from foo where (a = 1)"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select * from foo where ( a = 1 )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select * from foo where (   a = 1   and   b = 2   )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select * from (  select a from b  ) as x"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( select 1 )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select f()"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select f( )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select f(  )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "()"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "(  \n  )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select count( * ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "insert into t ( a , b ) values ( 1 , 2 )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "insert into t (a,b)\nvalues\n(1,2),\n(3,4)"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select * from t where a in ( 1 , 2 , 3 )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select * from t where a in (\n  1,\n  2\n)"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select a\n     , b\n     , c\nfrom t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select a ,\n b ,\n c from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select cast( a as int ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( a + b ) * ( c - d ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select (((a))) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( ( a ) ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select * from t -- comment\nwhere a = 1"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select * from t /* c */ where a = 1"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( -- c\n a ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( a -- c\n ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( /* c */ a ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( a /* c */ ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select 'a   b' ,  \"c   d\"  from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select a   as   b   from   t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "create table t (\n  id int ,\n  name varchar( 10 )\n)"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "   select 1   "
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select 1 ;   select 2 ;  "
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT * FROM t WHERE EXISTS ( SELECT 1 FROM u WHERE u.a = t.a  )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select (a, b) = (1, 2) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select (a AS b) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select (select a as b from t) as c"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( null )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( t.a ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( a :: int ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( @v := 1 )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( x := 1 )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT a FROM t WHERE (a   =   1)   OR   (b   =   2)"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT\r\n  a\r\nFROM\r\n  t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select f(a,  g( b ,  c ) ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select a from t where b = any ( array[ 1 , 2 ] )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( case when a then b end ) from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select ( a ) as x , ( b ) y from t"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT ("
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT ( a"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "SELECT a )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": ") ("
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "( ( )"
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select x from t where ( a = 1 "
+ },
+ {
+  "area": "strip-whitespace",
+  "sql": "select (\n\n\n) from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "CASE 'a' := WHERE END SELECT GO # ->>"
+ },
+ {
+  "area": "aligned",
+  "sql": "CASE 'a' := WHERE END"
+ },
+ {
+  "area": "aligned",
+  "sql": "CASE WHERE END"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN a = 1 THEN 'x' WHERE b END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN a THEN b AS END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN a THEN b:: END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN a THEN b, END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN x WHERE y THEN 1 END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "CASE x := 1 END"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE a WHEN 1 THEN 2 WHERE END"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN x THEN y ELSE z WHERE w END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN a THEN b FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN a THEN b ELSE c FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "CASE"
+ },
+ {
+  "area": "aligned",
+  "sql": "END"
+ },
+ {
+  "area": "aligned",
+  "sql": "CASE WHEN END"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE CASE WHEN a THEN b END END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN a THEN b END END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT (CASE WHEN a THEN b) FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN a THEN (b END) FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN a THEN b END, CASE WHEN c THEN d WHERE e END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "UPDATE t SET a = CASE WHEN b THEN c WHERE d END"
+ },
+ {
+  "area": "aligned",
+  "sql": "CASE 'a' := WHERE END SELECT GO # ->>;\nSELECT 1;"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a, b as bb, c from table join (select a * 2 as a from new_table) other on table.a = other.a where c is true and b between 3 and 4 or d is 'blue' limit 10"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a, b, c from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select * from t where a = 1 and b = 2 or c = 3"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where b between 1 and 5 and c = 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where b between .03 and .06"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a, count(*) from t group by a having count(*) > 1 order by a desc limit 5"
+ },
+ {
+  "area": "aligned",
+  "sql": "select * from a left join b on a.id = b.id right outer join c on c.id = b.id cross join d natural join e"
+ },
+ {
+  "area": "aligned",
+  "sql": "select * from a inner join b on a.x = b.x and a.y = b.y"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t union select b from u union all select c from v"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t except select b from u"
+ },
+ {
+  "area": "aligned",
+  "sql": "insert into t (a, b) values (1, 2), (3, 4)"
+ },
+ {
+  "area": "aligned",
+  "sql": "update t set a = 1, b = 2 where c = 3"
+ },
+ {
+  "area": "aligned",
+  "sql": "delete from t where a in (select b from u where c = 1)"
+ },
+ {
+  "area": "aligned",
+  "sql": "select case when a = 1 then 'one' when a = 2 then 'two' else 'many' end as label from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select case a when 1 then 'x' when 22 then 'yy' end from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select case when a = 1 then 1 end from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select sum(case when a then 1 else 0 end) as n from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select case when a then case when b then 1 else 2 end else 3 end from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where case when b then c else d end = 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t order by case when b then 1 else 2 end"
+ },
+ {
+  "area": "aligned",
+  "sql": "select case when a between 1 and 2 then 1 end from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select case when a and b then 1 when c or d then 2 end from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select case -- comment\n when a then b end from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select case\n  when a = 1\n    then 'x'\n  else 'y'\nend from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select CASE WHEN a THEN b ELSE c END AS x, CASE WHEN d THEN e END y FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select * from (select a, case when b then c end as d from t) as s where s.d = 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where exists (select 1 from u where u.a = t.a)"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from (select a from (select a from t) x) y"
+ },
+ {
+  "area": "aligned",
+  "sql": "with cte as (select a from t where b = 1) select a from cte where a > 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a, row_number() over (partition by b order by c) as rn from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where b like '%x%' and c not in (1, 2, 3)"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where b is null or c is not null"
+ },
+ {
+  "area": "aligned",
+  "sql": "select distinct a from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t group by a, b order by a, b"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t limit 10 offset 5"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t1, t2 where t1.id = t2.id"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT A FROM T WHERE B = 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "Select a From t Where b = 1 And c = 2"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where b = 1;select c from u where d = 2;"
+ },
+ {
+  "area": "aligned",
+  "sql": "create table t as select a from u where b = 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "insert into t select a, b from u where c = 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t having sum(b) > 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where b between 1 and 2 and c between 3 and 4"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where (b = 1 or c = 2) and d = 3"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t join u using (id) where x = 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "select count(distinct a) from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where b in (select c from u where d between 1 and 2)"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a, (select max(b) from u where u.c = t.c) as mb from t"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT a FROM t WHERE b = 1 -- trailing\nAND c = 2"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t where c = 'and' and d = 'or'"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t full outer join u on t.x = u.x left outer join v on v.y = u.y"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN x > 0 THEN 1 END FROM t WHERE CASE WHEN y THEN 1 ELSE 0 END = 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a from t order by b desc nulls last, c asc"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT * FROM t WHERE a BETWEEN 1 AND 10 OR b BETWEEN 20 AND 30"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT a FROM t WHERE b = 1 UNION SELECT c FROM u WHERE d = 2"
+ },
+ {
+  "area": "aligned",
+  "sql": "select case when a then 'x' end, case when b then 'yy' else 'z' end from t where c = 1"
+ },
+ {
+  "area": "aligned",
+  "sql": "SELECT CASE WHEN a = 1 THEN 'x' /* c */ ELSE 'y' END FROM t"
+ },
+ {
+  "area": "aligned",
+  "sql": "select a, case when b = 1 then 2 end c, d from t group by a, c, d"
+ },
+ {
+  "area": "general",
+  "sql": ""
+ },
+ {
+  "area": "general",
+  "sql": "\n\n"
+ },
+ {
+  "area": "general",
+  "sql": "-- only a comment"
+ },
+ {
+  "area": "general",
+  "sql": "/* only a block comment */"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT 1 # hash comment\nFROM t"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT /*+ INDEX(t idx) */ a FROM t"
+ },
+ {
+  "area": "general",
+  "sql": "--+ hint\nSELECT 1"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT (a FROM t"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a) FROM t"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT ((a) FROM t"
+ },
+ {
+  "area": "general",
+  "sql": "((("
+ },
+ {
+  "area": "general",
+  "sql": ")))"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a,, b FROM t"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT , a FROM t"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a, FROM t"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a, b, FROM t WHERE c,"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a FROM"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT * FROM t WHERE"
+ },
+ {
+  "area": "general",
+  "sql": "INSERT INTO t VALUES ("
+ },
+ {
+  "area": "general",
+  "sql": "UPDATE t SET"
+ },
+ {
+  "area": "general",
+  "sql": "CREATE TABLE t ("
+ },
+ {
+  "area": "general",
+  "sql": "SELECT 'unterminated"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT \"unterminated"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT /* unterminated"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a FROM t WHERE b BETWEEN"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a FROM t WHERE b BETWEEN 1 AND"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a FROM t WHERE b = ~~ 1"
+ },
+ {
+  "area": "general",
+  "sql": "\\dt"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT 1 \\gset"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT 名前 FROM テーブル WHERE 名前 = '太郎'"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT '😀' AS emoji"
+ },
+ {
+  "area": "general",
+  "sql": "select * from foo where bar = 'it''s' and baz = 'a\\'b'"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, c29, c30, c31, c32, c33, c34, c35, c36, c37, c38, c39, c40, c41, c42, c43, c44, c45, c46, c47, c48, c49, c50, c51, c52, c53, c54, c55, c56, c57, c58, c59 FROM t"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT ((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a FROM t\r\nWHERE b = 1\rAND c = 2\n"
+ },
+ {
+  "area": "general",
+  "sql": "CREATE MATERIALIZED VIEW mv AS SELECT a FROM t WHERE b BETWEEN .1 AND .2;\nALTER TABLE t ROW_FORMAT=DYNAMIC;\nBEGIN\n  IF 1 THEN SELECT db1.t1.c1 FROM db1.t1; END IF;\nEND;\nSELECT ( AS );"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT CASE WHEN a BETWEEN .1 AND .2 THEN db.t.c END AS x FROM db.t"
+ },
+ {
+  "area": "general",
+  "sql": "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 10) SELECT n FROM r"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a FROM t WHERE b = 1 GROUP BY a HAVING COUNT(*) > 1 ORDER BY a LIMIT 1;\nINSERT INTO u SELECT * FROM t;\nDELETE FROM t;\nDROP TABLE t;"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a FROM t WHERE b IN (SELECT c FROM u WHERE d IN (SELECT e FROM v WHERE f = 1))"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT x FROM t WHERE y = $$a;b$$; SELECT 2;"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT 1 FROM t WHERE a = :a AND b = :b_2 AND c = ?"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT * FROM t PIVOT (SUM(v) FOR k IN ('a', 'b')) p"
+ },
+ {
+  "area": "general",
+  "sql": "END; BEGIN; END IF; CASE; (; );"
+ },
+ {
+  "area": "general",
+  "sql": "SELECT a FROM t WHERE a = 1 AND"
+ }
+]

@@ -64,11 +64,14 @@
     ("With real agents" . "本物のエージェントで")
     ("What is new" . "何が新しいか")
     ("Against VS Code, on six issues" . "VS Code との比べ（6 件の課題）")
+    ("Against VS Code, on 7 real issues" . "VS Code との比べ（実際の 7 件）")
+    ("The kiai command" . "kiai コマンド")
     ("Releases" . "リリース")
     ("<em>kiAI Emacs %s is out</em>, get it <a href=\"%s\">here</a>!"
      . "<em>kiAI Emacs %s</em> が出ました。入手は<a href=\"%s\">こちら</a>。")
     ("A new Emacs for the age of AI." . "AI 時代の新しい Emacs。")
-    ("Give it many tasks: it runs the agents, checks their work, and merges it." . "たくさんの仕事を渡せば、エージェントを動かし、確かめて、マージまで進めます。")
+    ("Hand it your open issues: you get back merged pull requests, each tested by kiAI and checked by another AI first."
+     . "開いている issue を渡すと、kiAI が試験し、別の AI が確かめてから、マージしたプルリクエストが返ってきます。")
     ("With GNU Emacs 30 and Git." . "GNU Emacs 30 と Git が要ります。")
     ("New to kiAI?" . "kiAI は初めて？")
     ("→ Read the cheatsheet!" . "→ チートシートを読む！")
@@ -200,7 +203,11 @@
     ("kiai mem" "Record, search, brief or list the project memory." "プロジェクトの記憶に記録する・探す・まとめる・一覧する")
     ("kiai auto \"" "Take GOAL to a merged pull request: issue, work, checks and fixes, commit, pull request, judge, merge."
      "目標を、マージされたプルリクエストまで進める：issue・作業・確認と直し・コミット・プルリクエスト・判定・マージ")
+    ("kiai auto [" "Take on every open issue: the work, kiAI's run of the tests, a check by another agent, a judgment, the merge."
+     "開いている issue を全部引き受ける：作業・kiAI の試験・別のエージェントの確認・判定・マージ")
     ("kiai auto list" "List, read or stop autopilot runs." "自動運転を一覧する・記録を見る・止める")
+    ("kiai journal" "Write the journal without recording it (--dry-run), or list the entries."
+     "記録を書くだけで残さない（--dry-run）・これまでの記録を一覧する")
     ("kiai review N" "Review pull request N and post the review on it." "プルリクエスト N をレビューし、そこに載せる")
     ("kiai review list" "List the reviews." "レビューの一覧")
     ("kiai brain" "Search your own notes (:brain in config.eld), read only." "自分のノート（config.eld の :brain）を探す。読むだけ")
@@ -211,8 +218,12 @@
     ("kiai wait" "Wait until a task finishes, is done, or waits for an answer; for scripts."
      "タスクが終わる・済む・答えを待つまで待つ（スクリプト用）")
     ("kiai watch" "Stream the kernel's events." "カーネルの出来事を流す")
-    ("kiai call" "Send a raw request to the kernel." "カーネルにそのまま要求を送る"))
-  "What each line of `kiai-cli--help' does: (PREFIX ENGLISH JAPANESE).")
+    ("kiai call" "Send a raw request to the kernel." "カーネルにそのまま要求を送る")
+    ;; Last: every line begins with it.
+    ("kiai" "Write the journal: what happened since last time, on the issue \"kiAI journal\" or in the project memory."
+     "記録を書く：前回からあったことを、issue「kiAI journal」かプロジェクトの記憶に残す"))
+  "What each line of `kiai-cli--help' does: (PREFIX ENGLISH JAPANESE).
+The first row whose PREFIX a line begins with describes it.")
 
 ;;;; HTML
 
@@ -501,7 +512,7 @@ version, the links, a header, the body in bands, and a dark footer."
     (concat
      (format "<div class=\"logo\"><img class=\"app-icon\" src=\"%skiai-icon.png\" alt=\"\" width=\"128\" height=\"128\"><h1>kiAI Emacs</h1></div>\n" up)
      (format "<h2>%s</h2>\n" (kiai-site--t "A new Emacs for the age of AI."))
-     (format "<p>%s</p>\n" (kiai-site--t "Give it many tasks: it runs the agents, checks their work, and merges it."))
+     (format "<p>%s</p>\n" (kiai-site--t "Hand it your open issues: you get back merged pull requests, each tested by kiAI and checked by another AI first."))
      "<div class=\"download-btns\">"
      (mapconcat (lambda (os) (format "<a href=\"%s#%s\">&darr; %s</a>" dl (car os) (cdr os)))
                 '(("macos" . "macOS") ("gnu-linux" . "GNU/Linux") ("ms-windows" . "MS-Windows")) "")
@@ -549,16 +560,19 @@ version, the links, a header, the body in bands, and a dark footer."
          (readme (kiai-site--read (if en "README.md" "README.ja.md")))
          (refs (kiai-site--refs readme))
          (up (if en "" "../"))
-         (intro (if en (kiai-site--section readme "Introduction")
-                  (kiai-site--between readme "](docs/screenshot.png)\n" "\n## ")))
+         (intro (kiai-site--section readme (if en "Introduction" "kiAI Emacs について")))
+         (command (kiai-site--section readme (if en "The kiai command" "kiai コマンド")))
          (features (if en (kiai-site--section readme "Features")
                      (kiai-site--section readme "できること")))
          (new (kiai-site--section readme (if en "What is new" "何が新しいか")))
          (backlog-id (if en "against-vs-code-on-six-issues" "vs-code-との比べ6-件の課題"))
+         (bench-id (if en "against-vs-code-on-7-real-issues" "vs-code-との比べ実際の-7-件"))
+         (command-id (if en "the-kiai-command" "kiai-コマンド"))
          (compared-id (if en "compared-with-other-editors" "他のエディタとの比べ"))
          (real-id (if en "with-real-agents" "本物のエージェントで"))
          ;; What is new points at the measurements, further down this page.
-         (kiai-site--anchors (list backlog-id compared-id real-id))
+         (kiai-site--anchors (list command-id bench-id backlog-id compared-id real-id))
+         (bench (kiai-site--section readme (if en "Against VS Code, on 7 real issues" "VS Code との比べ（実際の 7 件）")))
          (backlog (kiai-site--section readme (if en "Against VS Code, on six issues" "VS Code との比べ（6 件の課題）")))
          (compared (kiai-site--section readme (if en "Compared with other editors" "他のエディタとの比べ")))
          (real (kiai-site--section readme (if en "With real agents" "本物のエージェントで"))))
@@ -572,8 +586,10 @@ version, the links, a header, the body in bands, and a dark footer."
              (kiai-site--t "Two pages to print: the keys and commands, with pictures of how kiAI works.")
              (kiai-site--sheet-pictures up))
      "<div class=\"content\"><div class=\"container\">\n"
+     (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" command-id (kiai-site--t "The kiai command") (kiai-site--md command refs))
      (format "<section class=\"intro\">\n<h2>%s</h2>\n%s\n</section>\n" (kiai-site--t "Introduction") (kiai-site--md intro refs))
      (format "<section class=\"list\">\n<h2>%s</h2>\n%s\n</section>\n" (kiai-site--t "Features") (kiai-site--md features refs))
+     (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" bench-id (kiai-site--t "Against VS Code, on 7 real issues") (kiai-site--md bench refs))
      (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" backlog-id (kiai-site--t "Against VS Code, on six issues") (kiai-site--md backlog refs))
      (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" compared-id (kiai-site--t "Compared with other editors") (kiai-site--md compared refs))
      (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" real-id (kiai-site--t "With real agents") (kiai-site--md real refs))

@@ -49,6 +49,18 @@
   (should (equal (kiai-autopilot-type "refactor(cli): split the parser") "refactor"))
   (should (equal (kiai-autopilot-type "README の誤りを直す") "docs"))
   (should (equal (kiai-autopilot-type "集計のバグを直す") "fix"))
+  ;; Real issues (sqlparse): the title says the type, though the body of
+  ;; a bug report names the docs or the tests.
+  (should (equal (kiai-autopilot-type "parse/split methods break BEGIN...END blocks\n\nThe docs state that ...")
+                 "fix"))
+  (should (equal (kiai-autopilot-type "get_real_name can't get name of column\n\nSee the tests in ...") "fix"))
+  (should (equal (kiai-autopilot-type "reindent_aligned=True raises ValueError on CASE") "fix"))
+  (should (equal (kiai-autopilot-type "Keywords in views\n\n**Describe the bug**\nThe docs say ...") "fix"))
+  (should (equal (kiai-autopilot-type "Export to CSV\n\nThe docs should mention it.") "feat"))
+  ;; Labels come before the words of the title.
+  (should (equal (kiai-autopilot-type "Explain the CSV export" '("documentation")) "docs"))
+  (should (equal (kiai-autopilot-type "Explain the CSV export" '("Bug")) "fix"))
+  (should (equal (kiai-autopilot-type "docs: explain claims" '("bug")) "docs"))
   (should (equal (kiai-autopilot-subject "feat" "Add a stopword filter.") "feat: add a stopword filter"))
   (should (equal (kiai-autopilot-subject "fix" "fix: API keys leak") "fix: API keys leak"))
   (let ((s (kiai-autopilot-subject "feat" "Add a filter that drops the most common English words before counting them")))
@@ -181,7 +193,16 @@ squash merge that deletes the branch."
                     (should (string-search "kiAI ran the project's tests (`cat hello.txt`) on it: they pass." judge)))
                   ;; The check is told the tests passed.
                   (should (string-search "they pass. You need not run them again"
-                                         (plist-get (seq-elt tasks 3) :prompt))))
+                                         (plist-get (seq-elt tasks 3) :prompt)))
+                  ;; The check after the fix is told what the work was
+                  ;; sent back for, and to fail it only for that; the
+                  ;; first check is not.
+                  (let ((first (plist-get (seq-elt tasks 1) :prompt))
+                        (again (plist-get (seq-elt tasks 3) :prompt)))
+                    (should-not (string-search "sent back before" first))
+                    (should (string-search "This work was sent back before" again))
+                    (should (string-search "hello.txt is not fixed yet" again))
+                    (should (string-search "hello.txt does not say it was judged" again))))
                 ;; GitHub: two issues, a pull request that closes both, the
                 ;; reviews of the check and the judge that let it through, a
                 ;; squash merge.
@@ -333,6 +354,10 @@ copy is judged and merged into main."
                                                     (string-suffix-p "it passed the check first" l)))
                                    log))
                   (should-not (cl-some (lambda (l) (string-prefix-p "Both attempts passed" l)) log))
+                  ;; The rounds of the work kept are its own; :fixes
+                  ;; counts those of both attempts, for the journal.
+                  (should (= (plist-get run :round) 0))
+                  (should (>= (plist-get run :fixes) 1))
                   (should (string-prefix-p "Merged into main" (car (last log)))))
                 (let* ((tasks (append (plist-get (kiai-rpc socket "state") :tasks) nil))
                        (first (seq-find (lambda (x) (equal (plist-get x :agent) "local")) tasks))
@@ -453,7 +478,7 @@ The person's checkout is never left half merged."
                   (while (member (plist-get (setq run (funcall get id)) :status) '("running"))
                     (pcase (list (plist-get run :step) moved (plist-get run :behind))
                       ('("check" nil 0) (funcall to-main "hi from main\n") (setq moved 1))
-                      ('("check" 1 1) (funcall to-main "hi from main\nbye from main, changed\n") (setq moved 2)))
+                      ('("check" 1 1) (funcall to-main "hi from main, changed\n") (setq moved 2)))
                     (sleep-for 0.05)))
                 (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log))))
                   (unless (equal (plist-get run :status) "done")
@@ -623,6 +648,28 @@ issue; the fix passes them, is checked and judged, and merged."
                       '("I1")))
        (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello"))))))
 
+(ert-deftest kiai-autopilot-records-smaller-points-for-later ()
+  "The check passes the work and lists a smaller point: the work is
+merged at once, with no round of fixes, and the point becomes an issue
+of its own, which `kiai auto' takes on later."
+  (kiai-autopilot-test--run
+   "followup-check: add hello" '(:agents ("local" "checker"))
+   nil
+   (lambda (run socket repo)
+     (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log)))
+           (issues (kiai-rpc socket "memory.list" (list :kind "issue"))))
+       (should (equal (plist-get run :status) "done"))
+       (should (= 0 (plist-get run :round)))
+       (should (equal (plist-get run :follow_up) "I2"))
+       (should (member "Smaller points, for later: I2" log))
+       (should (equal (sort (mapcar (lambda (r) (list (plist-get r :id) (plist-get r :status))) issues)
+                            (lambda (a b) (string< (car a) (car b))))
+                      '(("I1" "resolved") ("I2" "open"))))
+       (let ((body (plist-get (kiai-rpc socket "memory.get" (list :id "I2")) :body)))
+         (should (string-search "- say who hello.txt greets" body))
+         (should-not (string-search "- none" body)))
+       (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello"))))))
+
 (ert-deftest kiai-autopilot-tests-work-joined-with-work-merged-meanwhile ()
   "Other work reaches main while the work is checked, and joins it
 without a conflict, but the two fail the tests together: kiAI brings
@@ -646,6 +693,127 @@ merges it only once the tests pass with both."
                         "hello.txt must say joined"))))
      ;; Python, not a shell: the test command runs in cmd.exe on MS-Windows.
      "python3 -c \"import os, sys; t = open('hello.txt').read(); sys.exit(0 if 'joined' in t or not os.path.exists('rule.txt') else 1)\"")))
+
+;; Conflicts where both sides only added lines
+
+(defun kiai-autopilot-test--conflict (ours theirs &optional new)
+  "A repository merging THEIRS into OURS, the texts of f.txt, with diff3.
+The base has f.txt as \"a\\nb\\n\", or with NEW, no f.txt.  Return its root."
+  (let ((dir (kiai-autopilot-test--repo)))
+    (unless new
+      (with-temp-file (expand-file-name "f.txt" dir) (insert "a\nb\n"))
+      (kiai-kernel--git dir "add" "f.txt")
+      (kiai-kernel--git dir "commit" "-qm" "base"))
+    (kiai-kernel--git dir "checkout" "-q" "-b" "other")
+    (with-temp-file (expand-file-name "f.txt" dir) (insert theirs))
+    (kiai-kernel--git dir "add" "f.txt")
+    (kiai-kernel--git dir "commit" "-qm" "theirs")
+    (kiai-kernel--git dir "checkout" "-q" "main")
+    (with-temp-file (expand-file-name "f.txt" dir) (insert ours))
+    (kiai-kernel--git dir "add" "f.txt")
+    (kiai-kernel--git dir "commit" "-qm" "ours")
+    (should-not (kiai-kernel--ok (kiai-kernel--git dir "-c" "merge.conflictStyle=diff3" "merge" "--no-edit" "other")))
+    dir))
+
+(ert-deftest kiai-autopilot-joins-lines-that-both-sides-added ()
+  "Both sides added lines at the same place: both are kept, this side's
+first, and a heading both added once.  Where a side changed a line,
+or both created the file, nothing is joined and the file is left as
+git wrote it."
+  (let* ((read (lambda (dir) (with-temp-buffer (insert-file-contents (expand-file-name "f.txt" dir))
+                                               (buffer-string))))
+         (dir (kiai-autopilot-test--conflict "a\nmine\nb\n" "a\ntheirs\nmore\nb\n")))
+    (should (kiai-autopilot-join-additions dir '("f.txt")))
+    (should (equal (funcall read dir) "a\nmine\ntheirs\nmore\nb\n"))
+    ;; Tests added at the end of the file, which begin alike: each is kept whole.
+    (setq dir (kiai-autopilot-test--conflict "a\nb\n@case([\n  1])\ndef f():\n  pass\n"
+                                             "a\nb\n@case([\n  2])\ndef g():\n  pass\n"))
+    (should (kiai-autopilot-join-additions dir '("f.txt")))
+    (should (equal (funcall read dir)
+                   "a\nb\n@case([\n  1])\ndef f():\n  pass\n@case([\n  2])\ndef g():\n  pass\n"))
+    ;; The same heading, and an entry under it, on each side: one heading.
+    (setq dir (kiai-autopilot-test--conflict "News\n----\n\n* mine\n\na\nb\n" "News\n----\n\n* theirs\n\na\nb\n"))
+    (should (kiai-autopilot-join-additions dir '("f.txt")))
+    (should (equal (funcall read dir) "News\n----\n\n* mine\n\n* theirs\n\na\nb\n"))
+    ;; A line changed on both sides.
+    (setq dir (kiai-autopilot-test--conflict "a\nmine\n" "a\ntheirs\n"))
+    (let ((before (funcall read dir)))
+      (should-not (kiai-autopilot-join-additions dir '("f.txt")))
+      (should (equal (funcall read dir) before)))
+    ;; Both created the file.
+    (setq dir (kiai-autopilot-test--conflict "mine\n" "theirs\n" t))
+    (let ((before (funcall read dir)))
+      (should (string-search "|||||||" before))
+      (should-not (kiai-autopilot-join-additions dir '("f.txt")))
+      (should (equal (funcall read dir) before)))))
+
+(ert-deftest kiai-autopilot-keeps-what-both-added-without-a-new-check ()
+  "Other work reaches main during the check and adds a line where the
+run's work added one.  kiAI keeps both lines, as git does with a clean
+merge: the tests run, and the work is merged with no resolver, no
+second check and no second judgment."
+  (let (moved)
+    (kiai-autopilot-test--run
+     "added-check: add hello" '(:agents ("local" "checker") :remix "off")
+     (lambda (run to-main)
+       (when (and (not moved) (equal (plist-get run :step) "check"))
+         (funcall to-main "one\nfrom main\n" "a.txt")
+         (setq moved t)))
+     (lambda (run socket repo)
+       (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log)))
+             (tasks (append (plist-get (kiai-rpc socket "state") :tasks) nil)))
+         (unless (equal (plist-get run :status) "done")
+           (dolist (l log) (message "run log: %s" l)))
+         (should moved)
+         (should (equal (plist-get run :status) "done"))
+         (should (member "Kept the lines that this work and main both added (a.txt)" log))
+         (should-not (seq-some (lambda (l) (string-prefix-p "The work conflicts with" l)) log))
+         (should (equal (mapcar (lambda (x) (plist-get x :role)) tasks) '("implementer" "verifier" "judge")))
+         (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:a.txt")) "one\nfrom the work\nfrom main"))
+         (should (string-prefix-p "Merged into main" (car (last log))))
+         (should (string-empty-p (kiai-kernel--out (kiai-kernel--git repo "status" "--porcelain")))))))))
+
+;; Agents that hit the limit of their plan
+
+(ert-deftest kiai-autopilot-reads-when-a-limit-ends ()
+  "The time a usage limit ends, from the error of the agent."
+  (let* ((now (float-time (encode-time (list 0 30 16 23 12 2026 nil -1 nil))))
+         (at (lambda (h m &optional day)
+               (float-time (encode-time (list 0 m h (or day 23) 12 2026 nil -1 nil))))))
+    (should (equal (kiai-autopilot-limit-until
+                    "Codex: You\u2019ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 7:05 PM." now)
+                   (funcall at 19 5)))
+    (should (equal (kiai-autopilot-limit-until "You've hit your limit \u00b7 resets 3am (Asia/Tokyo)" now)
+                   (funcall at 3 0 24)))
+    (should (equal (kiai-autopilot-limit-until "Claude AI usage limit reached|1798000000" (- 1798000000 600.0))
+                   1798000000.0))
+    (should (equal (kiai-autopilot-limit-until "Rate limit exceeded" now) (+ now 3600)))
+    (should-not (kiai-autopilot-limit-until "Local model: Loading model" now))
+    (should-not (kiai-autopilot-limit-until nil now))))
+
+(ert-deftest kiai-autopilot-checks-again-when-an-agent-hits-its-limit ()
+  "The agent that checks the work hits its usage limit: it rests until
+the time it names, another agent checks the work, and the run is
+merged with no person."
+  (clrhash kiai-autopilot--resting)
+  (unwind-protect
+      (kiai-autopilot-test--run
+       "limit-check: add hello" '(:agents ("checker" "local") :remix "off")
+       nil
+       (lambda (run socket repo)
+         (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log)))
+               (tasks (append (plist-get (kiai-rpc socket "state") :tasks) nil)))
+           (unless (equal (plist-get run :status) "done")
+             (dolist (l log) (message "run log: %s" l)))
+           (should (equal (plist-get run :status) "done"))
+           (should (seq-some (lambda (l) (string-match-p "\\`checker hit its usage limit and rests until 19:05; checking again\\'" l))
+                             log))
+           (let ((checks (seq-filter (lambda (x) (equal (plist-get x :role) "verifier")) tasks)))
+             (should (equal (mapcar (lambda (x) (list (plist-get x :agent) (plist-get x :status))) checks)
+                            '(("checker" "failed") ("local" "done")))))
+           (should (string-prefix-p "Merged into main" (car (last log))))
+           (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello")))))
+    (clrhash kiai-autopilot--resting)))
 
 (ert-deftest kiai-autopilot-leaves-the-merge-to-a-person ()
   "With :merge \"human\" there is no judge: the work that passes its check

@@ -37,6 +37,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'seq)
 (require 'subr-x)
 (require 'kiai-i18n)
 
@@ -224,16 +225,37 @@ PROPS go to `make-network-process' (:filter, :sentinel, :coding...)."
                                        "\n"))
         p))))
 
+(defvar kiai-start-path nil
+  "PATH as the kernel was started with it, before kiAI added to it.
+A kernel started from a terminal has the terminal's, with a virtual
+environment the person activated there, say; one started by the app
+has the short PATH of the system.  See `kiai-shell-args'.")
+
+(defun kiai-start-path-first ()
+  "The folders of `kiai-start-path' that a login shell is to search first.
+All but those of the system itself (/usr/bin, /bin, /usr/sbin, /sbin)."
+  (when (stringp kiai-start-path)
+    (seq-remove (lambda (d) (member (directory-file-name d) '("/usr/bin" "/bin" "/usr/sbin" "/sbin")))
+                (split-string kiai-start-path path-separator t))))
+
 (defun kiai-shell-args (command &optional login)
   "The program and arguments that run the shell COMMAND.
 With LOGIN, in a login shell, which sets PATH as a terminal does: zsh
-on macOS, bash (or sh) on GNU/Linux.  On MS-Windows, `shell-file-name'."
+on macOS, bash (or sh) on GNU/Linux.  The folders the kernel's own PATH
+had when it started come first (`kiai-start-path-first'): a login shell
+would otherwise leave out a virtual environment activated in the
+terminal that started the kernel.  On MS-Windows, `shell-file-name'."
   (cond ((eq system-type 'windows-nt) (list shell-file-name shell-command-switch command))
         ((not login) (list "/bin/sh" "-c" command))
-        (t (list (cond ((and (eq system-type 'darwin) (file-executable-p "/bin/zsh")) "/bin/zsh")
-                       ((executable-find "bash"))
-                       (t "/bin/sh"))
-                 "-lc" command))))
+        (t (let ((first (kiai-start-path-first)))
+             (list (cond ((and (eq system-type 'darwin) (file-executable-p "/bin/zsh")) "/bin/zsh")
+                         ((executable-find "bash"))
+                         (t "/bin/sh"))
+                   "-lc"
+                   (if first
+                       (format "PATH=%s:\"$PATH\"; export PATH; %s"
+                               (shell-quote-argument (string-join first path-separator)) command)
+                     command))))))
 
 (defun kiai--w32-quote (arg)
   "ARG quoted for a command line of MS-Windows, as its C runtime reads it."

@@ -114,6 +114,36 @@ and a claim made by a task ends with it."
     (let ((kiai-kernel--config (funcall cfg '(:verify "nobody"))))
       (should-not (kiai-team-verifier)))))
 
+(ert-deftest kiai-team-checks-stop-only-what-blocks ()
+  "A check fails work only for what should stop its merge, and lists
+smaller points after FOLLOW-UP:, which kiAI records for later; with
+:follow-ups :false, any problem fails the work, as before."
+  (let ((kiai-kernel--config '(:test "make check")))
+    (should (string-search "FAIL only for a problem that should stop the merge" (kiai-team-role-text "abc")))
+    (should (string-search "`FOLLOW-UP:`" (kiai-team-role-text "abc"))))
+  (let ((kiai-kernel--config '(:follow-ups :false)))
+    (should-not (string-search "FOLLOW-UP" (kiai-team-role-text "abc")))
+    (should (string-search "with FAIL, give each problem" (kiai-team-role-text "abc"))))
+  (should (equal (kiai-team-follow-ups "VERDICT: PASS\nGood.\n\nFOLLOW-UP:\n- name the constant\n2. test empty input\n\nThat is all.")
+                 '("name the constant" "test empty input")))
+  (should (equal (kiai-team-follow-ups "VERDICT: PASS\n**FOLLOW-UPS:** split the long function") '("split the long function")))
+  (should-not (kiai-team-follow-ups "VERDICT: PASS\nFOLLOW-UP: none"))
+  (should-not (kiai-team-follow-ups "VERDICT: FAIL\n- a bug"))
+  (should-not (kiai-team-follow-ups nil))
+  (kiai-team-test--with-kernel
+      (list (list :id "t1" :title "Add hello" :role "implementer" :agent "codex" :status "done")
+            (list :id "t2" :title "Verify: Add hello" :role "verifier" :agent "claude" :status "done"
+                  :parent "t1" :base "abc123"
+                  :summary "VERDICT: PASS\nhello.txt is there.\n\nFOLLOW-UP:\n- say who it greets"))
+    (progn
+      (kiai-team-check-ended "t2")
+      (should (equal (plist-get (kiai-kernel--task "t1") :check) "pass"))
+      (let ((issues (kiai-kernel-memory-list "issue")))
+        (should (= 1 (length issues)))
+        (should (equal (plist-get (car issues) :title) "Follow-ups from t1"))
+        (should (string-search "- say who it greets" (plist-get (car issues) :body)))
+        (should (string-search kiai-team-follow-up-mark (plist-get (car issues) :body)))))))
+
 (ert-deftest kiai-team-checks-record-nothing ()
   "A check cannot record, whatever agent runs it; `task_get' on a check
 says whose work it checks; a failed check is recorded once by kiAI,
