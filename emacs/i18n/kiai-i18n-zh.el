@@ -359,6 +359,8 @@
  ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
+ ;;   with :grow \"~/Notes/kiAI\" in :brain, kiAI appends what it learned to that folder, and only there
+ ;; :lessons (:learn t :give 3 :writer \"local\")  ; lessons from what checks sent back: learn them, how many an implementer gets, who words them (off: the check's words)
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -374,6 +376,8 @@
  ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: 由谁决定合并（ai 或 human），修正轮数，由哪个代理重混一再未通过检查的工作（代理名、auto 或 off）
  ;; :review (:watch nil :every 10)  ; t：每 10 分钟审查 GitHub 上新的拉取请求
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 你自己的笔记（只读），以及可以读取它们的智能体
+ ;;   在 :brain 中加入 :grow \"~/Notes/kiAI\" 后，kiAI 会把学到的内容追加到该文件夹，且只写在那里
+ ;; :lessons (:learn t :give 3 :writer \"local\")  ; 从检查退回的内容中得到的经验: 是否学习、交给实现者的条数、由谁写成一句话（off: 保留检查的原话）
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 由你决定 / allow: 总是允许
  ;;                   :mode \"acceptEdits\"))   ; ACP 会话模式
@@ -1139,7 +1143,25 @@
  "Agent shell"
  "智能体 Shell"
  "One short line per action: a task for an agent, an issue for the autopilot, a search"
- "一行一个操作：给智能体的任务、交给自动驾驶的 issue、搜索")
+ "一行一个操作：给智能体的任务、交给自动驾驶的 issue、搜索"
+
+ "Lesson"
+ "经验"
+
+ "Lessons for kiAI's agents on every project: one a line, as - lesson"
+ "在所有项目中告诉 kiAI 智能体的经验：每行一条，写成 - 经验"
+
+ "kiAI lessons, %s"
+ "kiAI 经验（%s）"
+
+ "Learned a lesson from what was sent back: %s"
+ "已从被退回的内容中记录经验：%s"
+
+ "Lesson: "
+ "经验："
+
+ "Lesson for all your projects: "
+ "适用于你所有项目的经验：")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

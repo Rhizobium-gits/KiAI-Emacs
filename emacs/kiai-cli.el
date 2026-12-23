@@ -77,6 +77,8 @@ USAGE
   kiai send ID \"TEXT\" | start ID | cancel ID | rm ID
   kiai log ID | diff ID | adopt ID
   kiai mem add KIND \"TITLE\" [\"BODY\"] | mem search \"Q\" | mem brief | mem list [KIND]
+  kiai lesson \"TEXT\" [--all]          teach kiAI a lesson: the agents that work on this project are told it (--all: on all your projects)
+  kiai lesson list | lesson drop ID
   kiai review N [--agent A]           review pull request N and post the review on it
   kiai review list
   kiai brain \"QUERY\" [--limit N]      search your own notes (:brain in config.eld), read only
@@ -115,7 +117,7 @@ with: a text that begins with a hyphen is given that way."
                          ((and (string-prefix-p "-" a) (= (length a) 2)) (substring a 1)))))
         (cond ((null name) (push a kiai-cli--pos))
               ((string-empty-p name) (setq rest t))
-              ((or (member name '("init" "draft" "json" "h" "help" "t" "terminal" "version" "wait" "dry-run"))
+              ((or (member name '("init" "draft" "json" "h" "help" "t" "terminal" "version" "wait" "dry-run" "all"))
                    (null args))
                (push (cons name "1") kiai-cli--flags))
               (t (push (cons name (pop args)) kiai-cli--flags))))))
@@ -365,6 +367,40 @@ With DRY, it is written but not recorded."
       ("writing" (kiai-cli--die "the journal is still being written (`kiai journal list')"))
       (_ (kiai-cli--die "could not record the journal: %s" (kiai-cli--s e :error))))))
 
+(defun kiai-cli--lesson (socket what &optional arg all)
+  "Do `kiai lesson' with the kernel at SOCKET; return what to print.
+WHAT is \"list\", \"drop\" with the id ARG, or the text of a lesson to
+teach: to this project, or with ALL to every project of yours."
+  (pcase what
+    ("list"
+     (let* ((l (kiai-rpc socket "lesson.list"))
+            (own (append (plist-get l :own) nil))
+            (project (append (plist-get l :project) nil)))
+       (if (and (null own) (null project))
+           "No lessons yet. Teach one with `kiai lesson \"TEXT\"'."
+         (string-join
+          (append
+           (mapcar (lambda (x) (format "%-4s %-10s %s" (plist-get x :id) "you, all" (plist-get x :text))) own)
+           (mapcar (lambda (r)
+                     (let ((author (kiai-cli--s r :author)))
+                       (format "%-4s %-10s %s%s" (plist-get r :id)
+                               ;; Who taught it, or the run it was learned in.
+                               (if (string-match "\\`kiAI (\\(.*\\))\\'" author) (match-string 1 author) author)
+                               (plist-get r :title)
+                               (if (equal (plist-get r :status) "active") ""
+                                 (format "  (%s)" (plist-get r :status))))))
+                   project))
+          "\n"))))
+    ("drop"
+     (when (string-empty-p (or arg "")) (kiai-cli--die "usage: kiai lesson drop ID"))
+     (let ((r (kiai-rpc socket "lesson.drop" (list :id arg))))
+       (format "dropped %s: %s" (plist-get r :id) (or (plist-get r :title) (plist-get r :text)))))
+    ("" (kiai-cli--die "usage: kiai lesson \"TEXT\" [--all] | lesson list | lesson drop ID"))
+    (text
+     (let ((r (kiai-rpc socket "lesson.add" (list :text text :all (if all t :false)))))
+       (format "%s %s%s" (plist-get r :id) (or (plist-get r :title) (plist-get r :text))
+               (if all "  (for all your projects)" ""))))))
+
 (defun kiai-cli--wait-runs (up ids)
   "Wait until the autopilot runs IDS of the project UP have ended.
 Say what each does as it goes; exit 0 if all were merged, 1 if not."
@@ -440,6 +476,8 @@ memory (i3 is read as I3).  Anything else, a goal in words, is nil."
            ("list" (seq-doseq (r (funcall call "memory.list" (list :kind (kiai-cli--arg 2)))) (funcall line r)))
            ("brief" (kiai-cli--out "%s" (plist-get (funcall call "memory.brief") :brief)))
            (_ (kiai-cli--die "usage: kiai mem add|search|list|brief")))))
+      ("lesson"
+       (kiai-cli--out "%s" (kiai-cli--lesson (cdr up) (kiai-cli--arg 1) (kiai-cli--arg 2) (kiai-cli--flag "all"))))
       ("auto"
        (pcase (kiai-cli--arg 1)
          ("list"

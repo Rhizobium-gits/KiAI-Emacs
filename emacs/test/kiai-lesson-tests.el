@@ -29,6 +29,8 @@
 (require 'kiai-kernel)
 (require 'kiai-test-lib (expand-file-name "test/kiai-test-lib" kiai-lisp-directory))
 (require 'kiai-lesson)
+(require 'kiai-cli)
+(require 'kiai)
 
 (defmacro kiai-lesson-test--with (config &rest body)
   "Run BODY in a kernel's state of its own, with the settings CONFIG.
@@ -329,6 +331,30 @@
     ;; They read them.
     (should (string-search "[L1] (lesson, active)" (plist-get (kiai-kernel--call-tool "" "memory_search" (list :query "make check" :kind "lesson")) :text)))))
 
+(ert-deftest kiai-lesson-in-emacs ()
+  "The command, its key, the name of the kind, and the flag of the CLI."
+  (should (commandp 'kiai-lesson))
+  (should (eq (keymap-lookup kiai-command-map "L") 'kiai-lesson))
+  (let ((kiai-language 'en))
+    (should (equal (kiai--kind-label "lesson") "Lesson")))
+  (let ((kiai-language 'ja))
+    (should (equal (kiai--kind-label "lesson") "教訓")))
+  (kiai-cli--parse '("lesson" "--all" "Write tests first."))
+  (should (equal kiai-cli--pos '("lesson" "Write tests first.")))
+  (should (kiai-cli--flag "all"))
+  (should (string-search "\n  kiai lesson \"TEXT\" [--all]          teach kiAI a lesson" kiai-cli--help))
+  (should (string-search "\n  kiai lesson list | lesson drop ID\n" kiai-cli--help))
+  ;; With a kernel answering, the command teaches the lesson.
+  (let (asked)
+    (cl-letf (((symbol-function 'kiai--conn) (lambda (&rest _) 'conn))
+              ((symbol-function 'kiai--call) (lambda (_conn method params &rest _)
+                                               (setq asked (list method params))
+                                               (list :id "L4"))))
+      (should (equal (kiai-lesson "Write tests first.") '(:id "L4")))
+      (should (equal asked '("lesson.add" (:text "Write tests first." :all :false))))
+      (kiai-lesson "Write tests first." '(4))
+      (should (equal asked '("lesson.add" (:text "Write tests first." :all t)))))))
+
 ;;;; Whole runs
 
 (defmacro kiai-lesson-test--with-kernel (config &rest body)
@@ -464,21 +490,38 @@ are not.  Where the brain grows, the lesson and the journal are appended."
             (should (string-search "## Project memory (kiAI)" check))
             (should-not (string-search "Lessons" check))
             (should-not (string-search "Keep every text file short" check))))
+        ;; The `kiai lesson' commands.
+        (should (equal (kiai-cli--lesson socket "Name the units of every number.")
+                       "L3 Name the units of every number."))
+        (should (equal (kiai-cli--lesson socket "Commit in small steps." nil "1")
+                       "Y2 Commit in small steps.  (for all your projects)"))
+        (should (equal (kiai-cli--lesson socket "list")
+                       (format "%s\n%s\n%s\n%s\n%s"
+                               "Y1   you, all   Read the README first."
+                               "Y2   you, all   Commit in small steps."
+                               "L3   human      Name the units of every number."
+                               "L2   a1         hello.txt is not fixed yet."
+                               "L1   human      Keep every text file short.")))
+        (should (equal (kiai-cli--lesson socket "drop" "L3") "dropped L3: Name the units of every number."))
+        (should (equal (kiai-cli--lesson socket "drop" "y2") "dropped Y2: Commit in small steps."))
+        (should (string-suffix-p "L3   human      Name the units of every number.  (retired)"
+                                 (kiai-cli--lesson socket "list")))
+        (should-error (kiai-cli--lesson socket "drop" "L9"))
         ;; The list, and dropping.
         (let ((l (kiai-rpc socket "lesson.list")))
           (should (equal (plist-get l :own) [(:id "Y1" :text "Read the README first.")]))
-          (should (equal (mapcar (lambda (x) (plist-get x :id)) (plist-get l :project)) '("L2" "L1"))))
+          (should (equal (mapcar (lambda (x) (plist-get x :id)) (plist-get l :project)) '("L2" "L1" "L3"))))
         (should (equal (plist-get (kiai-rpc socket "lesson.drop" (list :id "L1")) :status) "retired"))
         (should (equal (kiai-rpc socket "lesson.drop" (list :id "Y1")) '(:id "Y1" :text "Read the README first.")))
         (let ((l (kiai-rpc socket "lesson.list")))
           (should (equal (plist-get l :own) []))
           (should (equal (mapcar (lambda (x) (list (plist-get x :id) (plist-get x :status))) (plist-get l :project))
-                         '(("L2" "active") ("L1" "retired")))))
+                         '(("L2" "active") ("L3" "retired") ("L1" "retired")))))
         ;; The brain grew: the lessons of the project, as they came.
         (let ((day (format-time-string "%Y-%m-%d")))
           (should (equal (kiai-lesson-test--read (expand-file-name "lessons.md" notes))
-                         (format "# kiAI lessons, %s\n\n- %s [L1] Keep every text file short.\n- %s [L2] hello.txt is not fixed yet.\n"
-                                 project day day))))
+                         (format "# kiAI lessons, %s\n\n- %s [L1] Keep every text file short.\n- %s [L2] hello.txt is not fixed yet.\n- %s [L3] Name the units of every number.\n"
+                                 project day day day))))
         ;; The journal: a dry run is not appended, a recorded entry is.
         (should (equal (plist-get (kiai-rpc socket "journal.write" (list :dry t)) :status) "dry"))
         (should-not (file-exists-p (expand-file-name "journal.md" notes)))
