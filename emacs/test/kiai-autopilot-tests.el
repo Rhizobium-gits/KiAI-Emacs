@@ -182,11 +182,12 @@ squash merge that deletes the branch."
                 (should (member "The judge said do not merge; waiting for the check"
                                 (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log))))
                 ;; Who worked: the implementer, and another agent for the
-                ;; checks and the judges, each judge beside a check.
+                ;; checks and the judges, each judge beside a check; then
+                ;; the model on this computer words what was learned.
                 (let ((tasks (plist-get (kiai-rpc socket "state") :tasks)))
                   (should (equal (mapcar (lambda (x) (list (plist-get x :role) (plist-get x :agent))) tasks)
                                  '(("implementer" "local") ("verifier" "checker") ("judge" "checker")
-                                   ("verifier" "checker") ("judge" "checker"))))
+                                   ("verifier" "checker") ("judge" "checker") ("lesson" "local"))))
                   ;; The judge is given the changes and kiAI's run of the tests.
                   (let ((judge (plist-get (seq-elt tasks 4) :prompt)))
                     (should (string-search "+hello, fixed, judged" judge))
@@ -304,6 +305,8 @@ autopilot records the problems."
                                              (kiai-rpc socket "memory.list" (list :kind "issue")))
                                      #'string<)
                                '("I1" "I2")))
+                ;; The check was answered, not obeyed: there is no lesson in it.
+                (should (equal (kiai-rpc socket "memory.list" (list :kind "lesson")) []))
                 (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello"))
                 (should (string-prefix-p "feat: dispute-check: add hello"
                                          (kiai-kernel--out (kiai-kernel--git repo "log" "-1" "--format=%s" "main")))))
@@ -362,9 +365,10 @@ copy is judged and merged into main."
                 (let* ((tasks (append (plist-get (kiai-rpc socket "state") :tasks) nil))
                        (first (seq-find (lambda (x) (equal (plist-get x :agent) "local")) tasks))
                        (remix (kiai-rpc socket "task.get" (list :id (plist-get run :remix)))))
-                  ;; The work, its check and judge; the remix, its check; the judge of the remix.
+                  ;; The work, its check and judge; the remix, its check; the judge of the
+                  ;; remix; what the first check found, worded as a lesson.
                   (should (equal (mapcar (lambda (x) (plist-get x :role)) tasks)
-                                 '("implementer" "verifier" "judge" "implementer" "verifier" "judge")))
+                                 '("implementer" "verifier" "judge" "implementer" "verifier" "judge" "lesson")))
                   (should (equal (plist-get (nth 3 tasks) :agent) "rival"))
                   ;; The implementer that lost the race was stopped.
                   (should (equal (plist-get first :status) "stopped"))

@@ -86,6 +86,8 @@ passes it; its judge says merge.
 hello.txt; its verifier passes it, and its judge says merge.  Asked to
 write kiAI's journal (role journal), it says how many pieces of work
 were merged, as the facts say.
+Asked to word a lesson from what a check found (role lesson), it answers
+with one sentence about hello.txt, the same each time.
 "dispute-check" writes hello.txt; its verifier fails it, until it is told
 that the implementer answered without changing anything; the implementer
 answers the problems without changing anything; its judge says merge.
@@ -125,6 +127,9 @@ def kept_tools(messages):
 
 
 LIMITED = []
+
+# What the model answers when it is asked to word a lesson.
+LESSON = "Whoever changes hello.txt must keep the line that says it was fixed."
 
 
 def failure(messages, choice):
@@ -185,6 +190,9 @@ def answer(messages, choice="auto"):
         home = os.path.expanduser("~")
         return text_answer(f"REVIEW: CHANGES SUGGESTED\n- hello.txt:1 says only \"{last['content'].strip()[-6:].strip()}\"; "
                            f"say who it greets.\nChecked in {home}/.kiai/workspaces/x/worktrees/t1.")
+    if "Role: **lesson**" in first:
+        # Before the rest: its task names the goal of the run it comes from.
+        return text_answer(LESSON)
     if "Role: **journal**" in first:
         m = re.search(r"\*\*Merged \((\d+)\)\*\*", first)
         merged = int(m.group(1)) if m else 0

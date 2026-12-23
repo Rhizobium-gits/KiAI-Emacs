@@ -41,20 +41,22 @@
 
 (defun kiai-mcp--tools ()
   (let ((kinds ["decision" "issue" "experiment" "research" "note"])
+        ;; Agents read lessons; they do not write them (see kiai-lesson.el).
+        (read-kinds ["decision" "issue" "experiment" "research" "note" "lesson"])
         (obj (lambda (props &optional required)
                (append (list :type "object" :properties (or props (make-hash-table)))
                        (and required (list :required (vconcat required)))))))
     (vector
      (list :name "project_brief"
-           :description "kiAI project memory brief (active decisions, open issues, recent experiments) and the current task board. Read this first."
+           :description "kiAI project memory brief (lessons from earlier work, active decisions, open issues, recent experiments) and the current task board. Read this first."
            :inputSchema (funcall obj nil))
      (list :name "memory_search"
-           :description "Search the project's durable memory (decisions with rationale, open issues, experiment results, research notes). Works with English and Japanese."
-           :inputSchema (funcall obj (list :query '(:type "string") :kind (list :type "string" :enum kinds)
+           :description "Search the project's durable memory (decisions with rationale, open issues, experiment results, research notes, lessons from earlier work). Works with English and Japanese."
+           :inputSchema (funcall obj (list :query '(:type "string") :kind (list :type "string" :enum read-kinds)
                                            :limit '(:type "integer"))
                                  '("query")))
      (list :name "memory_get"
-           :description "Read one memory record in full by id (e.g. D3, I2, E1)."
+           :description "Read one memory record in full by id (e.g. D3, I2, E1, L4)."
            :inputSchema (funcall obj (list :id '(:type "string")) '("id")))
      (list :name "memory_add"
            :description "Record durable project knowledge. kind=decision (what was decided AND why; alternatives), issue (an unresolved problem), experiment (what was tried, how it was measured, the result), research (findings with sources), note. Keep titles short; put detail in body (Markdown)."

@@ -35,6 +35,11 @@
 ;; or, without GitHub, in the project memory as a note.  When a batch of
 ;; `kiai auto' (one run for each open issue) has ended, kiAI writes an
 ;; entry too, unless :journal (:after-auto :false).
+;;
+;; Where the brain grows (:brain (:grow "DIR"), see kiai-brain.el), an
+;; entry that was recorded is also appended to the project's journal.md
+;; there: its date and the sentences written, or, with no writer, the
+;; first lines of the facts.
 
 ;;; Code:
 
@@ -43,6 +48,7 @@
 (require 'subr-x)
 (require 'kiai-base)
 (require 'kiai-autopilot)
+(require 'kiai-brain)
 
 (defvar kiai-kernel-root)
 (defvar kiai-kernel--tasks)
@@ -321,6 +327,7 @@ written, unless DRY.  When nothing happened, nothing is written."
         (plist-put entry :status "posted"))
     (error (plist-put entry :status "failed")
            (plist-put entry :error (error-message-string err))))
+  (when (equal (plist-get entry :status) "posted") (kiai-journal--grow entry))
   (kiai-kernel--notice (if (equal (plist-get entry :status) "failed") "error" "info")
                        (pcase (plist-get entry :status)
                          ("posted" (kiai-t "Journal: recorded in %s" (plist-get entry :where)))
@@ -328,6 +335,32 @@ written, unless DRY.  When nothing happened, nothing is written."
                          (_ (kiai-t "Journal: written, not recorded (a dry run)"))))
   (kiai-journal--changed entry)
   entry)
+
+(defun kiai-journal--first-lines (text n)
+  "TEXT up to its Nth line that is not empty."
+  (let ((seen 0) out)
+    (catch 'end
+      (dolist (line (split-string (string-trim text) "\n"))
+        (unless (string-blank-p line)
+          (when (>= seen n) (throw 'end nil))
+          (setq seen (1+ seen)))
+        (push line out)))
+    (string-trim-right (string-join (nreverse out) "\n"))))
+
+(defun kiai-journal--grow (entry)
+  "Append ENTRY, which was recorded, to the brain, where it grows.
+The note is the project's journal.md: the date of ENTRY, then the
+sentences written, or with no writer the first lines of the facts.
+Nothing here fails the entry: see `kiai-brain-grow'."
+  (condition-case err
+      (kiai-brain-grow
+       "journal.md" (kiai-t "kiAI journal, %s" (kiai-brain-project))
+       (concat "## " (substring (plist-get entry :until) 0 10) "\n\n"
+               (let ((summary (string-trim (kiai-kernel--str entry :summary))))
+                 (if (string-empty-p summary)
+                     (kiai-journal--first-lines (kiai-kernel--str entry :facts) 8)
+                   summary))))
+    (error (message "kiai: journal: the brain did not grow: %s" (error-message-string err)))))
 
 (defun kiai-journal--issue ()
   "The number of the open issue of the journal on GitHub, opened if need be."
