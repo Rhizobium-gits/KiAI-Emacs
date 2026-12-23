@@ -448,8 +448,14 @@ Return the result."
      (setf (kiai--conn-claims conn) (append (plist-get ev :claims) nil))
      (kiai--schedule-refresh conn t))
     ("auto"
-     (setf (kiai--conn-autos conn) (kiai--upsert (kiai--conn-autos conn) (plist-get ev :run) :id))
-     (kiai--schedule-refresh conn t))
+     (let* ((run (plist-get ev :run))
+            (before (plist-get (cl-find (plist-get run :id) (kiai--conn-autos conn)
+                                        :key (lambda (x) (plist-get x :id)) :test #'equal)
+                               :status)))
+       (setf (kiai--conn-autos conn) (kiai--upsert (kiai--conn-autos conn) run :id))
+       (kiai--schedule-refresh conn t)
+       (unless (equal before (plist-get run :status))
+         (run-hook-with-args 'kiai-run-status-functions conn run before))))
     ("notice" (message "kiAI: %s" (plist-get ev :text)))
     ("extension.proposed" (run-at-time 0 nil #'kiai--review-extension conn ev))
     ("hook" (run-at-time 0 nil #'kiai--run-hook conn ev))
@@ -631,6 +637,7 @@ With SHORT, leave out tasks that are only working."
 
 (defun kiai--status-changed (conn task before)
   "TASK of CONN changed status from BEFORE."
+  (run-hook-with-args 'kiai-task-status-functions conn task before)
   (let ((agent (plist-get task :agent)) (title (or (plist-get task :title) "")))
     (pcase (plist-get task :status)
       ("done" (kiai--notify 'done (kiai-t "%s finished" agent) title))
@@ -641,6 +648,16 @@ With SHORT, leave out tasks that are only working."
 
 (defvar kiai-task-started-functions nil
   "Functions called with CONN and TASK when a task starts to run.")
+
+(defvar kiai-task-status-functions nil
+  "Functions called with CONN, TASK and BEFORE when a task changes status.
+BEFORE is the status it had, nil for a task that is new.  The agent
+shell says there what its tasks have become.")
+
+(defvar kiai-run-status-functions nil
+  "Functions called with CONN, RUN and BEFORE when a run changes status.
+RUN is a run of the autopilot; BEFORE is the status it had, nil for a
+run that is new.")
 
 (defun kiai--seen-visible-buffers ()
   "Mark the tasks of visible task buffers seen (when Emacs is in use)."
@@ -2278,7 +2295,14 @@ goes to the next.  Your notes are only read."
   "C" #'kiai-show-compare
   "A" #'kiai-autopilot
   "R" #'kiai-review-pull-request
-  "B" #'kiai-brain-search)
+  "B" #'kiai-brain-search
+  "S" #'kiai-shell)
+
+;; The agent shell (kiai-shell.el) is loaded when it is first opened.
+(autoload 'kiai-shell "kiai-shell"
+  "Open the agent shell of the project at DIR: one short line per action." t)
+(autoload 'kiai-shell-command-line "kiai-shell"
+  "Open the agent shell as `kiai sh' does in a terminal: alone in its frame.")
 
 (provide 'kiai)
 

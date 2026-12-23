@@ -16,7 +16,8 @@
 
 # kiai — the command line of kiAI Emacs.  kiAI is written in Emacs Lisp:
 # this runs kiai-cli.el in a batch Emacs, and `kiai edit -t' runs kiAI
-# Emacs in this terminal.
+# Emacs in this terminal.  `kiai sh', typed in a terminal, opens the
+# agent shell in kiAI Emacs there.
 #
 #   KIAI_EMACS=/path/to/emacs     the Emacs to use (default: the one in
 #                                 kiAI Emacs.app, or /Applications/Emacs.app)
@@ -61,6 +62,23 @@ if [ "$1" = edit ]; then
       done
       exec "$emacs" -nw --init-directory="$lisp" "$@" ;;
   esac
+fi
+# `kiai sh' in a terminal is the agent shell in kiAI Emacs, in that
+# terminal: M-x kiai-shell, alone in its frame.  With -c LINE, or with
+# lines on the standard input, the batch Emacs below runs them.  The
+# choice is made here because a batch Emacs cannot tell whether its
+# input is a terminal.  -t asks for the terminal whatever the input is.
+if [ "$1" = sh ]; then
+  tui=
+  if [ -t 0 ] && [ -t 1 ]; then tui=1; fi
+  case " $* " in
+    *" -c "*|*" -h "*|*" --help "*|*" --version "*) tui= ;;
+    *" -t "*|*" --terminal "*) tui=1 ;;
+  esac
+  if [ -n "$tui" ]; then
+    shift
+    exec "$emacs" -nw --init-directory="$lisp" -f kiai-shell-command-line -- "$@"
+  fi
 fi
 # The kernel must survive clients that hang up while it writes to them.
 if [ "$1" = serve ]; then trap '' PIPE; fi

@@ -27,6 +27,11 @@
 ;;
 ;; It starts and stops kernels, and is a client of a project's kernel for
 ;; scripts and agents: create tasks, wait for them, read their transcripts.
+;;
+;; `kiai sh' reads the lines of the agent shell (kiai-shell.el): one short
+;; line per action, each of them one of the commands here.  The shell runs
+;; them in an Emacs that goes on, so a command ends with `kiai-cli--die' or
+;; `kiai-cli--exit', never with `kill-emacs' itself.
 
 ;;; Code:
 
@@ -36,6 +41,8 @@
 (declare-function kiai-kernel-agents-view "kiai-kernel")
 (declare-function kiai-kernel-load-config "kiai-kernel")
 (declare-function json-pretty-print-buffer "json")
+(declare-function kiai-shell-execute "kiai-shell")
+(defvar kiai-shell-prompt)
 
 (defconst kiai-cli--help "kiai — hand your issues to AI agents; get back merged work that another AI checked
 
@@ -47,7 +54,16 @@ USAGE
                                        agent checks, the judge decides, merge; :parallel at a time
   kiai auto \"GOAL\" [--agent A] [--merge ai|human] [--rounds N] [--wait]
                                        the same, for one goal (kiAI opens its issue)
+  kiai auto '#12,#15' [--wait]        the same, for those open issues and no other (I3: an issue
+                                       of the project memory); the quotes keep # from your shell
   kiai auto list | auto log ID | auto stop ID
+  kiai sh [-t]                        the agent shell, in this terminal (MS-Windows needs -t): one
+                                       short line per action (@codex TEXT a task, >ID TEXT more for
+                                       it, #12 an issue for the autopilot, ?TEXT your notes, ??TEXT
+                                       the project memory, !CMD a shell command, ls the tasks;
+                                       `help' there lists them)
+  kiai sh -c \"LINE\"                   run one such line
+  kiai sh < FILE                      run each line of the standard input
   kiai journal [--dry-run] | journal list
   kiai edit [PATH...] [-t]            open PATH in kiAI Emacs, the app on macOS (-t: in this terminal)
   kiai doctor [--json]                check git, the agents and the editor
@@ -81,18 +97,28 @@ You need not use Emacs: this command runs kiAI, which is Emacs Lisp, in a batch 
 (defvar kiai-cli--pos nil "Positional arguments.")
 (defvar kiai-cli--flags nil "Alist of (NAME . VALUE).")
 
+(defvar kiai-cli--no-exit nil
+  "Non-nil where a command must not end Emacs, as in the agent shell.
+`kiai-cli--die' then signals an error, and `kiai-cli--exit' throws the
+exit status to `kiai-cli-exit'.")
+
 (defun kiai-cli--parse (args)
+  "Set `kiai-cli--pos' and `kiai-cli--flags' from the arguments ARGS.
+After an argument --, the rest are positional whatever they begin
+with: a text that begins with a hyphen is given that way."
   (setq kiai-cli--pos nil kiai-cli--flags nil)
-  (while args
-    (let* ((a (pop args))
-           (name (cond ((string-prefix-p "--" a) (substring a 2))
-                       ((and (string-prefix-p "-" a) (= (length a) 2)) (substring a 1)))))
-      (if (null name)
-          (push a kiai-cli--pos)
-        (if (or (member name '("init" "draft" "json" "h" "help" "t" "terminal" "version" "wait" "dry-run"))
-                (null args))
-            (push (cons name "1") kiai-cli--flags)
-          (push (cons name (pop args)) kiai-cli--flags)))))
+  (let (rest)
+    (while args
+      (let* ((a (pop args))
+             (name (cond (rest nil)
+                         ((string-prefix-p "--" a) (substring a 2))
+                         ((and (string-prefix-p "-" a) (= (length a) 2)) (substring a 1)))))
+        (cond ((null name) (push a kiai-cli--pos))
+              ((string-empty-p name) (setq rest t))
+              ((or (member name '("init" "draft" "json" "h" "help" "t" "terminal" "version" "wait" "dry-run"))
+                   (null args))
+               (push (cons name "1") kiai-cli--flags))
+              (t (push (cons name (pop args)) kiai-cli--flags))))))
   (setq kiai-cli--pos (nreverse kiai-cli--pos)))
 
 (defun kiai-cli--flag (name) (cdr (assoc name kiai-cli--flags)))
@@ -100,12 +126,33 @@ You need not use Emacs: this command runs kiAI, which is Emacs Lisp, in a batch 
 (defun kiai-cli--list (name)
   (vconcat (split-string (or (kiai-cli--flag name) "") "," t "[ \t]+")))
 
+(defun kiai-cli--print (text)
+  "Print TEXT as it is.
+In a batch Emacs it goes to the standard output of the process.  Where
+`standard-output' is bound to something else, it goes there: that is
+how the agent shell collects what a command says."
+  (if (and noninteractive (eq standard-output t))
+      (send-string-to-terminal text)
+    (princ text)))
+
 (defun kiai-cli--out (fmt &rest args)
-  (send-string-to-terminal (concat (apply #'format fmt args) "\n")))
+  "Print FMT, formatted with ARGS, and a newline."
+  (kiai-cli--print (concat (apply #'format fmt args) "\n")))
 
 (defun kiai-cli--die (fmt &rest args)
-  (message "kiai: %s" (apply #'format fmt args))
-  (kill-emacs 1))
+  "Say what went wrong, FMT formatted with ARGS, and end with status 1.
+With `kiai-cli--no-exit', signal it as an error instead."
+  (let ((text (apply #'format fmt args)))
+    (when kiai-cli--no-exit (error "%s" text))
+    (message "kiai: %s" text)
+    (kill-emacs 1)))
+
+(defun kiai-cli--exit (status)
+  "End the command with the exit status STATUS.
+With `kiai-cli--no-exit', throw STATUS to `kiai-cli-exit' instead."
+  (if kiai-cli--no-exit
+      (throw 'kiai-cli-exit status)
+    (kill-emacs status)))
 
 (defun kiai-cli--dir ()
   (let ((w (or (kiai-cli--flag "w") (kiai-cli--flag "workspace") (getenv "KIAI_WORKSPACE"))))
@@ -228,7 +275,10 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
                        ("task" (kiai-cli--out "[%s] status → %s" (plist-get (plist-get ev :task) :id)
                                               (plist-get (plist-get ev :task) :status)))
                        (_ (kiai-cli--out "%s" (truncate-string-to-width (kiai-json-write ev) 200 nil nil "…"))))))))))
-    (while (process-live-p proc) (accept-process-output proc 1))
+    ;; In the agent shell this ends with a quit, and Emacs goes on.
+    (unwind-protect
+        (while (process-live-p proc) (accept-process-output proc 1))
+      (delete-process proc))
     (kiai-cli--die "the kernel closed the connection")))
 
 (defun kiai-cli--wait (up)
@@ -267,16 +317,19 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
                                 (setq result (list 'error (format "task %s was deleted" id))) nil))))
                         (when-let* ((v (and status (funcall judge status))))
                           (setq result (list v status)))))))))
-      (while (and (not result) (process-live-p proc)
-                  (or (null deadline) (< (float-time) deadline)))
-        (accept-process-output proc (if deadline (max 0.01 (min 1 (- deadline (float-time)))) 1)))
-      (pcase result
-        ('nil (if (process-live-p proc)
-                  (progn (kiai-cli--out "%s timeout" id) (kill-emacs 2))
-                (kiai-cli--die "the kernel closed the connection")))
-        (`(error ,msg) (kiai-cli--die "%s" msg))
-        (`(t ,status) (kiai-cli--out "%s %s" id status) (kill-emacs 0))
-        (`(no ,status) (kiai-cli--out "%s %s" id status) (kill-emacs 1))))))
+      (unwind-protect
+          (progn
+            (while (and (not result) (process-live-p proc)
+                        (or (null deadline) (< (float-time) deadline)))
+              (accept-process-output proc (if deadline (max 0.01 (min 1 (- deadline (float-time)))) 1)))
+            (pcase result
+              ('nil (if (process-live-p proc)
+                        (progn (kiai-cli--out "%s timeout" id) (kiai-cli--exit 2))
+                      (kiai-cli--die "the kernel closed the connection")))
+              (`(error ,msg) (kiai-cli--die "%s" msg))
+              (`(t ,status) (kiai-cli--out "%s %s" id status) (kiai-cli--exit 0))
+              (`(no ,status) (kiai-cli--out "%s %s" id status) (kiai-cli--exit 1))))
+        (delete-process proc)))))
 
 (defun kiai-cli--status (s)
   (kiai-cli--out "%s (%s)" (plist-get s :workspace) (plist-get s :branch))
@@ -329,7 +382,20 @@ Say what each does as it goes; exit 0 if all were merged, 1 if not."
                                     (if (> (length log) 0) (plist-get (aref log (1- (length log))) :text) ""))))))
              (cl-some (lambda (r) (member (plist-get r :status) '("running" "queued"))) runs))
       (sleep-for 5))
-    (kill-emacs (if (cl-every (lambda (r) (equal (plist-get r :status) "done")) runs) 0 1))))
+    (kiai-cli--exit (if (cl-every (lambda (r) (equal (plist-get r :status) "done")) runs) 0 1))))
+
+(defun kiai-cli--issue-refs (text)
+  "The issues TEXT names, as a list of references, or nil.
+TEXT names issues when it is nothing but references with commas or
+spaces between them: #12 is an issue of the host, I3 one of the project
+memory (i3 is read as I3).  Anything else, a goal in words, is nil."
+  (let ((case-fold-search nil)
+        (parts (split-string text "[, \t\n]+" t))
+        refs)
+    (when (and parts
+               (cl-every (lambda (p) (string-match-p "\\`\\(?:#[0-9]+\\|[Ii][0-9]+\\)\\'" p)) parts))
+      (dolist (p parts) (cl-pushnew (upcase p) refs :test #'equal))
+      (nreverse refs))))
 
 (defun kiai-cli--client (cmd)
   (let* ((up (kiai-cli--up))
@@ -392,9 +458,15 @@ Say what each does as it goes; exit 0 if all were merged, 1 if not."
          (goal
           (let* ((opts (list :agent (or (kiai-cli--flag "agent") "") :merge (or (kiai-cli--flag "merge") "")
                              :rounds (and (kiai-cli--flag "rounds") (string-to-number (kiai-cli--flag "rounds")))))
-                 (runs (if (string-empty-p goal)
-                           (append (funcall call "auto.issues" opts) nil)
-                         (list (funcall call "auto.start" (append (list :goal goal) opts))))))
+                 ;; `kiai auto '#12,#15'' and `kiai auto I3 I4': those issues.
+                 (refs (kiai-cli--issue-refs (string-join (cdr kiai-cli--pos) ",")))
+                 (runs (cond ((and (not refs) (kiai-cli--issue-refs goal))
+                              ;; Not a goal that happens to read "#12".
+                              (kiai-cli--die "after %s, `%s' names no issue (kiai auto '#12,#15', or one goal in quotes)"
+                                             goal (string-join (cddr kiai-cli--pos) " ")))
+                             (refs (append (funcall call "auto.issues" (append (list :only (vconcat refs)) opts)) nil))
+                             ((string-empty-p goal) (append (funcall call "auto.issues" opts) nil))
+                             (t (list (funcall call "auto.start" (append (list :goal goal) opts)))))))
             (if (null runs)
                 (kiai-cli--out "No open issue to take on (issues with a label in :skip-labels, and those a run took on, are left out).")
               (dolist (r runs)
@@ -445,6 +517,71 @@ Say what each does as it goes; exit 0 if all were merged, 1 if not."
       ("wait" (kiai-cli--wait up))
       (_ (kiai-cli--die "unknown command `%s' (see `kiai help')" cmd)))))
 
+(defun kiai-cli--sh ()
+  "Run lines of the agent shell: the one after -c, or the standard input's.
+Each line is one action, as `kiai-shell-parse' reads it.  A line of the
+standard input is shown after the prompt, then what it says.  Errors go
+to the standard error, as those of every command do.  End with status 0
+if every line ran, 1 if one was an error or ran something that failed.
+
+In a terminal the launcher (bin/kiai) opens the shell in Emacs instead,
+with `kiai-shell-command-line': a batch Emacs cannot tell whether its
+input is a terminal."
+  (require 'kiai-shell)
+  (when (or (kiai-cli--flag "t") (kiai-cli--flag "terminal"))
+    (kiai-cli--die (if (kiai-cli--flag "c")
+                       "`kiai sh' takes -t (the shell, in this terminal) or -c \"LINE\" (one line), not both"
+                     "`kiai sh -t' needs the launcher (bin/kiai), which opens Emacs in the terminal")))
+  (when (cdr kiai-cli--pos)
+    (kiai-cli--die "usage: kiai sh [-c \"LINE\"]  (without -c: the lines of the standard input)"))
+  (let* ((dir (file-name-as-directory (kiai-cli--dir)))
+         (one (kiai-cli--flag "c"))
+         (failed nil)
+         (run (lambda (line)
+                ;; Nil once the line said to leave.
+                (let ((r (kiai-shell-execute line dir)))
+                  (cond ((eq r 'exit) nil)
+                        ((stringp r) (message "kiai: %s" r) (setq failed t))
+                        ((eql r 0) t)
+                        (t (setq failed t)))))))
+    (when (kiai-cli--flag "init") (kiai-project-root dir t))
+    (if one
+        (funcall run one)
+      (let (line)
+        (while (and (setq line (condition-case nil (read-from-minibuffer "") (error nil)))
+                    (progn (kiai-cli--out "%s%s" kiai-shell-prompt line)
+                           (funcall run line))))))
+    (kiai-cli--exit (if failed 1 0))))
+
+(defun kiai-cli--run (cmd)
+  "Run the command CMD, with the arguments `kiai-cli--parse' has set."
+  (cond
+   ((or (kiai-cli--flag "version") (equal cmd "version")) (kiai-cli--out "kiai %s" kiai-version))
+   ((or (equal cmd "help") (kiai-cli--flag "h") (kiai-cli--flag "help")
+        (and (equal cmd "") (not (kiai-git-toplevel (kiai-cli--dir)))))
+    (kiai-cli--out "%s" kiai-cli--help))
+   ((equal cmd "")
+    (kiai-cli--out "kiai: writing the journal of %s (`kiai help' lists the commands)"
+                   (abbreviate-file-name (kiai-git-toplevel (kiai-cli--dir))))
+    (kiai-cli--journal (kiai-cli--up) nil))
+   ((equal cmd "serve")
+    (require 'kiai-kernel)
+    (kiai-kernel-serve (condition-case nil
+                           (kiai-project-root (kiai-cli--dir) (kiai-cli--flag "init"))
+                         (kiai-not-a-repository
+                          (kiai-cli--die "%s is not a git repository (pass --init to create one)" (kiai-cli--dir))))))
+   ((equal cmd "up")
+    (let ((up (kiai-cli--up)))
+      (kiai-cli--out "kernel running for %s (%s)" (car up) (cdr up))))
+   ((equal cmd "stop")
+    (let ((root (kiai-project-root (kiai-cli--dir))))
+      (kiai-rpc (kiai-socket-for root) "shutdown")
+      (kiai-cli--out "stopped")))
+   ((equal cmd "edit") (kiai-cli--edit))
+   ((equal cmd "doctor") (kiai-cli--doctor))
+   ((equal cmd "sh") (kiai-cli--sh))
+   (t (kiai-cli--client cmd))))
+
 (defun kiai-cli-main ()
   "Run the `kiai' command with the arguments after `--'."
   (let ((args command-line-args-left))
@@ -453,32 +590,7 @@ Say what each does as it goes; exit 0 if all were merged, 1 if not."
     (kiai-prefer-utf-8)
     (kiai-cli--parse args)
     (condition-case err
-        (let ((cmd (kiai-cli--arg 0)))
-          (cond
-           ((or (kiai-cli--flag "version") (equal cmd "version")) (kiai-cli--out "kiai %s" kiai-version))
-           ((or (equal cmd "help") (kiai-cli--flag "h") (kiai-cli--flag "help")
-                (and (equal cmd "") (not (kiai-git-toplevel (kiai-cli--dir)))))
-            (kiai-cli--out "%s" kiai-cli--help))
-           ((equal cmd "")
-            (kiai-cli--out "kiai: writing the journal of %s (`kiai help' lists the commands)"
-                           (abbreviate-file-name (kiai-git-toplevel (kiai-cli--dir))))
-            (kiai-cli--journal (kiai-cli--up) nil))
-           ((equal cmd "serve")
-            (require 'kiai-kernel)
-            (kiai-kernel-serve (condition-case nil
-                                   (kiai-project-root (kiai-cli--dir) (kiai-cli--flag "init"))
-                                 (kiai-not-a-repository
-                                  (kiai-cli--die "%s is not a git repository (pass --init to create one)" (kiai-cli--dir))))))
-           ((equal cmd "up")
-            (let ((up (kiai-cli--up)))
-              (kiai-cli--out "kernel running for %s (%s)" (car up) (cdr up))))
-           ((equal cmd "stop")
-            (let ((root (kiai-project-root (kiai-cli--dir))))
-              (kiai-rpc (kiai-socket-for root) "shutdown")
-              (kiai-cli--out "stopped")))
-           ((equal cmd "edit") (kiai-cli--edit))
-           ((equal cmd "doctor") (kiai-cli--doctor))
-           (t (kiai-cli--client cmd))))
+        (kiai-cli--run (kiai-cli--arg 0))
       (kiai-not-a-repository (kiai-cli--die "%s is not a git repository" (cadr err)))
       (error (kiai-cli--die "%s" (error-message-string err))))
     (kill-emacs 0)))

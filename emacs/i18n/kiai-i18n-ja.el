@@ -1133,7 +1133,13 @@
  "%s hit its usage limit and rests until %s; judging again"
  "%s が使用量の上限に達したので %s まで休ませ、判定し直します"
  "The judge %s did not finish (%s); judging again"
- "判定 %s は終わりませんでした（%s）。判定し直します")
+ "判定 %s は終わりませんでした（%s）。判定し直します"
+ "The agent shell of %s.  One line, one action: help lists the lines."
+ "%s のエージェントシェル。1 行に 1 つの操作を書きます。help で書ける行の一覧が出ます。"
+ "Agent shell"
+ "エージェントシェル"
+ "One short line per action: a task for an agent, an issue for the autopilot, a search"
+ "1 行に 1 つの操作: エージェントへのタスク、自動運転に渡す issue、検索")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

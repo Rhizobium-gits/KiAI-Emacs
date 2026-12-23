@@ -53,10 +53,12 @@ which it runs in the background without a window
 ([Install](#install)), and in your repository:
 
 ```sh
-kiai auto          # take on every open issue, :parallel (4) at a time
-kiai auto "GOAL"   # the same, for one goal (kiAI opens its issue)
-kiai               # write the journal: what happened since last time
-kiai auto list     # how the runs go; kiai auto log ID: what one did
+kiai auto            # take on every open issue, :parallel (4) at a time
+kiai auto "GOAL"     # the same, for one goal (kiAI opens its issue)
+kiai auto '#12,#15'  # the same, for those open issues and no other
+kiai                 # write the journal: what happened since last time
+kiai auto list       # how the runs go; kiai auto log ID: what one did
+kiai sh              # the agent shell: one short line per action
 ```
 
 What happens to each issue, with no one watching:
@@ -76,6 +78,39 @@ Without GitHub, the issues are those of the project memory
 (`kiai mem add issue "TITLE" "BODY"`), the merge is a squash in your
 checkout, and the journal is a note in the memory. `kiai auto --wait`
 waits until every run has ended, for scripts.
+
+### The agent shell
+
+`kiai sh` drives the agents with one short line per action. The lines
+are the same in a terminal and in Emacs (`M-x kiai-shell`, or `C-c k S`):
+
+```
+kiai> @codex fix the parser      a task for that agent (@ alone: the default agent)
+kiai> @claude,codex fix it       the same task for each of them, compared
+kiai> >t12 also handle tabs      more for the task t12
+kiai> #12,#15                    those issues, for the autopilot (I3: without GitHub, one of the memory)
+kiai> ?fermentation              search your own notes
+kiai> ??parser                   search the project memory
+kiai> !make test                 a shell command, in the repository
+kiai> ls                         the tasks and their state
+kiai> diff t12                   most other kiai commands, as they are
+kiai> help                       these lines
+```
+
+Apart from `!`, each of these is another way to write a `kiai` command;
+`kiai serve` and `kiai sh` are not taken here. The text after
+`@agent`, `>ID`, `?`, `??` and `!` runs to the end of the line, with no
+quotes. A first word that is no command is an error and starts nothing,
+so a slip of the fingers starts no agent. The marks may be typed full
+width (＠ ＞ ＃ ？ ！), as a Japanese input method gives them.
+
+In Emacs the shell is a buffer. A task that finishes, fails, stops or
+waits for you says so on a line above the prompt, and so does a run of
+the autopilot that ends. `TAB` completes the commands, the agents after
+`@`, and the ids of tasks. In a terminal, `kiai sh` opens that buffer
+there (on MS-Windows, `kiai sh -t`). For scripts, `kiai sh -c "LINE"`
+runs one line and `kiai sh < FILE` each line of a file; the exit status
+is 1 if a line was an error, or what it ran failed.
 
 # Introduction
 
@@ -155,6 +190,13 @@ How it does it:
   its own. The kernel is a separate Emacs in batch mode: close the editor and
   the agents keep working; open it again, or a terminal, and their work is
   there.
++ **One short line per action.** `kiai sh` in a terminal, and
+  `M-x kiai-shell` in Emacs, is a shell for driving the agents:
+  `@codex fix the parser` is a task for Codex, `>t12 also handle tabs`
+  more for the task t12, `#12` an issue for the autopilot, `?words` a
+  search of your notes, `!make test` a shell command. Apart from
+  that last, each is another way to write a `kiai` command, and a first
+  word that is none starts nothing.
 + **A second AI checks each change.** When an implementing task ends with
   changes, an agent checks it in a task of its own, as a rule not the one
   that did the work: it runs your tests,
@@ -356,6 +398,11 @@ names. As on GNU/Linux, `kiai edit` starts it with kiAI's init directory.
   GNU/Linux, and to a balloon in the notification area on MS-Windows.
 - **Text.** On MS-Windows, kiAI reads and writes UTF-8 rather than the
   system's code page, and keeps the line ends a file has.
+- **The agent shell.** On macOS and GNU/Linux, `kiai sh` typed in a
+  terminal opens the shell there; on MS-Windows `kiai sh -t` does, as
+  the command cannot tell a console from a pipe. `!COMMAND` runs with
+  `/bin/sh` (in the app, with a login shell, which has the `PATH` of a
+  terminal); on MS-Windows, with `shell-file-name` (cmd).
 
 ### Try it without installing
 ```sh
@@ -389,6 +436,7 @@ background. Everything else starts from `C-c k`:
 | `C-c k A` | `kiai-autopilot` | A goal to a merged pull request, without you |
 | `C-c k R` | `kiai-review-pull-request` | Review a pull request and comment on it |
 | `C-c k B` | `kiai-brain-search` | Search your own notes |
+| `C-c k S` | `kiai-shell` | The agent shell: one short line per action |
 | `C-c k b` | `kiai-sidebar-toggle` | Every project and task, most urgent first |
 | `C-c k j` | `kiai-next-attention` | Go to what needs you next (repeat with `j`) |
 | `C-c k i` | `kiai-quick` | Ask about where you are |
@@ -1234,7 +1282,10 @@ kiai                                write the journal of what happened, and reco
 kiai journal [--dry-run] | journal list
 kiai auto [--wait]                  take on every open issue
 kiai auto "GOAL" [--agent A] [--merge ai|human] [--rounds N] [--wait]
+kiai auto '#12,#15' [--wait]        the same, for those open issues and no other
 kiai auto list | auto log ID | auto stop ID
+kiai sh [-t]                        the agent shell: one short line per action
+kiai sh -c "LINE" | sh < FILE       run one such line, or each line of a file
 kiai review N [--agent A] | review list
 kiai brain "QUERY" [--limit N]      search your own notes, read only
 kiai watch                          stream the kernel's events
@@ -1243,7 +1294,11 @@ kiai watch                          stream the kernel's events
 `kiai help` lists everything (`kiai` with nothing after it, outside a git
 repository, too). `kiai wait` exits 0 when the state is reached, 1 if the
 task ended some other way, and 2 on timeout; `kiai auto --wait` exits 0 when
-every run was merged, and 1 if not.
+every run was merged, and 1 if not. In `kiai auto '#12,#15'` the quotes
+keep `#` from your shell, which reads it as the start of a comment; an
+issue named that is not open, that a run has taken on already, that has
+a label in `:skip-labels`, or that is a record kiAI keeps (its journal)
+is an error that names it, and then no run starts.
 
 Every key and command is also in a two-page sheet to print,
 [docs/kiai-emacs-commands.pdf](docs/kiai-emacs-commands.pdf) (in Japanese:

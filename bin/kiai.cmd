@@ -16,7 +16,9 @@ rem along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 rem kiai -- the command line of kiAI Emacs on MS-Windows, as bin/kiai is
 rem elsewhere.  It runs kiai-cli.el in a batch Emacs; `kiai edit -t'
-rem runs kiAI Emacs in this console.
+rem runs kiAI Emacs in this console, and `kiai sh -t' opens the agent
+rem shell in it.  (bin/kiai opens it for `kiai sh' alone when its input
+rem is a terminal; this file cannot tell a console from a pipe.)
 rem
 rem   KIAI_EMACS=C:\path\to\emacs.exe   the Emacs to use (default: emacs on PATH)
 setlocal
@@ -29,6 +31,8 @@ if not defined emacs (
 )
 if /i "%~1"=="edit" if /i "%~2"=="-t" goto terminal
 if /i "%~1"=="edit" if /i "%~2"=="--terminal" goto terminal
+if /i "%~1"=="sh" if /i "%~2"=="-t" goto shell
+if /i "%~1"=="sh" if /i "%~2"=="--terminal" goto shell
 "%emacs%" -Q --batch -L "%lisp%" -l kiai-cli -f kiai-cli-main -- %*
 exit /b %errorlevel%
 
@@ -43,4 +47,17 @@ shift
 goto collect
 :run
 "%emacs%" -nw "--init-directory=%lisp%" %files%
+exit /b %errorlevel%
+
+:shell
+shift
+shift
+set "rest="
+:shellargs
+if "%~1"=="" goto shellrun
+set rest=%rest% %1
+shift
+goto shellargs
+:shellrun
+"%emacs%" -nw "--init-directory=%lisp%" -f kiai-shell-command-line -- %rest%
 exit /b %errorlevel%
