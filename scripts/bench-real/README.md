@@ -20,6 +20,11 @@ base commit.
 `run.py` runs the comparison of kiAI with VS Code on this suite; see
 [Running the comparison](#running-the-comparison).
 
+The hidden tests and the fix patches are taken from sqlparse, and the
+issue texts from its issue tracker. sqlparse is under the BSD 3-Clause
+license, kept in `LICENSE.sqlparse`; the rest of this folder is under
+kiAI's license.
+
 ## Files
 
 | Path | What it is | Shown to agents? |
@@ -34,6 +39,7 @@ base commit.
 | `run.py` | The comparison of kiAI with VS Code | no |
 | `regress.py`, `regress/probes.json` | What else each side's fixes changed, against the base and the maintainers' fixes | no |
 | `requirements-verify.txt` | Exact pytest version used for `verify.py` | no |
+| `LICENSE.sqlparse` | The license of sqlparse, which the hidden tests and the patches come from | no |
 
 ## The tasks
 
@@ -205,7 +211,7 @@ the model (default `opus`). The report counts the developer's actions, the
 minutes until the last merge, the tokens of each agent, the memory of the
 processes, the hidden tests that pass and the project's own tests (as they
 were at the base) on the merged tree. The results are in the main README,
-under "Comparison with VS Code".
+under "Against VS Code, on 7 real issues".
 
 ## What else a fix changed (`regress.py`)
 
