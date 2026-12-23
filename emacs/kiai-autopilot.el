@@ -629,11 +629,13 @@ CALLBACK gets the exit code, the output and the seconds it took."
   (format "kiAI ran the project's tests (`%s`) on this work: they pass. You need not run them again; read the changes, and run anything else you need."
           (kiai-kernel--str kiai-kernel--config :test)))
 
-(defun kiai-autopilot--screen (run tk)
+(defun kiai-autopilot--screen (run tk &optional joined)
   "Run the project's tests on the work of TK, then have it checked.
 Work whose tests fail goes back to its implementer without spending a
 check on it; the check of work whose tests pass is told so.  Without a
-test command the work is checked at once."
+test command the work is checked at once.  JOINED: the work passed its
+check, and other work was merged into it without a conflict; if the
+tests pass, it goes on with no new check."
   (let ((wt (plist-get tk :worktree))
         (id (plist-get tk :id))
         (rid (plist-get run :id)))
@@ -655,7 +657,9 @@ test command the work is checked at once."
                           (progn
                             (plist-put run :tested head)
                             (kiai-autopilot--log run (kiai-t "The tests passed (%s)" id))
-                            (kiai-autopilot--check run tk (kiai-autopilot--tests-note)))
+                            (if joined
+                                (kiai-autopilot--gate run)
+                              (kiai-autopilot--check run tk (kiai-autopilot--tests-note))))
                         (kiai-autopilot--tests-failed run tk code out))
                     (error (kiai-autopilot--wait-for-you
                             run (kiai-t "Stopped: %s" (error-message-string err)))))))))))))
@@ -1094,6 +1098,11 @@ The agent that picks between two attempts is given half for each.")
       (let ((base (kiai-autopilot--base run))
             (branch (kiai-autopilot-branch-name (plist-get run :type) (plist-get run :issue) (plist-get run :title))))
         (when github (kiai-autopilot--git-out kiai-kernel-root "fetch" "-q" "origin"))
+        ;; Other work reached the base after this work began: even when
+        ;; the two join without a conflict, they may not work together.
+        ;; Bring it in, and test the two together, before shipping.
+        (unless (kiai-autopilot--contains-p (plist-get tk :worktree) (cdr base))
+          (throw 'kiai-autopilot--behind (kiai-autopilot--catch-up run tk (cdr base))))
         (setq wt (expand-file-name (concat "auto/" (plist-get run :id)) kiai-kernel--run-dir))
         (make-directory (file-name-directory wt) t)
         (kiai-autopilot--git-out kiai-kernel-root "worktree" "add" "-q" "-b" branch wt (cdr base))
@@ -1157,6 +1166,12 @@ The agent that picks between two attempts is given half for each.")
       (plist-put run :step "merge")
       (kiai-autopilot--advance (plist-get run :id)))))
 
+(defun kiai-autopilot--contains-p (wt ref)
+  "Non-nil if HEAD of the worktree WT has REF in it, or REF is unknown."
+  (let ((rev (kiai-kernel-git-rev wt ref)))
+    (or (null rev) (string-empty-p rev)
+        (kiai-kernel--ok (kiai-kernel--git wt "merge-base" "--is-ancestor" rev "HEAD")))))
+
 (defun kiai-autopilot--unship (run)
   "Take back RUN's branch and its worktree: the work goes round again."
   (let ((wt (plist-get run :worktree))
@@ -1181,16 +1196,18 @@ work is committed and merged: what the judge said of it stands."
                  (list :head (or (kiai-kernel-git-rev wt "HEAD") "") :ref ref
                        :check (or (plist-get passed :id) "") :checker (or (plist-get passed :agent) "")
                        :files "" :resolved_by "")))
-    (if (> n 3)
-        (kiai-autopilot--wait-for-you run (kiai-t "The work keeps falling behind %s" ref))
-      (let ((r (kiai-kernel--git wt "-c" "user.name=kiAI" "-c" "user.email=kiai@localhost"
-                                 "merge" "--no-edit" ref)))
+    (let ((r (kiai-kernel--git wt "-c" "user.name=kiAI" "-c" "user.email=kiai@localhost"
+                               "merge" "--no-edit" ref)))
+      (if (or (> n 8) (and (> n 3) (not (kiai-kernel--ok r))))
+          (progn
+            (unless (kiai-kernel--ok r) (kiai-kernel--git wt "merge" "--abort"))
+            (kiai-autopilot--wait-for-you run (kiai-t "The work keeps falling behind %s" ref)))
         ;; From now on the work is measured against what it stands on.
         (kiai-kernel--update (plist-get tk :id) :base (kiai-kernel-git-rev wt ref))
         (if (kiai-kernel--ok r)
             (progn
               (kiai-autopilot--log run (kiai-t "Brought %s into the work, which had fallen behind" ref))
-              (kiai-autopilot--screen run tk))
+              (kiai-autopilot--screen run tk t))
           (let ((files (split-string (kiai-kernel--out (kiai-kernel--git wt "diff" "--name-only" "--diff-filter=U"))
                                      "\n" t)))
             (plist-put (kiai-autopilot--caught-up run) :files (string-join files ", "))
@@ -1534,9 +1551,10 @@ NOTE, if given, ends the request to the judge."
                                                                        "--untracked-files=no"))))
         (error "%s" (kiai-t "Ready to merge %s into %s, but your checkout is not on it or has changes"
                             branch (plist-get run :base))))
-      (unless (kiai-kernel--ok (kiai-kernel--git kiai-kernel-root "merge" "--squash" branch))
-        ;; Other work was merged meanwhile and conflicts with this: leave
-        ;; the checkout as it was, and bring that work in first.
+      (unless (and (kiai-autopilot--contains-p wt (plist-get run :base))
+                   (kiai-kernel--ok (kiai-kernel--git kiai-kernel-root "merge" "--squash" branch)))
+        ;; Other work was merged meanwhile: leave the checkout as it was,
+        ;; and bring that work in first, then test the two together.
         (kiai-kernel--git kiai-kernel-root "reset" "-q" "--merge")
         (let ((ref (plist-get run :base)))
           (kiai-autopilot--unship run)

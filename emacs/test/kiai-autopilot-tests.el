@@ -490,12 +490,14 @@ The person's checkout is never left half merged."
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
 
-(defun kiai-autopilot-test--run (goal auto during check)
+(defun kiai-autopilot-test--run (goal auto during check &optional test)
   "Run GOAL to its end with :auto AUTO, in a new repository.
 GOAL is the goal, or the parameters of auto.start.
 DURING is called with the run, and the function that moves main on,
-while it runs; CHECK with the run, the kernel's socket and the
-repository, after it ends."
+while it runs: it writes TEXT in hello.txt, or in the file FILE, and
+commits it.  CHECK is called with the run, the kernel's socket and
+the repository, after it ends.  TEST is the project's test command
+\(default: cat hello.txt)."
   (let* ((repo (kiai-autopilot-test--repo))
          (home (make-temp-file "kiai-at-home-" t))
          (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
@@ -508,19 +510,20 @@ repository, after it ends."
     (make-directory (expand-file-name ".kiai" repo))
     (with-temp-file (expand-file-name ".git/info/exclude" repo) (insert ".kiai/\n"))
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
-      (insert (format "(:test \"cat hello.txt\"
+      (insert (format "(:test %S
  :roles (:implementer \"local\")
  :auto %S
  :local (:port %d :model %S :server \"python3\" :idle 1)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
-                      auto (process-get server :port) (expand-file-name "m.gguf" home))))
+                      (or test "cat hello.txt") auto (process-get server :port)
+                      (expand-file-name "m.gguf" home))))
     (unwind-protect
         (let* ((socket (cdr (kiai-ensure-kernel repo)))
                (get (lambda (id) (seq-find (lambda (r) (equal (plist-get r :id) id))
                                            (kiai-rpc socket "auto.list"))))
-               (to-main (lambda (text)
-                          (with-temp-file (expand-file-name "hello.txt" repo) (insert text))
-                          (kiai-kernel--git repo "add" "hello.txt")
+               (to-main (lambda (text &optional file)
+                          (with-temp-file (expand-file-name (or file "hello.txt") repo) (insert text))
+                          (kiai-kernel--git repo "add" (or file "hello.txt"))
                           (kiai-kernel--git repo "commit" "-qm" "main moves on"))))
           (unwind-protect
               (let ((id (plist-get (kiai-rpc socket "auto.start" (if (stringp goal) (list :goal goal) goal)) :id))
@@ -603,6 +606,29 @@ issue; the fix passes them, is checked and judged, and merged."
        (should (equal (mapcar (lambda (r) (plist-get r :id)) (kiai-rpc socket "memory.list" (list :kind "issue")))
                       '("I1")))
        (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello"))))))
+
+(ert-deftest kiai-autopilot-tests-work-joined-with-work-merged-meanwhile ()
+  "Other work reaches main while the work is checked, and joins it
+without a conflict, but the two fail the tests together: kiAI brings
+main in and runs the tests before shipping, sends the work back, and
+merges it only once the tests pass with both."
+  (let ((moved nil))
+    (kiai-autopilot-test--run
+     "joined-check: add hello" '(:agents ("local" "checker"))
+     (lambda (run to-main)
+       (when (and (not moved) (equal (plist-get run :step) "check"))
+         (setq moved t)
+         (funcall to-main "hello.txt must say joined\n" "rule.txt")))
+     (lambda (run _socket repo)
+       (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log))))
+         (should moved)
+         (should (equal (plist-get run :status) "done"))
+         (should (seq-some (lambda (l) (string-prefix-p "Brought main into the work" l)) log))
+         (should (member "The tests failed; fixing, round 1" log))
+         (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello\njoined"))
+         (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:rule.txt"))
+                        "hello.txt must say joined"))))
+     "cat hello.txt && { test ! -e rule.txt || grep -q joined hello.txt; }")))
 
 (ert-deftest kiai-autopilot-leaves-the-merge-to-a-person ()
   "With :merge \"human\" there is no judge: the work that passes its check

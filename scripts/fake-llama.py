@@ -73,6 +73,8 @@ same, but its resolver, asked again, keeps the lines of both sides of
 each conflict.
 "redtest-check" first writes hi.txt, which the test command does not
 read, and hello.txt when told that the tests fail.
+"joined-check" writes hello.txt, and "hello" and "joined" in it when told
+that the tests fail; its verifier takes a second and a half, and passes it.
 "dispute-check" writes hello.txt; its verifier fails it, until it is told
 that the implementer answered without changing anything; the implementer
 answers the problems without changing anything; its judge says merge.
@@ -175,7 +177,7 @@ def answer(messages, choice="auto"):
         if choice != "none" and last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
         if any(k in first for k in ("dispute-check", "remix-check", "remix-answer-check", "behind-check",
-                                    "resolve-check", "redtest-check")):
+                                    "resolve-check", "redtest-check", "joined-check")):
             return text_answer("MERGE: YES\nIt does what the issue asks.")
         # With no tools it judges the changes in its task.
         seen = first if choice == "none" else last["content"]
@@ -189,6 +191,14 @@ def answer(messages, choice="auto"):
     if "redtest-check" in first and last["role"] == "user":
         path = "hello.txt" if "so that the tests pass" in last["content"] else "hi.txt"
         return tool_call("write_file", json.dumps({"path": path, "content": "hello\n"}), len(messages))
+    if "joined-check" in first and "Role: **verifier**" in first:
+        if last["role"] == "user":
+            time.sleep(1.5)
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        return text_answer("VERDICT: PASS\nhello.txt is there.")
+    if "joined-check" in first and last["role"] == "user":
+        content = "hello\njoined\n" if "so that the tests pass" in last["content"] else "hello\n"
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": content}), len(messages))
     if "dispute-check" in first and "Role: **verifier**" in first:
         if last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
