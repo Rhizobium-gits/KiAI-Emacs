@@ -297,8 +297,8 @@ it loads or answers."
   "This kernel, of OWN-SOCKET, is ending: stop the server if no one is left.
 Kernels stop it when it has been idle; with no kernel left running, no
 one would, and it would keep its memory."
-  (when (and (= kiai-local--busy 0)
-             (not (seq-some (lambda (f) (and (not (equal (expand-file-name f) (expand-file-name own-socket)))
+  ;; Its own turns end with it: only other kernels count.
+  (when (and (not (seq-some (lambda (f) (and (not (equal (expand-file-name f) (expand-file-name own-socket)))
                                              (kiai-socket-live-p f)))
                             (directory-files (expand-file-name "run" (kiai-home)) t "\\.sock\\'"))))
     (kiai-local--kill-server)))

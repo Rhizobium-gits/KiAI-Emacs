@@ -39,6 +39,27 @@
     (kiai-kernel--git dir "commit" "-qm" "init")
     dir))
 
+(ert-deftest kiai-kernel-login-shells-keep-the-starting-path-first ()
+  "A login shell sets PATH again, as a terminal does; the folders the
+kernel was started with (a virtual environment activated in the
+terminal, say) come first, and the system's own are left to the shell."
+  (skip-unless (not (eq system-type 'windows-nt)))
+  (let* ((venv (make-temp-file "kiai-kt-venv-" t))
+         (bin (expand-file-name "bin" venv))
+         (kiai-start-path (string-join (list bin "/usr/bin" "/bin") path-separator)))
+    (make-directory bin)
+    (with-temp-file (expand-file-name "kiai-kt-probe" bin) (insert "#!/bin/sh\necho from-the-venv\n"))
+    (set-file-modes (expand-file-name "kiai-kt-probe" bin) #o755)
+    (should (equal (kiai-start-path-first) (list bin)))
+    (let ((args (kiai-shell-args "kiai-kt-probe" t)))
+      (with-temp-buffer
+        (apply #'call-process (car args) nil t nil (cdr args))
+        (should (equal (string-trim (buffer-string)) "from-the-venv"))))
+    (let ((kiai-start-path "/usr/bin:/bin:/usr/sbin:/sbin"))
+      (should-not (kiai-start-path-first))
+      (should (equal (last (kiai-shell-args "make check" t)) '("make check"))))
+    (should (equal (kiai-shell-args "make check") '("/bin/sh" "-c" "make check")))))
+
 (ert-deftest kiai-json-as-is-keeps-false-and-null ()
   "JSON read with `kiai-json-as-is' is written out as it came (#68)."
   (let ((text "{\"a\":false,\"b\":null,\"c\":true,\"d\":[false]}"))

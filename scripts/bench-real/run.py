@@ -157,7 +157,7 @@ def kiai(out):
     started = json.loads(k("call", "auto.issues", json.dumps({"agent": "claude"})).stdout)
     runs = {r["id"]: names.get(r["issue"], r["issue"]) for r in started}
     for r in started:
-        log.event(runs[r["id"]], "run started", run=r["id"], issue=r["issue"])
+        log.event(runs[r["id"]], "run started", run=r["id"], ref=r["issue"])
     deadline = time.time() + 3 * 3600
     seen = {}
     while True:
