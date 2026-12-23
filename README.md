@@ -92,8 +92,8 @@ measured against Visual Studio Code with the Claude Code extension (see
 + **It takes longer, and more tokens.** Each change waits for a check and a
   judgment. With Codex checking, the last issue was merged after 14
   minutes, against 5 to 6 in VS Code; with the model on this computer
-  also checking, after 63 to 64. With that model judging and trying plan B
-  instead, and Codex checking (this version), after 14 to 47. Claude used
+  also checking, after 63 to 64. With that model judging and trying plan B,
+  and agents in the cloud checking (this version), after 14 to 47. Claude used
   7.8 to 10.8 M tokens, against 6.0 to 6.7 M, and Codex 0.9 to 3.3 M more.
 
 How it does it:
@@ -764,7 +764,8 @@ at once.
   as on the other side. kiAI ran twice with the model on this computer
   among its agents, and once with Claude and Codex only; then three times
   with plan B ([#92]), with the model on this computer judging and
-  remixing, not checking.
+  remixing, and checking only when the agents in the cloud were busy
+  (twice, in the first run; since then a check prefers them more).
 
 Afterwards, 18 hidden tests (`scripts/bench-backlog/hidden/`), which neither
 side saw, say which issues are done, and 40 crash probes
@@ -776,7 +777,7 @@ side saw, say which issues are done, and 40 crash probes
 | Times the developer was needed after starting the work | 10, 8 | 2, 0 | 0 | 0, 2, 1 |
 | Issues done, by the hidden tests | 6 of 6, 6 of 6 | 6 of 6, 6 of 6 | 6 of 6 | 5 of 6, 6 of 6, 6 of 6 |
 | Crashes, of 40 probes | 11, 11 | 0, 10 | 10 | 15, 10, 10 |
-| Time until the last issue was merged | 6.0, 5.3 min | 64.2, 62.8 min | 14.3 min | 14.3, 47.3, 33.0 min |
+| Time until the last issue was merged | 6.0, 5.3 min | 64.2, 62.8 min | 14.3 min | 14.3, 47.3, 32.9 min |
 | Claude's tokens | 6.7 M, 6.0 M | 8.0 M, 7.9 M | 9.6 M | 7.8 M, 10.0 M, 10.8 M |
 | Codex's tokens | none | 2.7 M, 3.1 M | 3.3 M | 0.9 M, 3.2 M, 1.9 M |
 | The local model's tokens, on this computer | none | 3.4 M, 5.9 M | none | 0.6 M, 1.7 M, 0.04 M |
@@ -820,9 +821,9 @@ side saw, say which issues are done, and 40 crash probes
   catching up; the run with Claude and Codex only had all of [#83].
 - **The runs with plan B.** Each was made after fixing what the one before
   it showed. In the first, two issues reached main at almost the same
-  time, and git joined them without a conflict, but the one merged last
-  broke the `export` command merged just before it: 5 of 6 by the hidden
-  tests, and 15 crashes. kiAI now brings what reached the base into the
+  time, and the last merge, filters by date, joined main without a
+  conflict, but broke the `export` command merged 39 seconds before it:
+  5 of 6 by the hidden tests, and 15 crashes. kiAI now brings what reached the base into the
   work and runs the tests on the two together, conflict or not ([#90]).
   The second ran while other programs kept the Mac very busy (a load
   average of 169 at one reading): Claude's program twice took over 3
@@ -839,12 +840,13 @@ side saw, say which issues are done, and 40 crash probes
   times: 3 times by the model on this computer, once by Codex. Codex's
   copy was kept once, when Claude's program could not start; no copy of
   the local model passed its check first. The local model judged 20
-  times, in 19 to 44 s (the median of each run), with 4,000 to 8,000
-  tokens a judgment, against 21,000 to 23,000 for Codex; with it no
-  longer checking, a check by Codex took 75 to 112 s (the median of each
-  run). Asked to resolve conflicts, it resolved 2 of 10 sets in the first
-  two runs, and each try kept the work waiting for a minute or more: in
-  the third, and by default now, the implementer resolves them ([#91]).
+  times, in 19 to 44 s (the median of each run), with 3,700 to 8,300
+  tokens a judgment (the average of each run), against 21,500 to 22,700
+  for Codex; a check by Codex took 75 to 112 s (the median of each run).
+  Asked to resolve conflicts, it resolved 2 of 10 sets in the first two
+  runs, and each try kept the work waiting, for up to nearly 2 minutes:
+  in the third, and by default now, the implementer resolves them
+  ([#91]).
 - **Independence.** kiAI gives a check to an agent other than the one that
   did the work, unless that one is much busier: once, in the run with
   Claude and Codex only, Claude checked its own work, in a session of its

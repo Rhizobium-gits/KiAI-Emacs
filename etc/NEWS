@@ -188,7 +188,7 @@ tests fail, the conflicts are put back and the implementer resolves
 them, as before.  An empty answer is asked for again once, and lines
 around a conflict that a resolution writes again are written once.  In
 two measured runs it resolved 2 of 10 sets of conflicts, and each try
-kept the work waiting for a minute or more, so by default the
+kept the work waiting, for up to nearly 2 minutes, so by default the
 implementer resolves them.  [#92]
 
 +++
@@ -196,8 +196,8 @@ implementer resolves them.  [#92]
 When other work reached the base after a run's work began, kiAI joined
 the two at shipping and at merging without running the tests, if git
 joined them without a conflict.  Two such changes can still break each
-other: in the comparison with VS Code, the last merge broke the command
-merged just before it.  Now kiAI brings the base into the work and runs
+other: in the comparison with VS Code, the last merge broke a command
+merged 39 seconds before it.  Now kiAI brings the base into the work and runs
 the tests on the two together.  If they pass, the work goes on with no
 new check; if they fail, it goes back to its implementer.  [#92]
 
