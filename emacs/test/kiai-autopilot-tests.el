@@ -691,7 +691,8 @@ again."
 is in a folder of the PATH the kernel started with: the agent's own
 shell may find another one, without what the tests need."
   (let* ((bin (directory-file-name (file-truename (make-temp-file "kiai-at-bin-" t))))
-         (py (expand-file-name "python3" bin))
+         ;; On MS-Windows a program is a file with a suffix such as .exe.
+         (py (expand-file-name (if (eq system-type 'windows-nt) "python3.exe" "python3") bin))
          (kiai-start-path (string-join (list bin "/usr/bin" "/bin") path-separator)))
     (unwind-protect
         (progn

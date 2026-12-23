@@ -895,9 +895,13 @@ one: a login shell leaves out a virtual environment, and the python3 it
 finds instead may lack what the tests need."
   (let ((word (car (split-string (kiai-kernel--str kiai-kernel--config :test)))))
     (and word (not (string-match-p "[/=\\$`'\"]" word))
+         ;; On MS-Windows the file has a suffix the command leaves out.
          (cl-loop for d in (kiai-start-path-first)
-                  for f = (expand-file-name word d)
-                  when (and (file-executable-p f) (not (file-directory-p f))) return f))))
+                  thereis (cl-loop for suffix in (if (member "" exec-suffixes) exec-suffixes
+                                                   (append exec-suffixes '("")))
+                                   for f = (expand-file-name (concat word suffix) d)
+                                   when (and (file-executable-p f) (not (file-directory-p f)))
+                                   return f)))))
 
 (defun kiai-autopilot--tests-note ()
   "What a check is told when kiAI's run of the tests passed."
