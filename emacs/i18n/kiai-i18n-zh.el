@@ -1125,7 +1125,15 @@
  "Waiting for its turn: %s"
  "等待轮到：%s"
  "Kept the lines that this work and %s both added (%s)"
- "这项工作和 %s 都只是添加了行，已保留两者（%s）")
+ "这项工作和 %s 都只是添加了行，已保留两者（%s）"
+ "%s hit its usage limit and rests until %s; checking again"
+ "%s 已达到用量上限，休息到 %s；重新检查"
+ "The check %s did not finish (%s); checking again"
+ "检查 %s 未完成（%s）；重新检查"
+ "%s hit its usage limit and rests until %s; judging again"
+ "%s 已达到用量上限，休息到 %s；重新判定"
+ "The judge %s did not finish (%s); judging again"
+ "判定 %s 未完成（%s）；重新判定")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

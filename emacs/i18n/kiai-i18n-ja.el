@@ -1125,7 +1125,15 @@
  "Waiting for its turn: %s"
  "順番待ち：%s"
  "Kept the lines that this work and %s both added (%s)"
- "この作業と %s がどちらも行を足しただけだったので、両方を残しました（%s）")
+ "この作業と %s がどちらも行を足しただけだったので、両方を残しました（%s）"
+ "%s hit its usage limit and rests until %s; checking again"
+ "%s が使用量の上限に達したので %s まで休ませ、確かめ直します"
+ "The check %s did not finish (%s); checking again"
+ "確認 %s は終わりませんでした（%s）。確かめ直します"
+ "%s hit its usage limit and rests until %s; judging again"
+ "%s が使用量の上限に達したので %s まで休ませ、判定し直します"
+ "The judge %s did not finish (%s); judging again"
+ "判定 %s は終わりませんでした（%s）。判定し直します")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

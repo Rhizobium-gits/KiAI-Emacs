@@ -1126,7 +1126,15 @@
  "Waiting for its turn: %s"
  "Wartet, bis es an der Reihe ist: %s"
  "Kept the lines that this work and %s both added (%s)"
- "Diese Arbeit und %s haben nur Zeilen hinzugefügt: die beider wurden behalten (%s)")
+ "Diese Arbeit und %s haben nur Zeilen hinzugefügt: die beider wurden behalten (%s)"
+ "%s hit its usage limit and rests until %s; checking again"
+ "%s hat sein Nutzungslimit erreicht und pausiert bis %s; erneute Prüfung"
+ "The check %s did not finish (%s); checking again"
+ "Die Prüfung %s wurde nicht beendet (%s); erneute Prüfung"
+ "%s hit its usage limit and rests until %s; judging again"
+ "%s hat sein Nutzungslimit erreicht und pausiert bis %s; erneutes Urteil"
+ "The judge %s did not finish (%s); judging again"
+ "Das Urteil %s wurde nicht beendet (%s); erneutes Urteil")
 
 (provide 'kiai-i18n-de)
 ;;; kiai-i18n-de.el ends here

@@ -748,6 +748,48 @@ second check and no second judgment."
          (should (string-prefix-p "Merged into main" (car (last log))))
          (should (string-empty-p (kiai-kernel--out (kiai-kernel--git repo "status" "--porcelain")))))))))
 
+;; Agents that hit the limit of their plan
+
+(ert-deftest kiai-autopilot-reads-when-a-limit-ends ()
+  "The time a usage limit ends, from the error of the agent."
+  (let* ((now (float-time (encode-time (list 0 30 16 23 12 2026 nil -1 nil))))
+         (at (lambda (h m &optional day)
+               (float-time (encode-time (list 0 m h (or day 23) 12 2026 nil -1 nil))))))
+    (should (equal (kiai-autopilot-limit-until
+                    "Codex: You\u2019ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 7:05 PM." now)
+                   (funcall at 19 5)))
+    (should (equal (kiai-autopilot-limit-until "You've hit your limit \u00b7 resets 3am (Asia/Tokyo)" now)
+                   (funcall at 3 0 24)))
+    (should (equal (kiai-autopilot-limit-until "Claude AI usage limit reached|1798000000" (- 1798000000 600.0))
+                   1798000000.0))
+    (should (equal (kiai-autopilot-limit-until "Rate limit exceeded" now) (+ now 3600)))
+    (should-not (kiai-autopilot-limit-until "Local model: Loading model" now))
+    (should-not (kiai-autopilot-limit-until nil now))))
+
+(ert-deftest kiai-autopilot-checks-again-when-an-agent-hits-its-limit ()
+  "The agent that checks the work hits its usage limit: it rests until
+the time it names, another agent checks the work, and the run is
+merged with no person."
+  (clrhash kiai-autopilot--resting)
+  (unwind-protect
+      (kiai-autopilot-test--run
+       "limit-check: add hello" '(:agents ("checker" "local") :remix "off")
+       nil
+       (lambda (run socket repo)
+         (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log)))
+               (tasks (append (plist-get (kiai-rpc socket "state") :tasks) nil)))
+           (unless (equal (plist-get run :status) "done")
+             (dolist (l log) (message "run log: %s" l)))
+           (should (equal (plist-get run :status) "done"))
+           (should (seq-some (lambda (l) (string-match-p "\\`checker hit its usage limit and rests until 19:05; checking again\\'" l))
+                             log))
+           (let ((checks (seq-filter (lambda (x) (equal (plist-get x :role) "verifier")) tasks)))
+             (should (equal (mapcar (lambda (x) (list (plist-get x :agent) (plist-get x :status))) checks)
+                            '(("checker" "failed") ("local" "done")))))
+           (should (string-prefix-p "Merged into main" (car (last log))))
+           (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello")))))
+    (clrhash kiai-autopilot--resting)))
+
 (ert-deftest kiai-autopilot-leaves-the-merge-to-a-person ()
   "With :merge \"human\" there is no judge: the work that passes its check
 is committed on its branch, and the run ends there, for a person."

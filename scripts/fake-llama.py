@@ -79,6 +79,9 @@ that the tests fail; its verifier takes a second and a half, and passes it.
 smaller point after FOLLOW-UP:, and "none"; its judge says merge.
 "added-check" adds a line to a.txt and writes hello.txt; its verifier
 takes a second and a half, and passes it.
+"limit-check" writes hello.txt; the server answers its first check with
+the error of a usage limit ("Try again at 7:05 PM"), and the next one
+passes it; its judge says merge.
 "issue-check" writes bye.txt when the request says "add bye", else
 hello.txt; its verifier passes it, and its judge says merge.  Asked to
 write kiAI's journal (role journal), it says how many pieces of work
@@ -121,9 +124,16 @@ def kept_tools(messages):
     return sum(1 for m in messages if m["role"] == "tool" and not m["content"].startswith(ROOM_NOTE))
 
 
+LIMITED = []
+
+
 def failure(messages, choice):
     """The (status, error) the server answers MESSAGES with, or None."""
     first = next(m["content"] for m in messages if m["role"] == "user")
+    if "limit-check" in first and "Role: **verifier**" in first and not LIMITED:
+        LIMITED.append(first)
+        return 429, {"code": 429, "type": "rate_limit_error",
+                     "message": "You've hit your usage limit. Try again at 7:05 PM."}
     if "error-check" in first:
         return 500, {"code": 500, "message": "Loading model", "type": "unavailable_error"}
     if "spill-check" in first and choice != "none" and kept_tools(messages) >= 3:
@@ -190,7 +200,7 @@ def answer(messages, choice="auto"):
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
         if any(k in first for k in ("dispute-check", "remix-check", "remix-answer-check", "behind-check",
                                     "resolve-check", "redtest-check", "joined-check", "followup-check",
-                                    "issue-check", "added-check")):
+                                    "issue-check", "added-check", "limit-check")):
             return text_answer("MERGE: YES\nIt does what the issue asks.")
         # With no tools it judges the changes in its task.
         seen = first if choice == "none" else last["content"]
@@ -202,6 +212,12 @@ def answer(messages, choice="auto"):
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
         return text_answer("VERDICT: PASS\nhello.txt is there.\n\nFOLLOW-UP:\n- say who hello.txt greets\n- none")
     if "followup-check" in first and last["role"] == "user":
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello\n"}), len(messages))
+    if "limit-check" in first and "Role: **verifier**" in first:
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        return text_answer("VERDICT: PASS\nhello.txt says hello.")
+    if "limit-check" in first and last["role"] == "user":
         return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello\n"}), len(messages))
     if "added-check" in first and "Role: **verifier**" in first:
         if last["role"] == "user":

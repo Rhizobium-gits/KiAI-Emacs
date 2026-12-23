@@ -1125,7 +1125,15 @@
  "Waiting for its turn: %s"
  "차례를 기다리는 중: %s"
  "Kept the lines that this work and %s both added (%s)"
- "이 작업과 %s가 모두 줄을 추가하기만 해서 둘 다 남겼습니다 (%s)")
+ "이 작업과 %s가 모두 줄을 추가하기만 해서 둘 다 남겼습니다 (%s)"
+ "%s hit its usage limit and rests until %s; checking again"
+ "%s가 사용량 한도에 도달해 %s까지 쉬게 하고 다시 확인합니다"
+ "The check %s did not finish (%s); checking again"
+ "확인 %s이(가) 끝나지 않았습니다 (%s). 다시 확인합니다"
+ "%s hit its usage limit and rests until %s; judging again"
+ "%s가 사용량 한도에 도달해 %s까지 쉬게 하고 다시 판정합니다"
+ "The judge %s did not finish (%s); judging again"
+ "판정 %s이(가) 끝나지 않았습니다 (%s). 다시 판정합니다")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

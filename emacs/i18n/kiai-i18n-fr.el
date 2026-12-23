@@ -1126,7 +1126,15 @@
  "Waiting for its turn: %s"
  "En attente de son tour : %s"
  "Kept the lines that this work and %s both added (%s)"
- "Ce travail et %s n'avaient fait qu'ajouter des lignes : celles des deux ont été gardées (%s)")
+ "Ce travail et %s n'avaient fait qu'ajouter des lignes : celles des deux ont été gardées (%s)"
+ "%s hit its usage limit and rests until %s; checking again"
+ "%s a atteint sa limite d'utilisation et se repose jusqu'à %s ; nouvelle vérification"
+ "The check %s did not finish (%s); checking again"
+ "La vérification %s ne s'est pas terminée (%s) ; nouvelle vérification"
+ "%s hit its usage limit and rests until %s; judging again"
+ "%s a atteint sa limite d'utilisation et se repose jusqu'à %s ; nouveau jugement"
+ "The judge %s did not finish (%s); judging again"
+ "Le jugement %s ne s'est pas terminé (%s) ; nouveau jugement")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

@@ -252,6 +252,56 @@ They are closed with the run's work: they are not work of their own.")
   "Non-nil if AGENT is a model on this computer."
   (equal (kiai-kernel--str (kiai-kernel--agent-spec agent) :builtin) "local"))
 
+;;;; Agents that hit the limit of their plan
+
+(defvar kiai-autopilot--resting (make-hash-table :test #'equal)
+  "Agents that hit their usage limit: the name, to the time they may run again.")
+
+(defconst kiai-autopilot-limit-re
+  (concat "\\(?:usage limit\\|rate limit\\|rate_limit\\|limit reached\\|hit your limit\\|"
+          "quota\\|too many requests\\)")
+  "What the error of an agent says when it hit the limit of its plan.")
+
+(defun kiai-autopilot-limit-until (text &optional now)
+  "When an agent that failed with TEXT may run again, as a float time.
+Nil unless TEXT says that it hit a usage limit.  The time TEXT names,
+as \"try again at 7:05 PM\" or \"resets 3am\": the next such time
+after NOW, in local time; or a Unix time after a `|'; else an hour
+after NOW."
+  (let ((now (or now (float-time)))
+        (case-fold-search t))
+    (when (and (stringp text) (string-match-p kiai-autopilot-limit-re text))
+      (or (and (string-match "|\\([0-9]\\{10\\}\\)\\b" text)
+               (let ((u (float (string-to-number (match-string 1 text)))))
+                 (and (> u now) (< u (+ now 86400)) u)))
+          (let ((hm (cond ((string-match "\\b\\([0-9]\\{1,2\\}\\)\\(?::\\([0-5][0-9]\\)\\)? ?\\([ap]\\)\\.?m\\b" text)
+                           (let ((h (string-to-number (match-string 1 text))))
+                             (and (<= 1 h 12)
+                                  (cons (+ (mod h 12) (if (equal (downcase (match-string 3 text)) "p") 12 0))
+                                        (if (match-string 2 text) (string-to-number (match-string 2 text)) 0)))))
+                          ((string-match "\\b\\([01]?[0-9]\\|2[0-3]\\):\\([0-5][0-9]\\)\\b" text)
+                           (cons (string-to-number (match-string 1 text))
+                                 (string-to-number (match-string 2 text)))))))
+            (when hm
+              (let* ((d (decode-time now))
+                     (at (float-time (encode-time (list 0 (cdr hm) (car hm) (nth 3 d) (nth 4 d) (nth 5 d)
+                                                        nil -1 nil)))))
+                (if (<= at now) (+ at 86400) at))))
+          (+ now 3600)))))
+
+(defun kiai-autopilot--rest (task)
+  "If TASK failed on its agent's usage limit, let the agent rest till then.
+Return the time it may run again, or nil."
+  (let ((until (and (equal (plist-get task :status) "failed")
+                    (kiai-autopilot-limit-until (plist-get task :error)))))
+    (when until (puthash (plist-get task :agent) until kiai-autopilot--resting))
+    until))
+
+(defun kiai-autopilot--resting-p (name)
+  "Non-nil if the agent NAME hit its usage limit and may not run yet."
+  (let ((until (gethash name kiai-autopilot--resting)))
+    (and until (< (float-time) until))))
+
 (defun kiai-autopilot-pick (job &optional avoid prefer)
   "Choose an agent for JOB: \"implement\", \"check\" or \"judge\".
 Prefer, in this order: an agent that can run now; one that is not
@@ -265,6 +315,7 @@ once and spends no tokens; not AVOID; the least busy.  Return
          (ready (cl-remove-if-not
                  (lambda (a) (and (plist-get a :available)
                                   (string-empty-p (or (plist-get a :note) ""))
+                                  (not (kiai-autopilot--resting-p (plist-get a :name)))
                                   (or (null allowed) (member (plist-get a :name) allowed))))
                  (append (kiai-kernel-agents-view kiai-kernel--config) nil)))
          (preferred (kiai-kernel--agent-for-role "implementer"))
@@ -859,11 +910,31 @@ happens once in a run; the next time, a person decides."
        (kiai-autopilot--follow-ups run ck)
        (kiai-autopilot--gate run))
       ("fail" (kiai-autopilot--rework run ck (kiai-t "The check found problems") (kiai-autopilot--drop-judge run)))
-      (_ (kiai-autopilot--drop-judge run)
-         (kiai-autopilot--wait-for-you
-          run (if (equal (plist-get ck :status) "done")
-                  (kiai-t "The check %s gave no verdict" id)
-                (kiai-t "The check %s did not finish (%s)" id (plist-get ck :status))))))))
+      (_ (unless (kiai-autopilot--check-again run ck)
+           (kiai-autopilot--drop-judge run)
+           (kiai-autopilot--wait-for-you
+            run (if (equal (plist-get ck :status) "done")
+                    (kiai-t "The check %s gave no verdict" id)
+                  (kiai-t "The check %s did not finish (%s)" id (plist-get ck :status)))))))))
+
+(defun kiai-autopilot--check-again (run ck)
+  "Have RUN's work checked again, when its check CK failed to run.
+Twice in a run at most, and when an agent can check now.  An agent
+that failed on its usage limit rests, so that another one checks; the
+judge goes on.  Return non-nil if a new check began."
+  (let ((n (or (plist-get run :rechecks) 0))
+        (tk (kiai-kernel--task (plist-get run :task))))
+    (when (and tk (equal (plist-get ck :status) "failed") (< n 2))
+      (let ((until (kiai-autopilot--rest ck)))
+        (when (kiai-autopilot-pick "check" (plist-get tk :agent))
+          (plist-put run :rechecks (1+ n))
+          (kiai-autopilot--log
+           run (if until
+                   (kiai-t "%s hit its usage limit and rests until %s; checking again"
+                           (plist-get ck :agent) (format-time-string "%H:%M" until))
+                 (kiai-t "The check %s did not finish (%s); checking again" (plist-get ck :id) (plist-get ck :status))))
+          (kiai-autopilot--check run tk)
+          t)))))
 
 (defun kiai-autopilot--follow-ups (run ck)
   "Open one issue for the smaller points the check CK of RUN listed.
@@ -986,6 +1057,7 @@ Unless ANY, only those that :auto :agents allows."
     (delq nil (mapcar (lambda (a)
                         (and (plist-get a :available)
                              (string-empty-p (or (plist-get a :note) ""))
+                             (not (kiai-autopilot--resting-p (plist-get a :name)))
                              (or (null allowed) (member (plist-get a :name) allowed))
                              (plist-get a :name)))
                       (append (kiai-kernel-agents-view kiai-kernel--config) nil)))))
@@ -1088,7 +1160,8 @@ REPORT is what FROM found, recorded as REF if it was."
         ("pass" (aset (plist-get run :pair_verdicts) i "pass")
                 (kiai-autopilot--pair-decide run))
         ("fail" (kiai-autopilot--attempt-failed run i ck))
-        (_ (aset (plist-get run :pair_verdicts) i "out")
+        (_ (kiai-autopilot--rest ck)
+           (aset (plist-get run :pair_verdicts) i "out")
            (kiai-autopilot--pair-decide run))))))
 
 (defun kiai-autopilot--attempt-failed (run i from)
@@ -1772,7 +1845,24 @@ NOTE, if given, ends the request to the judge."
        (kiai-autopilot--log run (kiai-t "The judge said do not merge (%s)" (plist-get jt :id)))
        (kiai-autopilot--gate run))
       (_ (plist-put run :judge "")
-         (kiai-autopilot--wait-for-you run (kiai-t "The judge %s gave no decision" (plist-get jt :id)))))))
+         (unless (kiai-autopilot--judge-again run jt)
+           (kiai-autopilot--wait-for-you run (kiai-t "The judge %s gave no decision" (plist-get jt :id))))))))
+
+(defun kiai-autopilot--judge-again (run jt)
+  "Have RUN's work judged again, when its judge JT failed to run.
+As `kiai-autopilot--check-again'.  Return non-nil if a new judge began."
+  (let ((n (or (plist-get run :rejudges) 0))
+        (tk (kiai-kernel--task (plist-get run :task))))
+    (when (and tk (equal (plist-get jt :status) "failed") (< n 2))
+      (let ((until (kiai-autopilot--rest jt)))
+        (when (kiai-autopilot-pick "judge" (plist-get tk :agent))
+          (plist-put run :rejudges (1+ n))
+          (kiai-autopilot--log
+           run (if until
+                   (kiai-t "%s hit its usage limit and rests until %s; judging again"
+                           (plist-get jt :agent) (format-time-string "%H:%M" until))
+                 (kiai-t "The judge %s did not finish (%s); judging again" (plist-get jt :id) (plist-get jt :status))))
+          (kiai-autopilot--start-judge run))))))
 
 (defun kiai-autopilot--step-merge (run)
   "Squash-merge RUN's work, and delete its branch."

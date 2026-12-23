@@ -1126,7 +1126,15 @@
  "Waiting for its turn: %s"
  "Esperando su turno: %s"
  "Kept the lines that this work and %s both added (%s)"
- "Este trabajo y %s solo añadieron líneas: se conservaron las de ambos (%s)")
+ "Este trabajo y %s solo añadieron líneas: se conservaron las de ambos (%s)"
+ "%s hit its usage limit and rests until %s; checking again"
+ "%s llegó a su límite de uso y descansa hasta las %s; se comprueba de nuevo"
+ "The check %s did not finish (%s); checking again"
+ "La comprobación %s no terminó (%s); se comprueba de nuevo"
+ "%s hit its usage limit and rests until %s; judging again"
+ "%s llegó a su límite de uso y descansa hasta las %s; se juzga de nuevo"
+ "The judge %s did not finish (%s); judging again"
+ "El juicio %s no terminó (%s); se juzga de nuevo")
 
 (provide 'kiai-i18n-es)
 ;;; kiai-i18n-es.el ends here
