@@ -225,9 +225,31 @@ the base, and the base with the maintainers' 7 fixes applied
 and the names of each identifier.
 
 - **Changed what both kept** (`regression`): the base and the oracle
-  agree, and the side differs. Most of these break something, such as
-  `BEGIN TRAN; UPDATE ...; COMMIT TRAN;` no longer split in three; a few
-  mend what the base got wrong as well, so the report lists examples.
+  agree, and the side differs. A fix that broke something would show
+  here, but the base and the oracle can both be wrong, and a side can
+  mend that too: read the examples the report lists, not only the
+  count. In the twelve runs made so far (the six of the main README,
+  and the six of earlier versions before them), every input counted
+  here was read: 7 distinct inputs.
+  - Two `REPEAT ... END REPEAT;` inside `BEGIN ... END` are kept whole
+    by every tree of both sides, where the base ends the block at
+    `END REPEAT;`.
+  - `BEGIN TRAN; UPDATE ...; COMMIT TRAN;`, and the same with
+    `DISTRIBUTED TRANSACTION`, are split in three by one tree of VS
+    Code and five of kiAI, where the base keeps each as one statement.
+    T-SQL means three, and so does the base's code, which lists `TRAN`
+    and `DISTRIBUTED` among the words that make a `BEGIN` start a
+    transaction and never reaches them. But the same trees also split
+    `BEGIN work(); NULL; END;` in three, a block that calls a routine
+    named `work`: the change that mends the one breaks the other.
+  - Two T-SQL `IF ... BEGIN ... END` in a row are split before
+    `SELECT 3;` by one tree of kiAI.
+  - `   FROM bar) as foo`, a fragment of a test with a parenthesis that
+    is not opened, is grouped as two names instead of one by three
+    trees of kiAI.
+  - In `ALTER TABLE..... ;`, at the end of a test of two `CREATE
+    FUNCTION`, the parent name of `TABLE.....` is `.` instead of
+    `TABLE` in one tree of VS Code.
 - **New crash:** the side raises an exception or hangs (5 s) where the
   oracle does not.
 - **Other:** the oracle changed the result, and the side's differs from

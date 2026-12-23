@@ -501,24 +501,24 @@ Read from the template that `kiai up' writes, so the two cannot differ."
                            . "自分がしていることを宣言します。エージェントも .kiai/claims.md で宣言するので、同じ作業を重ねて始めずにすみます。")
                      :ex "kiai claim \"the login page\" --who me")))
       (:title ("Settings: .kiai/config.eld" . "設定：.kiai/config.eld") :settings t))
-     ((:title ("Autopilot: a goal to a merged pull request" . "自動運転：目標からマージまで") :pic autopilot
-       :items ((:key kiai-autopilot :cli "kiai auto \"GOAL\" [--merge ai|human] [--rounds N]"
-                     :doc ("An issue, the work, kiAI's test run, a check and a judge side by side, one Conventional Commit, a pull request, a squash merge. A failure becomes an issue; the model on this computer remixes a copy in the background (plan B), and the first to pass is kept. -\u2060-\u2060merge human leaves the merge to you."
-                           . "issue・作業・kiAI の試験・確認と判定を同時に・Conventional Commit 1 つ・プルリクエスト・squash マージ。落ちたら issue に。このコンピュータのモデルが裏で写しをリミックスし（裏の案）、先に通ったほうを残します。-\u2060-\u2060merge human ならマージはあなたが。")
+     ((:title ("Autopilot: your issues to merged pull requests" . "自動運転：issue からマージまで") :pic autopilot
+       :items ((:key kiai-autopilot :cli "kiai auto [--wait]"
+                     :doc ("Take on every open issue, 4 at a time: the work, kiAI's test run, a check and a judge side by side, one Conventional Commit, a pull request, a squash merge. Only what should stop the merge sends the work back; smaller points become an issue for later."
+                           . "開いている issue を全部、4 件ずつ。作業・kiAI の試験・確認と判定を同時に・Conventional Commit 1 つ・プルリクエスト・squash マージ。差し戻すのはマージを止めるべき問題だけで、小さな点は「あとで」の issue にします。")
+                     :ex "kiai auto --wait")
+               (:cli "kiai auto \"GOAL\" [--merge ai|human] [--rounds N]"
+                     :doc ("The same for one goal; kiAI opens its issue. The model on this computer remixes a copy of failing work in the background (plan B), and the first to pass is kept. -\u2060-\u2060merge human leaves the merge to you."
+                           . "目標 1 つで同じことをします（issue は kiAI が開く）。落ちた作業は、このコンピュータのモデルが裏で写しをリミックスし（裏の案）、先に通ったほうを残します。-\u2060-\u2060merge human ならマージはあなたが。")
                      :ex "kiai auto \"add a --json flag\" --merge human")
+               (:cli "kiai"
+                     :doc ("Write the journal: what was merged, what waits for you, the tokens each agent used. The model on this computer writes it, on the issue \"kiAI journal\", or in the memory."
+                           . "記録を書きます：マージしたもの・あなた待ちのもの・エージェントごとのトークン。このコンピュータのモデルが書き、issue「kiAI journal」か記憶に残します。"))
                (:cli "kiai auto list | auto log ID | auto stop ID"
                      :doc ("List the runs, read one, or stop it." . "自動運転を一覧する・記録を読む・止める。"))))
       (:title ("Extensions in Emacs Lisp" . "Emacs Lisp の拡張")
        :items ((:pic ext :key kiai-extensions
                      :doc ("Commands and hooks in .kiai/ext/*.el. An agent may propose one: read it, then C-c C-c loads it and C-c C-k throws it away."
-                           . ".kiai/ext/*.el にコマンドやフックを書きます。エージェントも提案します。読んでから、C-c C-c で読み込み、C-c C-k で捨てます。"))))
-      (:title ("Choose the agents" . "エージェントを選ぶ")
-       :items ((:pic roles :set "(:roles (:implementer \"codex\" :reviewer \"claude\"))"
-                     :doc ("Who takes each role in plans; the autopilot prefers the implementer. Who checks is :verify. Claude, Codex, Gemini, the local model, or any agent that speaks ACP."
-                           . "計画で、どの役を誰にするか（自動運転は実装役を優先）。確かめる役は :verify で決めます。Claude・Codex・Gemini・ローカルモデル、または ACP で話すどのエージェントでも。"))
-               (:pic allow :set "(:agents (:claude (:permissions \"allow\")))"
-                     :doc ("Let an agent act without asking. It starts in its own worktree and is told to stay there, but kiAI does not hold it there."
-                     . "エージェントが聞かずに動けるようにします。自分の worktree で始まり、そこにいるよう言われますが、閉じ込めるわけではありません。")))))
+                           . ".kiai/ext/*.el にコマンドやフックを書きます。エージェントも提案します。読んでから、C-c C-c で読み込み、C-c C-k で捨てます。")))))
      ((:title ("Memory and your notes" . "記憶と自分のノート")
        :items ((:pic memory :key kiai-memory-record :cli "kiai mem add KIND \"TITLE\" [\"BODY\"]"
                      :doc ("A decision, issue, experiment, research or note: one Markdown file each, in your checkout, to commit with the code. Agents record them too."
@@ -537,7 +537,14 @@ Read from the template that `kiai up' writes, so the two cannot differ."
                      :doc ("A GGUF model in ~/.kiai/models/, run by llama.cpp. kiAI starts it when a task needs it and stops it after :idle minutes; M-x kiai-local-stop stops it now."
                            . "~/.kiai/models/ の GGUF のモデルを llama.cpp で動かします。必要なときに起こし、:idle 分使われなければ止めます。M-x kiai-local-stop ですぐ止まります。")
                      :ex "kiai task \"explain this module\" --agent local"
-                     :needs kiai-local-stop))))))
+                     :needs kiai-local-stop)))
+      (:title ("Choose the agents" . "エージェントを選ぶ")
+       :items ((:pic roles :set "(:roles (:implementer \"codex\" :reviewer \"claude\"))"
+                     :doc ("Who takes each role in plans; the autopilot prefers the implementer. Who checks is :verify. Claude, Codex, Gemini, the local model, or any agent that speaks ACP."
+                           . "計画で、どの役を誰にするか（自動運転は実装役を優先）。確かめる役は :verify で決めます。Claude・Codex・Gemini・ローカルモデル、または ACP で話すどのエージェントでも。"))
+               (:pic allow :set "(:agents (:claude (:permissions \"allow\")))"
+                     :doc ("Let an agent act without asking. It starts in its own worktree and is told to stay there, but kiAI does not hold it there."
+                     . "エージェントが聞かずに動けるようにします。自分の worktree で始まり、そこにいるよう言われますが、閉じ込めるわけではありません。")))))))
   "The pages of the cheatsheet: each a list of columns, each a list of sections.")
 
 ;;;; Checks

@@ -28,9 +28,16 @@ if command -v sips >/dev/null 2>&1; then
   echo "wrote docs/kiai-icon.png, docs/favicon.png"
 fi
 
+# Chrome now and then exits with an error after it has written the
+# file (seen with the display asleep): what counts is the file.
 print_pdf () {
+  rm -f "docs/$2"
   "$CHROME" --headless=new --disable-gpu --no-pdf-header-footer \
-    --print-to-pdf="$PWD/docs/$2" "file://$PWD/docs/$1" 2>/dev/null
+    --print-to-pdf="$PWD/docs/$2" "file://$PWD/docs/$1" 2>/dev/null || true
+  if [ ! -s "docs/$2" ]; then
+    echo "Chrome did not write docs/$2" >&2
+    exit 1
+  fi
   echo "wrote docs/$2"
 }
 
