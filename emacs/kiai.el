@@ -448,8 +448,14 @@ Return the result."
      (setf (kiai--conn-claims conn) (append (plist-get ev :claims) nil))
      (kiai--schedule-refresh conn t))
     ("auto"
-     (setf (kiai--conn-autos conn) (kiai--upsert (kiai--conn-autos conn) (plist-get ev :run) :id))
-     (kiai--schedule-refresh conn t))
+     (let* ((run (plist-get ev :run))
+            (before (plist-get (cl-find (plist-get run :id) (kiai--conn-autos conn)
+                                        :key (lambda (x) (plist-get x :id)) :test #'equal)
+                               :status)))
+       (setf (kiai--conn-autos conn) (kiai--upsert (kiai--conn-autos conn) run :id))
+       (kiai--schedule-refresh conn t)
+       (unless (equal before (plist-get run :status))
+         (run-hook-with-args 'kiai-run-status-functions conn run before))))
     ("notice" (message "kiAI: %s" (plist-get ev :text)))
     ("extension.proposed" (run-at-time 0 nil #'kiai--review-extension conn ev))
     ("hook" (run-at-time 0 nil #'kiai--run-hook conn ev))
@@ -647,6 +653,11 @@ With SHORT, leave out tasks that are only working."
   "Functions called with CONN, TASK and BEFORE when a task changes status.
 BEFORE is the status it had, nil for a task that is new.  The agent
 shell says there what its tasks have become.")
+
+(defvar kiai-run-status-functions nil
+  "Functions called with CONN, RUN and BEFORE when a run changes status.
+RUN is a run of the autopilot; BEFORE is the status it had, nil for a
+run that is new.")
 
 (defun kiai--seen-visible-buffers ()
   "Mark the tasks of visible task buffers seen (when Emacs is in use)."

@@ -45,7 +45,7 @@
 ;; In Emacs the shell is a comint buffer, as that of ielm is: its process
 ;; runs no program, and what you type goes to `kiai-shell-run'.  A task
 ;; that finishes, fails, stops or waits for you says so on a line above
-;; the prompt.
+;; the prompt, and so does a run of the autopilot that ends.
 ;;
 ;; This is a client: nothing here runs in the kernel.
 
@@ -69,6 +69,7 @@
 (defvar kiai--root)
 (defvar kiai--conns)
 (defvar kiai-task-status-functions)
+(defvar kiai-run-status-functions)
 
 (defcustom kiai-shell-history-file (locate-user-emacs-file "kiai-sh-history")
   "The file that keeps the lines typed in the agent shell, or nil for none.
@@ -104,6 +105,7 @@ and quit.")
   exit, quit                leave
   ; like this               a comment: nothing
 The text after @agent, >ID, ?, ?? and ! runs to the end of the line: no quotes.
+Any other line is split into words as a shell splits it: task \"fix the parser\".
 kiai help lists every command.
 "
   "What the line help of the agent shell prints.")
@@ -210,17 +212,20 @@ that takes no text."
   "ARGV, the arguments of a `kiai' command, when none of its words is lost.
 A text with no quotes around it is several words, and `kiai' goes on
 with the first of them.  For the commands that take a text that is an
-error here: an agent must not start on the first word of a sentence."
+error here: an agent must not start on the first word of a sentence.
+Nor must stop, which stops the kernel, be given a task to stop."
   (let (kiai-cli--pos kiai-cli--flags)
     (kiai-cli--parse argv)
     (let ((most (kiai-shell--most kiai-cli--pos))
           (command (car kiai-cli--pos)))
-      (when (and most (> (length (cdr kiai-cli--pos)) most))
-        (kiai-shell--error
-         (if (equal command "auto")
-             "too many words for `auto': one goal in quotes, or issues such as #12,#15"
-           "too many words for `%s': put the text in quotes")
-         command))))
+      (cond
+       ;; `stop t12' was meant for a task, and would stop every agent.
+       ((and (equal command "stop") (cdr kiai-cli--pos))
+        (kiai-shell--error "stop takes no argument: it stops the kernel (cancel ID stops a task)"))
+       ((not (and most (> (length (cdr kiai-cli--pos)) most))) nil)
+       ((equal command "auto")
+        (kiai-shell--error "too many words for `auto': one goal in quotes, or issues such as #12,#15"))
+       (t (kiai-shell--error "too many words for `%s': put the text in quotes" command)))))
   argv)
 
 (defun kiai-shell--parse-task (rest)
@@ -280,8 +285,6 @@ HINT says what is missing when REST is empty."
       (when (cdr words)
         (kiai-shell--error "ls lists the tasks and takes no argument (!ls runs the ls of the system)"))
       (list "status"))
-     ((and (equal word "stop") (cdr words))
-      (kiai-shell--error "stop takes no argument: it stops the kernel (cancel ID stops a task)"))
      ((member word kiai-shell-commands) (kiai-shell--checked words))
      (t (kiai-shell--error "unknown command `%s' (help lists the lines kiai sh takes)" word)))))
 
@@ -554,8 +557,9 @@ Type a line after the prompt and \\`RET':
   help                      these lines
 
 A task that finishes, fails, stops or waits for you says so on a line
-above the prompt.  A line that waits (wait, watch, auto --wait, a long
-shell command) keeps Emacs busy until it ends or you type \\`C-g'.
+above the prompt, and so does a run of the autopilot that ends.  A line
+that waits (wait, watch, auto --wait, a long shell command) keeps Emacs
+busy until it ends or you type \\`C-g'.
 
 \\{kiai-shell-mode-map}"
   :interactive nil
@@ -577,14 +581,19 @@ shell command) keeps Emacs busy until it ends or you type \\`C-g'.
   "The agent shell for the folder DIR, a buffer; make it if there is none.
 With STANDALONE, leaving it ends Emacs."
   (let* ((dir (file-name-as-directory (expand-file-name dir)))
-         (top (kiai-git-toplevel dir))
-         (buffer (get-buffer-create
-                  (format "*kiai sh: %s*" (file-name-nondirectory (directory-file-name (or top dir)))))))
+         (root (file-name-as-directory (or (kiai-git-toplevel dir) dir)))
+         (buffer (or (seq-find (lambda (b)
+                                 (and (eq (buffer-local-value 'major-mode b) 'kiai-shell-mode)
+                                      (equal (buffer-local-value 'kiai-shell--dir b) root)))
+                               (buffer-list))
+                     ;; Another folder of the same name has the name: <2>.
+                     (generate-new-buffer
+                      (format "*kiai sh: %s*" (file-name-nondirectory (directory-file-name root)))))))
     (with-current-buffer buffer
       (unless (get-buffer-process buffer)
         (unless (derived-mode-p 'kiai-shell-mode) (kiai-shell-mode))
-        (setq default-directory (file-name-as-directory (or top dir))
-              kiai-shell--dir default-directory)
+        (setq default-directory root
+              kiai-shell--dir root)
         ;; As ielm does: a process that runs no program holds the place of
         ;; the one comint expects; `kiai-shell--send' does the work.
         (let ((proc (make-pipe-process :name "kiai-sh" :buffer buffer :noquery t
@@ -692,7 +701,30 @@ for an answer.  One of `kiai-task-status-functions'."
       (with-demoted-errors "kiai sh: %S"
         (kiai-shell--note buffer (kiai-shell--status-line task))))))
 
+(defun kiai-shell--run-line (run)
+  "The line that says the autopilot RUN has changed state.
+Its id, its issue and its state, then the last thing its log says."
+  (let* ((status (plist-get run :status))
+         (issue (or (plist-get run :issue) ""))
+         (entry (car (last (append (plist-get run :log) nil))))
+         (said (kiai-shell--one-line (or (plist-get entry :text) ""))))
+    (concat (plist-get run :id) " "
+            (if (string-empty-p issue) "" (concat issue " "))
+            (propertize status 'font-lock-face (kiai--status-face status))
+            (if (string-empty-p said) "" (concat ": " said)))))
+
+(defun kiai-shell--run-status (conn run _before)
+  "Say in the agent shells of CONN that the autopilot RUN has ended.
+Merged, stopped, or left for a person: the line #12 of the shell hands
+an issue to a run, and this is how it comes back.  One of
+`kiai-run-status-functions'."
+  (when (member (plist-get run :status) '("done" "failed" "stopped" "needs_you"))
+    (dolist (buffer (kiai--buffers conn 'kiai-shell-mode))
+      (with-demoted-errors "kiai sh: %S"
+        (kiai-shell--note buffer (kiai-shell--run-line run))))))
+
 (add-hook 'kiai-task-status-functions #'kiai-shell--task-status)
+(add-hook 'kiai-run-status-functions #'kiai-shell--run-status)
 
 (provide 'kiai-shell)
 ;;; kiai-shell.el ends here

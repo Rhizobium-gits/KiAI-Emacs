@@ -180,7 +180,9 @@ splits them."
   (should (string-search "not closed" (kiai-shell-test--error "claim the parser's bug")))
   ;; `stop' stops the kernel: with a task after it, it was meant for `cancel'.
   (should (equal (kiai-shell-parse "stop") '("stop")))
-  (should (string-search "cancel ID" (kiai-shell-test--error "stop t12"))))
+  (should (equal (kiai-shell-parse "stop -w ../other") '("stop" "-w" "../other")))
+  (should (string-search "cancel ID" (kiai-shell-test--error "stop t12")))
+  (should (string-search "cancel ID" (kiai-shell-test--error "stop -w ../other t12"))))
 
 (ert-deftest kiai-shell-an-unknown-word-is-never-a-task ()
   "A first word that is no command is an error on one line: a slip of
@@ -615,7 +617,19 @@ run, what it says comes after it, then the prompt again."
       (comint-kill-input)
       ;; The same buffer again for the same folder.
       (should (eq (kiai-shell--buffer dir) (current-buffer)))
-      (should (string-suffix-p "[exit 1]\nkiai> " (buffer-string))))))
+      (should (string-suffix-p "[exit 1]\nkiai> " (buffer-string)))
+      ;; Another folder of the same name has a shell of its own.
+      (let* ((name (file-name-nondirectory (directory-file-name dir)))
+             (twin (file-name-as-directory
+                    (expand-file-name name (file-truename (make-temp-file "kiai-st-plain-" t)))))
+             (other (progn (make-directory twin) (kiai-shell--buffer twin))))
+        (unwind-protect
+            (progn
+              (should-not (eq other (current-buffer)))
+              (should (equal (buffer-name other) (format "*kiai sh: %s*<2>" name)))
+              (should (equal (buffer-local-value 'default-directory other) twin))
+              (should (eq (kiai-shell--buffer twin) other)))
+          (kill-buffer other))))))
 
 (ert-deftest kiai-shell-the-buffer-leaves-on-exit ()
   "The line exit closes the buffer of the shell."
@@ -647,14 +661,33 @@ shell is closed, and come back in the next one."
           (should (equal (ring-elements comint-input-ring) '("; two" "!echo one")))
         (kill-buffer)))))
 
+(defmacro kiai-shell-test--with-project (&rest body)
+  "Run BODY in a new agent shell tied to a made-up connected project.
+`conn' is its connection; `event' gives it an event, as the kernel's
+reach the editor.  Nothing is announced outside Emacs."
+  (declare (indent 0))
+  `(let* ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t))))
+          (kiai-seen-file (make-temp-file "kiai-st-seen" nil ".eld"))
+          (kiai--seen nil)
+          (kiai--seen-timer nil)
+          (kiai-notify nil)
+          (conn (kiai--conn-create :root "/nowhere/project" :name "project" :branch "main"))
+          (kiai--conns (list (cons "/nowhere/project" conn)))
+          (event (lambda (&rest ev) (kiai--on-event conn ev))))
+     (ignore event)
+     (delete-file kiai-seen-file)
+     (unwind-protect
+         (kiai-shell-test--with-buffer dir
+           (setq kiai--root "/nowhere/project")
+           ,@body)
+       (when (timerp kiai--seen-timer) (cancel-timer kiai--seen-timer))
+       (when (timerp (kiai--conn-timer conn)) (cancel-timer (kiai--conn-timer conn))))))
+
 (ert-deftest kiai-shell-says-what-the-tasks-become ()
   "A task of the project that is done, fails, stops or waits for the
 person says so on a line above the prompt; what is being typed stays."
-  (let* ((dir (file-name-as-directory (file-truename (make-temp-file "kiai-st-plain-" t))))
-         (conn (kiai--conn-create :root "/nowhere/project" :name "project"))
-         (kiai-notify nil)
-         (task (lambda (status &rest more)
-                 (append (list :id "t12" :agent "codex" :title "Fix the parser" :status status) more))))
+  (let ((task (lambda (status &rest more)
+                (append (list :id "t12" :agent "codex" :title "Fix the parser" :status status) more))))
     (should (equal (kiai-shell--status-line
                     (funcall task "done" :diffstat '(:files 3 :insertions 20 :deletions 4)))
                    "t12 codex done: 3 files +20 -4"))
@@ -666,37 +699,70 @@ person says so on a line above the prompt; what is being typed stays."
     (should (equal (kiai-shell--status-line (funcall task "failed" :error "stop reason: refusal\nsecond line"))
                    "t12 codex failed: stop reason: refusal second line"))
     (should (equal (kiai-shell--status-line (funcall task "needs_you")) "t12 codex needs_you"))
-    (kiai-shell-test--with-buffer dir
-      (setq kiai--root "/nowhere/project")
+    (kiai-shell-test--with-project
       (goto-char (point-max))
       (insert "@codex half a li")
-      (let ((typed (point)))
-        ;; As the kernel's events reach the editor.
-        (kiai--status-changed conn (funcall task "running") "queued")
+      (let ((typed (point))
+            (input (lambda ()
+                     (buffer-substring-no-properties
+                      (marker-position (process-mark (get-buffer-process (current-buffer)))) (point-max)))))
+        ;; Queued, then working: nothing to say yet.
+        (funcall event :type "task" :task (funcall task "queued"))
+        (funcall event :type "task" :task (funcall task "running"))
         (should (string-suffix-p "lists the lines.\nkiai> @codex half a li" (buffer-string)))
-        (kiai--status-changed conn (funcall task "done" :diffstat '(:files 3 :insertions 20 :deletions 4))
-                              "running")
+        (funcall event :type "task"
+                 :task (funcall task "done" :diffstat '(:files 3 :insertions 20 :deletions 4)))
         (should (string-suffix-p "lists the lines.\nt12 codex done: 3 files +20 -4\nkiai> @codex half a li"
                                  (buffer-string)))
         ;; Point is still where the person types, and the prompt is whole.
         (should (= (point) (point-max)))
         (should (> (point) typed))
-        (should (equal (buffer-substring-no-properties (marker-position (process-mark (get-buffer-process (current-buffer))))
-                                                       (point-max))
-                       "@codex half a li"))
-        (kiai--status-changed conn (funcall task "failed" :error "stop reason: refusal") "running")
+        (should (equal (funcall input) "@codex half a li"))
+        ;; The same state again is not a change.
+        (funcall event :type "task"
+                 :task (funcall task "done" :diffstat '(:files 3 :insertions 20 :deletions 4)))
+        (funcall event :type "task" :task (funcall task "running"))
+        (funcall event :type "task" :task (funcall task "failed" :error "stop reason: refusal"))
         (should (string-suffix-p
-                 "t12 codex done: 3 files +20 -4\nt12 codex failed: stop reason: refusal\nkiai> @codex half a li"
-                 (buffer-string))))
-      ;; The line typed is still sent as it was typed.
+                 "lists the lines.\nt12 codex done: 3 files +20 -4\nt12 codex failed: stop reason: refusal\nkiai> @codex half a li"
+                 (buffer-string)))
+        (should (equal (funcall input) "@codex half a li")))
+      ;; The line typed is still sent as it was typed, and the prompt is
+      ;; still not to be edited.
       (comint-kill-input)
       (kiai-shell-test--type "; nothing")
-      (should (string-suffix-p "kiai> ; nothing\nkiai> " (buffer-string)))
+      (should (string-suffix-p "refusal\nkiai> ; nothing\nkiai> " (buffer-string)))
+      (should (get-text-property (- (point-max) 2) 'read-only))
       ;; A task of another project says nothing here.
       (let ((before (buffer-string)))
-        (kiai--status-changed (kiai--conn-create :root "/nowhere/other" :name "other")
-                              (funcall task "done") "running")
+        (kiai--on-event (kiai--conn-create :root "/nowhere/other" :name "other")
+                        (list :type "task" :task (funcall task "done")))
         (should (equal (buffer-string) before))))))
+
+(ert-deftest kiai-shell-says-what-a-run-of-the-autopilot-becomes ()
+  "A run of the autopilot that ends says so above the prompt: merged,
+stopped, or left for a person, with the last line of its log."
+  (let ((run (lambda (status &rest log)
+               (list :id "a3" :issue "#12" :title "Fix the parser" :status status
+                     :log (vconcat (mapcar (lambda (text) (list :ts "2026-12-24T10:00:00+09:00" :text text))
+                                           log))))))
+    (should (equal (kiai-shell--run-line (funcall run "done" "Started: Fix the parser" "Merged into main (#14)"))
+                   "a3 #12 done: Merged into main (#14)"))
+    (should (equal (kiai-shell--run-line (funcall run "stopped")) "a3 #12 stopped"))
+    (should (equal (kiai-shell--run-line (list :id "a4" :issue "" :status "needs_you" :log []))
+                   "a4 needs_you"))
+    (kiai-shell-test--with-project
+      ;; Taken on, waiting for its turn, working: nothing to say yet.
+      (funcall event :type "auto" :run (funcall run "queued" "Waiting for its turn: Fix the parser"))
+      (funcall event :type "auto" :run (funcall run "running" "Started: Fix the parser"))
+      (funcall event :type "auto" :run (funcall run "running" "Started: Fix the parser" "The tests pass"))
+      (should (string-suffix-p "lists the lines.\nkiai> " (buffer-string)))
+      (funcall event :type "auto" :run (funcall run "done" "Started: Fix the parser" "Merged into main (#14)"))
+      (should (string-suffix-p "lists the lines.\na3 #12 done: Merged into main (#14)\nkiai> " (buffer-string)))
+      ;; The run changes again without changing state: nothing more.
+      (funcall event :type "auto" :run (funcall run "done" "Started: Fix the parser" "Merged into main (#14)" "x"))
+      (should (string-suffix-p "lists the lines.\na3 #12 done: Merged into main (#14)\nkiai> " (buffer-string)))
+      (should (equal (mapcar (lambda (r) (plist-get r :id)) (kiai--conn-autos conn)) '("a3"))))))
 
 (ert-deftest kiai-shell-completes-the-first-word-agents-and-tasks ()
   "TAB completes a command, an agent after @, a task after > and after
