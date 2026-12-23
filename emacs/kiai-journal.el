@@ -164,7 +164,8 @@ a plist (:id :status :title :issue :pr :round :minutes :step :last
                           (let ((log (plist-get r :log)))
                             (list :id (plist-get r :id) :status (plist-get r :status) :title (plist-get r :title)
                                   :issue (kiai-kernel--str r :issue) :pr (kiai-kernel--str r :pr)
-                                  :round (kiai-kernel--num r :round) :step (kiai-kernel--str r :step)
+                                  :round (max (kiai-kernel--num r :round) (kiai-kernel--num r :fixes))
+                                  :step (kiai-kernel--str r :step)
                                   :minutes (kiai-journal--minutes r)
                                   :follow_up (kiai-kernel--str r :follow_up)
                                   :last (if (> (length log) 0) (plist-get (aref log (1- (length log))) :text) ""))))
@@ -261,7 +262,7 @@ first entry is always written."
 
 (defun kiai-journal-role-text ()
   "What the writer of the journal is told about its role."
-  (format "You write kiAI's journal of a software project for its people. The facts below were gathered by kiAI. In two to four short sentences, in %s, say what was done, what waits for a person, and what is next. Use only these facts and give their numbers as they are: add nothing, guess nothing. Answer with the sentences only, with no heading."
+  (format "You write kiAI's journal of a software project for its people. The facts below were gathered by kiAI. In two to four short sentences, in %s, say what was done, what waits for a person, and what is next. Use only these facts and give their numbers as they are: add nothing, guess nothing. Why a run waits for a person, say in the words the facts give for it. Answer with the sentences only, with no heading."
           (kiai-i18n-language-name)))
 
 (defun kiai-journal-write (&optional dry)

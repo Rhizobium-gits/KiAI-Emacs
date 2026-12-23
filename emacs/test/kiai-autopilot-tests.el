@@ -333,6 +333,10 @@ copy is judged and merged into main."
                                                     (string-suffix-p "it passed the check first" l)))
                                    log))
                   (should-not (cl-some (lambda (l) (string-prefix-p "Both attempts passed" l)) log))
+                  ;; The rounds of the work kept are its own; :fixes
+                  ;; counts those of both attempts, for the journal.
+                  (should (= (plist-get run :round) 0))
+                  (should (>= (plist-get run :fixes) 1))
                   (should (string-prefix-p "Merged into main" (car (last log)))))
                 (let* ((tasks (append (plist-get (kiai-rpc socket "state") :tasks) nil))
                        (first (seq-find (lambda (x) (equal (plist-get x :agent) "local")) tasks))

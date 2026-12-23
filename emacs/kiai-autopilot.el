@@ -521,7 +521,7 @@ opens none of its own; with :queued, it waits for room among the runs
          (merge (let ((m (kiai-kernel--str opts :merge))) (if (string-empty-p m) (plist-get s :merge) m)))
          (run (list :id (format "a%d" n) :goal (string-trim goal) :title title :type type
                     :subject (kiai-autopilot-subject type goal)
-                    :status "running" :step "issue" :round 0
+                    :status "running" :step "issue" :round 0 :fixes 0
                     :rounds (let ((r (plist-get opts :rounds))) (if (natnump r) r (plist-get s :rounds)))
                     :merge merge :agent agent :github (if (kiai-autopilot--github-p) t :false)
                     :issue "" :issues [] :task "" :checks [] :judge ""
@@ -997,6 +997,12 @@ Return what it said against the work, if it said no, or nil."
                   j (plist-get jt :agent)
                   (string-trim (kiai-autopilot--from-verdict (plist-get jt :summary)))))))))
 
+(defun kiai-autopilot--count-fix (run)
+  "Count a round of fixes in RUN's :fixes, of either attempt.
+:round counts those of the work that goes on; when a remix's work is
+kept, it is that work's own."
+  (plist-put run :fixes (1+ (kiai-kernel--num run :fixes))))
+
 (defun kiai-autopilot--rework (run from what &optional also)
   "Send RUN's work back with what task FROM found; WHAT says who found it.
 FROM may stand for the tests kiAI ran (:role \"tests\"): a failing test
@@ -1011,6 +1017,7 @@ added to the report."
             (rival (kiai-autopilot--remix-due-p run from round)))
         (plist-put run :found_by (plist-get from :role))
         (plist-put run :round round)
+        (kiai-autopilot--count-fix run)
         ;; The work changes: what was judged no longer stands.
         (plist-put run :judged "")
         (plist-put run :judge "")
@@ -1184,6 +1191,7 @@ only to see whether it passed too."
              (ref (unless (equal (plist-get from :role) "tests")
                     (kiai-autopilot--record run from report round))))
         (plist-put run key round)
+        (kiai-autopilot--count-fix run)
         (plist-put run :found_by (plist-get from :role))
         (aset v i "")
         (kiai-autopilot--log run (if ref (kiai-t "Problems in the work of %s, recorded as %s; fixing, round %d" id ref round)
