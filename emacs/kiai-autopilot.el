@@ -90,6 +90,7 @@
 (defvar kiai-kernel--memory)
 (declare-function kiai-kernel--task "kiai-kernel")
 (declare-function kiai-stats-plan-b-off-p "kiai-stats")
+(declare-function kiai-stats-slower "kiai-stats")
 (defvar kiai-stats-plan-b-tries)
 (declare-function kiai-kernel--run "kiai-kernel")
 (declare-function kiai-kernel--git "kiai-kernel")
@@ -354,6 +355,10 @@ once and spends no tokens; not AVOID; the least busy.  Return
          (preferred (kiai-kernel--agent-for-role "implementer"))
          (verifier (kiai-team-verifier))
          (slots (plist-get (kiai-local-settings) :slots))
+         ;; Measured here: slower at this kind of work than another that
+         ;; is ready.  Half a point: it decides between equals only.
+         (slower (kiai-stats-slower (pcase job ("implement" "implementer") ("check" "verifier") (_ "judge"))
+                                    (mapcar (lambda (a) (plist-get a :name)) ready)))
          (score (lambda (name)
                   (let ((busy (kiai-autopilot--busy name)) (local (kiai-autopilot--local-p name)))
                     (+ (if (and local (>= busy slots)) 1000 0)
@@ -368,6 +373,7 @@ once and spends no tokens; not AVOID; the least busy.  Return
                        ;; Independence outweighs six busy tasks, not seven,
                        ;; and a check on this computer.
                        (if (equal name avoid) 70 0)
+                       (if (member name slower) 0.5 0)
                        (* 10 busy)))))
          (names (sort (mapcar (lambda (a) (plist-get a :name)) ready)
                       (lambda (a b) (< (funcall score a) (funcall score b))))))

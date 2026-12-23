@@ -160,5 +160,54 @@ the work of the run."
       (should (string-search s text)))
     (should-not (string-search "Stopped:" text))))
 
+(defun kiai-stats-test--timed (&rest rows)
+  "Tasks from ROWS of (AGENT ROLE STATUS SECONDS TOKENS)."
+  (mapcar (lambda (r) (list :agent (nth 0 r) :role (nth 1 r) :status (nth 2 r)
+                            :elapsed (nth 3 r) :tokens (nth 4 r)))
+          rows))
+
+(ert-deftest kiai-stats-calls-slower-only-what-was-measured ()
+  "An agent is slower when its median is well above the fastest one's;
+one not yet measured is never slower, and one agent alone is not."
+  (let ((kiai-kernel--tasks
+         (kiai-stats-test--timed '("a" "verifier" "done" 300.0 1) '("a" "verifier" "done" 310.0 1)
+                                 '("a" "verifier" "done" 290.0 1) '("b" "verifier" "done" 100.0 1)
+                                 '("b" "verifier" "done" 110.0 1) '("b" "verifier" "done" 90.0 1)
+                                 '("c" "verifier" "done" 900.0 1) '("d" "verifier" "done" 120.0 1)
+                                 '("d" "verifier" "done" 120.0 1) '("d" "verifier" "done" 120.0 1))))
+    (should (equal (kiai-stats-slower "verifier" '("a" "b" "c" "d")) '("a")))
+    (should-not (kiai-stats-slower "verifier" '("a" "c")))
+    (should-not (kiai-stats-slower "judge" '("a" "b")))))
+
+(ert-deftest kiai-stats-breaks-a-tie-between-agents ()
+  "Between two agents the autopilot would choose alike, the one whose
+finished checks were faster checks; :verify and a busy agent still
+come first."
+  (let* ((home (make-temp-file "kiai-st-home-" t))
+         (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
+         (kiai-language 'en)
+         (config (lambda (&rest more)
+                   (kiai-kernel--merge (kiai-kernel-default-config)
+                                       (append (list :agents '(:one (:command "git") :two (:command "git"))
+                                                     :auto '(:agents ("one" "two")))
+                                               more))))
+         (kiai-kernel--config (funcall config))
+         (slow (kiai-stats-test--timed '("one" "verifier" "done" 300.0 1) '("one" "verifier" "done" 300.0 1)
+                                       '("one" "verifier" "done" 300.0 1) '("two" "verifier" "done" 100.0 1)
+                                       '("two" "verifier" "done" 100.0 1) '("two" "verifier" "done" 100.0 1)))
+         (kiai-kernel--tasks nil))
+    (should (equal (car (kiai-autopilot-pick "check")) "one"))
+    (setq kiai-kernel--tasks slow)
+    (should (equal (car (kiai-autopilot-pick "check")) "two"))
+    ;; What was measured of checks says nothing of implementing.
+    (let ((kiai-kernel--config (funcall config :roles '(:implementer "one"))))
+      (should (equal (car (kiai-autopilot-pick "implement")) "one")))
+    ;; The agent :verify names checks, slower or not.
+    (let ((kiai-kernel--config (funcall config :verify "one")))
+      (should (equal (car (kiai-autopilot-pick "check")) "one")))
+    ;; A task at work outweighs it.
+    (setq kiai-kernel--tasks (append slow (kiai-stats-test--timed '("two" "verifier" "running" 0.0 0))))
+    (should (equal (car (kiai-autopilot-pick "check")) "one"))))
+
 (provide 'kiai-stats-tests)
 ;;; kiai-stats-tests.el ends here

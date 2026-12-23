@@ -32,7 +32,9 @@
 ;; it starts no plan B by a model on this computer in a project where
 ;; the last `kiai-stats-plan-b-tries' of them were not kept
 ;; (`kiai-stats-plan-b-off-p'): checking an attempt that is not kept
-;; spends an agent's tokens for nothing.
+;; spends an agent's tokens for nothing.  And between two agents it
+;; would otherwise choose alike, it takes the one whose finished work
+;; of that kind was not the slower here (`kiai-stats-slower').
 ;;
 ;; The numbers are those of one project on one computer, with the agents
 ;; that ran there.  They say what happened, not which agent is better:
@@ -184,6 +186,31 @@ of the old tasks."
                           (list :off (if (kiai-stats-plan-b-off-p) t :false)
                                 :tries kiai-stats-plan-b-tries))
           :agents (vconcat (kiai-stats-agents tasks)))))
+
+;;;; A tie between agents
+
+(defconst kiai-stats-enough 3
+  "Finished tasks of an agent in a role before their median time counts.")
+
+(defconst kiai-stats-slower 1.5
+  "An agent is slower when its median time is this many times the fastest.")
+
+(defun kiai-stats-slower (role agents)
+  "Those of AGENTS measured as slower in ROLE than the fastest of them.
+Only agents with `kiai-stats-enough' finished tasks in ROLE in this
+project are compared: one not yet measured is never called slower, and
+neither is one measured alone.  The autopilot uses it between agents
+it would otherwise choose alike, and for nothing else: who can run,
+:roles, :verify, independence and how busy an agent is come first."
+  (let* ((timed (delq nil (mapcar (lambda (r)
+                                    (and (equal (plist-get r :role) role)
+                                         (member (plist-get r :agent) agents)
+                                         (>= (plist-get r :tasks) kiai-stats-enough)
+                                         (cons (plist-get r :agent) (plist-get r :seconds))))
+                                  (kiai-stats-agents kiai-kernel--tasks))))
+         (best (and (cdr timed) (apply #'min (mapcar #'cdr timed)))))
+    (and best
+         (mapcar #'car (seq-filter (lambda (x) (> (cdr x) (* kiai-stats-slower best))) timed)))))
 
 ;;;; Showing it
 
