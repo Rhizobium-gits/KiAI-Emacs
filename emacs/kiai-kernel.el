@@ -1334,7 +1334,9 @@ its middle."
   process stderr-process (stderr "") (partial "") (pending (make-hash-table :test #'equal))
   (next 0) handler
   ;; Codex, driven through `codex exec --json' in the kernel itself.
-  builtin (sessions (make-hash-table :test #'equal)))
+  builtin (sessions (make-hash-table :test #'equal))
+  ;; The reasoning effort of the task's role (`kiai-kernel--effort'), or nil.
+  effort)
 
 (defun kiai-kernel--content-text (v)
   "Plain text of an ACP content block, for transcripts."
@@ -1475,7 +1477,7 @@ request METHOD PARAMS REPLY, or closed STDERR."
 (defun kiai-kernel--open-agent (id spec dir)
   (let ((handler (lambda (kind &rest args) (kiai-kernel--on-agent id kind args))))
     (pcase (kiai-kernel--str spec :builtin)
-      ("codex" (kiai-kernel--conn-make :builtin "codex" :handler handler))
+      ("codex" (kiai-kernel--conn-make :builtin "codex" :handler handler :effort (kiai-kernel--effort id)))
       ("local" (kiai-local-attach (kiai-kernel--conn-make :builtin "local" :handler handler) id))
       (_
        (let* ((command (kiai-kernel--expand (kiai-kernel--str spec :command)))
@@ -1714,6 +1716,24 @@ Call CALLBACK with nil, or with the error."
         (push (format "mcp_servers.%s.default_tools_approval_mode=\"approve\"" key) out)))
     (nreverse out)))
 
+(defun kiai-kernel--effort (id)
+  "The reasoning effort for task ID, by its role: :effort (ROLE LEVEL ...).
+Nil when the config names none for the role: the agent's own setting
+stands.  Codex takes it as `model_reasoning_effort'."
+  (let* ((tk (kiai-kernel--task id))
+         (e (and tk (plist-get (plist-get kiai-kernel--config :effort)
+                               (kiai-kernel--key (or (plist-get tk :role) ""))))))
+    (and (stringp e) (not (string-empty-p e)) e)))
+
+(defun kiai-kernel--codex-args (s cwd effort)
+  "The arguments of `codex exec' for session S in CWD, at EFFORT if non-nil."
+  (append (list "exec" "--json" "--skip-git-repo-check" "-s" "workspace-write" "-C" cwd)
+          (mapcan (lambda (o) (list "-c" o))
+                  (append (kiai-kernel--codex-overrides (plist-get s :mcp))
+                          (and effort (list (format "model_reasoning_effort=%s" (kiai-json-string effort))))))
+          (and (plist-get s :thread) (list "resume" (plist-get s :thread)))
+          (list "-")))
+
 (defun kiai-kernel--codex-prompt (conn params callback)
   (let* ((sid (kiai-kernel--str params :sessionId))
          (s (gethash sid (kiai-kernel--conn-sessions conn)))
@@ -1726,10 +1746,7 @@ Call CALLBACK with nil, or with the error."
      (t
       (let* ((cwd (plist-get s :cwd))
              (text (mapconcat #'kiai-kernel--content-text (append (plist-get params :prompt) nil) "\n\n"))
-             (args (append (list "exec" "--json" "--skip-git-repo-check" "-s" "workspace-write" "-C" cwd)
-                           (mapcan (lambda (o) (list "-c" o)) (kiai-kernel--codex-overrides (plist-get s :mcp)))
-                           (and (plist-get s :thread) (list "resume" (plist-get s :thread)))
-                           (list "-")))
+             (args (kiai-kernel--codex-args s cwd (kiai-kernel--conn-effort conn)))
              (default-directory (file-name-as-directory cwd))
              (partial "") (stderr "") (usage nil) (failure nil) (said nil)
              (tool (lambda (ty iid fields)

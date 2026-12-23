@@ -60,6 +60,23 @@ terminal, say) come first, and the system's own are left to the shell."
       (should (equal (last (kiai-shell-args "make check" t)) '("make check"))))
     (should (equal (kiai-shell-args "make check") '("/bin/sh" "-c" "make check")))))
 
+(ert-deftest kiai-kernel-codex-gets-the-effort-of-the-role ()
+  "A task's role picks the reasoning effort Codex is run at (#107)."
+  (let ((kiai-kernel--config '(:effort (:verifier "medium")))
+        (kiai-kernel--tasks (list (list :id "t1" :role "verifier") (list :id "t2" :role "implementer"))))
+    (should (equal (kiai-kernel--effort "t1") "medium"))
+    (should-not (kiai-kernel--effort "t2"))
+    (should-not (kiai-kernel--effort "nope"))
+    (let ((kiai-kernel--config nil)) (should-not (kiai-kernel--effort "t1"))))
+  (let ((args (kiai-kernel--codex-args '(:thread "th1") "/w" "medium")))
+    (should (member "model_reasoning_effort=\"medium\"" args))
+    ;; The settings come before `resume', and the prompt last.
+    (should (< (cl-position "model_reasoning_effort=\"medium\"" args :test #'equal)
+               (cl-position "resume" args :test #'equal)))
+    (should (equal (last args) '("-"))))
+  (should-not (seq-some (lambda (a) (string-prefix-p "model_reasoning_effort" a))
+                        (kiai-kernel--codex-args nil "/w" nil))))
+
 (ert-deftest kiai-json-as-is-keeps-false-and-null ()
   "JSON read with `kiai-json-as-is' is written out as it came (#68)."
   (let ((text "{\"a\":false,\"b\":null,\"c\":true,\"d\":[false]}"))

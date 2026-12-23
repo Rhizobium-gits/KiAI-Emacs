@@ -36,6 +36,8 @@ project's own tests (as they were at the base) for what broke.
 
 Environment as in ../bench-backlog/run.py: CLAUDE_BIN, BENCH_MODEL
 (default: opus), KIAI, BENCH_KIAI_AGENTS (default: claude,codex,local).
+BENCH_KIAI_EFFORT, such as verifier=medium, sets kiAI's :effort: the
+reasoning effort of Codex in that role (by default, its own setting).
 """
 import glob
 import importlib.util
@@ -98,6 +100,14 @@ def vscode(out):
     bb.vscode(out)
 
 
+def effort():
+    """The :effort of kiAI's config, from BENCH_KIAI_EFFORT (role=level,...)."""
+    pairs = [p.split("=", 1) for p in os.environ.get("BENCH_KIAI_EFFORT", "").split(",") if "=" in p]
+    if not pairs:
+        return ""
+    return "\n :effort (" + " ".join(f':{r.strip()} "{l.strip()}"' for r, l in pairs) + ")"
+
+
 def kiai(out):
     use_venv(out)
     repo = bb.clone(out, "kiai")
@@ -105,6 +115,7 @@ def kiai(out):
     log.data["claude"] = bb.sh([bb.claude_bin(), "--version"], "/").stdout.strip()
     log.data["model"] = bb.MODEL
     log.data["agents"] = bb.KIAI_AGENTS
+    log.data["effort"] = os.environ.get("BENCH_KIAI_EFFORT", "")
     home = os.path.join(out, "kiai-home")
     os.makedirs(home, exist_ok=True)
     for d in ("adapters", "models"):
@@ -118,7 +129,7 @@ def kiai(out):
  :auto (:merge "ai" :rounds {bb.ROUNDS} :parallel {len(ISSUES)}
         :agents ({" ".join(f'"{a}"' for a in bb.KIAI_AGENTS)}))
  :agents (:claude (:permissions "allow" :mode "acceptEdits")
-          :local (:permissions "allow")))
+          :local (:permissions "allow")){effort()})
 """)
     with open(os.path.join(repo, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
         f.write(".kiai/\n")
