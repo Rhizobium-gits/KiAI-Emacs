@@ -2206,8 +2206,11 @@ stands.  Codex takes it as `model_reasoning_effort'."
      (kiai-autopilot-start (kiai-kernel--need p :goal) :agent (kiai-kernel--str p :agent)
                            :merge (kiai-kernel--str p :merge) :rounds (plist-get p :rounds)))
     ("auto.issues"
-     (kiai-autopilot-start-issues :agent (kiai-kernel--str p :agent) :merge (kiai-kernel--str p :merge)
-                                  :rounds (plist-get p :rounds)))
+     ;; With :only, those issues and no other (`kiai auto '#12,#15'').
+     (apply #'kiai-autopilot-start-issues
+            :agent (kiai-kernel--str p :agent) :merge (kiai-kernel--str p :merge)
+            :rounds (plist-get p :rounds)
+            (and (plist-get p :only) (list :only (kiai-kernel--strings (plist-get p :only))))))
     ("auto.list" (kiai-autopilot-runs))
     ("journal.write" (kiai-journal-write (eq (plist-get p :dry) t)))
     ("journal.list" (kiai-journal-list))

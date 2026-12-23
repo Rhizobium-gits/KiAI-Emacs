@@ -598,25 +598,55 @@ GitHub's, or without GitHub the project memory's.  Each is a plist:
                              (string-to-number (substring (plist-get b :id) 1)))
                         (string< ca cb))))))))
 
+(defun kiai-autopilot--left-out (issue)
+  "Why the autopilot leaves ISSUE out, or nil if it is one to take on.
+ISSUE is one of `kiai-autopilot-open-issues'.  The reason is a phrase
+to put after the reference of the issue; `kiai-autopilot-issues-to-take'
+says which issues are left out."
+  (let* ((run (seq-find (lambda (r) (equal (plist-get r :issue) (plist-get issue :ref)))
+                        kiai-autopilot--runs))
+         (skip (mapcar #'downcase (plist-get (kiai-autopilot-settings) :skip-labels)))
+         (label (seq-find (lambda (l) (member (downcase l) skip)) (plist-get issue :labels))))
+    (cond (run (format "was taken on by the run %s already (%s)" (plist-get run :id) (plist-get run :status)))
+          (label (format "has the label %s, which the autopilot leaves out (:skip-labels)" label))
+          ((string-match-p (regexp-opt (list kiai-autopilot-check-mark "<!-- kiai:journal -->"))
+                           (plist-get issue :body))
+           "is a record kiAI keeps (what a check found, or the journal), not work to take on"))))
+
 (defun kiai-autopilot-issues-to-take (issues)
   "The ISSUES, as `kiai-autopilot-open-issues' gives them, to take on.
 Left out: issues with a label in :skip-labels; issues that record what
 a check of a run found, or kiAI's journal; issues a run has already
 taken on, whatever became of it (a person looks at those)."
-  (let ((skip (mapcar #'downcase (plist-get (kiai-autopilot-settings) :skip-labels)))
-        (taken (mapcar (lambda (r) (plist-get r :issue)) kiai-autopilot--runs)))
-    (seq-remove (lambda (i)
-                  (or (member (plist-get i :ref) taken)
-                      (seq-intersection skip (mapcar #'downcase (plist-get i :labels)))
-                      (string-match-p (regexp-opt (list kiai-autopilot-check-mark "<!-- kiai:journal -->"))
-                                      (plist-get i :body))))
-                issues)))
+  (seq-remove #'kiai-autopilot--left-out issues))
+
+(defun kiai-autopilot--issues-named (refs issues)
+  "The ISSUES that REFS name, in the order of REFS, each of them once.
+ISSUES are the open ones, as `kiai-autopilot-open-issues' gives them.
+A reference to none of them, or to one the autopilot leaves out, is an
+error that names it and says why."
+  (mapcar (lambda (ref)
+            (let* ((issue (or (seq-find (lambda (i) (equal (plist-get i :ref) ref)) issues)
+                              (error "%s is not an open issue" ref)))
+                   (why (kiai-autopilot--left-out issue)))
+              (when why (error "%s %s" ref why))
+              issue))
+          (seq-uniq refs)))
 
 (defun kiai-autopilot-start-issues (&rest opts)
   "Start a run for each open issue to take on; return them, as a vector.
 They run :parallel at a time, oldest issue first, as one batch.  OPTS
-are passed to each run, as to `kiai-autopilot-start'."
-  (let* ((todo (kiai-autopilot-issues-to-take (kiai-autopilot-open-issues)))
+are passed to each run, as to `kiai-autopilot-start'.
+
+With :only in OPTS, a list of references (#N, or ids of the project
+memory), the runs are for exactly those issues, in that order.  Each
+must be an open issue to take on: one that is not is an error that
+names it, and then no run is started."
+  (let* ((open (kiai-autopilot-open-issues))
+         (todo (if (plist-member opts :only)
+                   (kiai-autopilot--issues-named (plist-get opts :only) open)
+                 (kiai-autopilot-issues-to-take open)))
+         (opts (cl-loop for (k v) on opts by #'cddr unless (eq k :only) nconc (list k v)))
          (batch (format "b%d" (1+ (length (delete-dups (delete "" (mapcar (lambda (r) (kiai-kernel--str r :batch))
                                                                            kiai-autopilot--runs)))))))
          (runs (mapcar (lambda (i)
