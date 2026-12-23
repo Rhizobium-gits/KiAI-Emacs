@@ -57,7 +57,7 @@ answers with a plan, and with its verdict only when asked again.
 answers "Done: in short." when asked to answer; "runaway-check" runs on
 every time.  Without max_tokens they answer "No limit was sent.".
 "remix-check" writes hello.txt, and "hello, fixed" when told of problems,
-after four seconds; a remix of it (its task says "This is a remix")
+after twelve seconds; a remix of it (its task says "This is a remix")
 writes "hello, remixed";
 its verifier passes hello.txt once it says "fixed" or "remixed"; the
 agent that compares two attempts (role picker) picks B; its judge says
@@ -256,7 +256,9 @@ def answer(messages, choice="auto"):
         if "This is a remix" in first:
             content = "hello, remixed\n"
         elif "found problems" in last["content"]:
-            time.sleep(4)
+            # Long enough that a remix passes its check first, even on a
+            # slow runner of MS-Windows.
+            time.sleep(12)
             content = "hello, fixed\n"
         else:
             content = "hello\n"
