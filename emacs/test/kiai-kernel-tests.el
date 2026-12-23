@@ -61,13 +61,25 @@ terminal, say) come first, and the system's own are left to the shell."
     (should (equal (kiai-shell-args "make check") '("/bin/sh" "-c" "make check")))))
 
 (ert-deftest kiai-kernel-codex-gets-the-effort-of-the-role ()
-  "A task's role picks the reasoning effort Codex is run at (#107)."
-  (let ((kiai-kernel--config '(:effort (:verifier "medium")))
-        (kiai-kernel--tasks (list (list :id "t1" :role "verifier") (list :id "t2" :role "implementer"))))
-    (should (equal (kiai-kernel--effort "t1") "medium"))
-    (should-not (kiai-kernel--effort "t2"))
+  "A task's role picks the reasoning effort Codex is run at (#107).
+A check runs at medium unless the config says otherwise."
+  (let ((kiai-kernel--config '(:effort (:verifier "high" :implementer "low")))
+        (kiai-kernel--tasks (list (list :id "t1" :role "verifier") (list :id "t2" :role "implementer")
+                                  (list :id "t3" :role "judge"))))
+    (should (equal (kiai-kernel--effort "t1") "high"))
+    (should (equal (kiai-kernel--effort "t2") "low"))
+    (should-not (kiai-kernel--effort "t3"))
     (should-not (kiai-kernel--effort "nope"))
-    (let ((kiai-kernel--config nil)) (should-not (kiai-kernel--effort "t1"))))
+    ;; Nothing in the config: a check at medium, the rest as the agent is set.
+    (let ((kiai-kernel--config nil))
+      (should (equal (kiai-kernel--effort "t1") "medium"))
+      (should-not (kiai-kernel--effort "t2"))
+      (should-not (kiai-kernel--effort "t3")))
+    (let ((kiai-kernel--config '(:effort (:implementer "low"))))
+      (should (equal (kiai-kernel--effort "t1") "medium")))
+    ;; An empty level: the agent's own setting, for a check too.
+    (let ((kiai-kernel--config '(:effort (:verifier ""))))
+      (should-not (kiai-kernel--effort "t1"))))
   (let ((args (kiai-kernel--codex-args '(:thread "th1") "/w" "medium")))
     (should (member "model_reasoning_effort=\"medium\"" args))
     ;; The settings come before `resume', and the prompt last.

@@ -89,6 +89,8 @@
 (defvar kiai-kernel--run-dir)
 (defvar kiai-kernel--memory)
 (declare-function kiai-kernel--task "kiai-kernel")
+(declare-function kiai-stats-plan-b-off-p "kiai-stats")
+(defvar kiai-stats-plan-b-tries)
 (declare-function kiai-kernel--run "kiai-kernel")
 (declare-function kiai-kernel--git "kiai-kernel")
 (declare-function kiai-kernel--ok "kiai-kernel")
@@ -1140,6 +1142,9 @@ added to the report."
         (plist-put run :step "work")
         (kiai-autopilot--log run (if ref (kiai-t "%s, recorded as %s; fixing, round %d" what ref round)
                                    (kiai-t "%s; fixing, round %d" what round)))
+        (when (and (null rival) (= round 1) (kiai-autopilot--remix-held-p run from))
+          (kiai-autopilot--log run (kiai-t "No plan B: the last %d in this project were not kept (`kiai stats')"
+                                           kiai-stats-plan-b-tries)))
         (when rival (kiai-autopilot--start-remix run from ref report rival))
         (kiai-kernel-send (plist-get run :task) (kiai-autopilot--fix-request from ref report))))))
 
@@ -1198,8 +1203,10 @@ One of its slots is kept for answers: judging, picking, resolving."
   "The agent to remix the work of AVOID in ROUND, or nil when none can now.
 :remix names it, from round :remix-after (2).  With \"auto\": a model on
 this computer from the first round, as it spends no tokens, when it can
-take the work and AVOID is not one; else, from round :remix-after, the
-least busy agent that is not a model on this computer.  Never AVOID."
+take the work and AVOID is not one, unless the last plan Bs of this
+project were not kept (`kiai-stats-plan-b-off-p'); else, from round
+:remix-after, the least busy agent that is not a model on this
+computer.  Never AVOID."
   (let* ((s (kiai-autopilot-settings))
          (set (plist-get s :remix))
          (late (>= (or round most-positive-fixnum) (plist-get s :remix-after)))
@@ -1207,10 +1214,27 @@ least busy agent that is not a model on this computer.  Never AVOID."
     (cond
      ((equal set "off") nil)
      ((not (equal set "auto")) (and late (member set names) set))
-     (t (or (and (not (kiai-autopilot--local-p avoid))
-                 (kiai-autopilot--least-busy
-                  (seq-filter (lambda (n) (and (kiai-autopilot--local-p n) (kiai-autopilot--room-p n))) names)))
+     (t (or (and (not (kiai-stats-plan-b-off-p))
+                 (kiai-autopilot--local-rival avoid names))
             (and late (kiai-autopilot--least-busy (seq-remove #'kiai-autopilot--local-p names))))))))
+
+(defun kiai-autopilot--local-rival (avoid names)
+  "The model on this computer, of NAMES, that can remix the work of AVOID now.
+Nil when AVOID is such a model itself, or none has room."
+  (and (not (kiai-autopilot--local-p avoid))
+       (kiai-autopilot--least-busy
+        (seq-filter (lambda (n) (and (kiai-autopilot--local-p n) (kiai-autopilot--room-p n))) names))))
+
+(defun kiai-autopilot--remix-held-p (run from)
+  "Non-nil when only the record of this project keeps RUN from a plan B.
+FROM found the problems.  See `kiai-stats-plan-b-off-p'."
+  (let ((agent (plist-get (kiai-kernel--task (plist-get run :task)) :agent)))
+    (and (string-empty-p (plist-get run :remix))
+         (member (plist-get from :role) '("verifier" "tests"))
+         (string-empty-p (plist-get run :branch))
+         (equal (plist-get (kiai-autopilot-settings) :remix) "auto")
+         (kiai-stats-plan-b-off-p)
+         (kiai-autopilot--local-rival agent (remove agent (kiai-autopilot--ready))))))
 
 (defun kiai-autopilot--start-remix (run from ref report agent)
   "Have AGENT fix a copy of RUN's work while the implementer fixes its own.
@@ -1256,6 +1280,10 @@ REPORT is what FROM found, recorded as REF if it was."
       (kiai-autopilot--drop run i (kiai-t "%s stopped (%s)" id (plist-get tk :status))))
      ((= 0 (kiai-kernel--num (plist-get tk :diffstat) :files))
       (kiai-autopilot--drop run i (kiai-t "%s changed nothing" id)))
+     ;; The remix left the copy as the work it was sent back: a check of
+     ;; it would find what the first one found.
+     ((and (eql i 1) (null last) head (equal head (plist-get tk :from)))
+      (kiai-autopilot--drop run i (kiai-t "%s changed nothing in the copy of the work" id)))
      ((and last (equal (plist-get last :base) head))
       ;; It answered the problems without changing anything, and may be
       ;; right: the check looks again, with its answer, once in a run.

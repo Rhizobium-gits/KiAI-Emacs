@@ -590,6 +590,54 @@ round of fixes for the other."
       (should (equal (aref (plist-get run :pair_verdicts) 0) "out"))
       (should (= 0 (plist-get run :round))))))
 
+(ert-deftest kiai-autopilot-starts-no-plan-b-where-none-was-kept ()
+  "With :remix \"auto\", the model on this computer remixes from the first
+round, unless the record of the project says its plan Bs are not kept
+\(`kiai-stats-plan-b-off-p'): then only an agent in the cloud does, from
+round :remix-after.  An agent that :remix names is not held back."
+  (let ((remix "auto") (off nil))
+    (cl-letf (((symbol-function 'kiai-autopilot-settings) (lambda () (list :remix remix :remix-after 2)))
+              ((symbol-function 'kiai-autopilot--ready) (lambda (&optional _any) (list "claude" "codex" "local")))
+              ((symbol-function 'kiai-autopilot--local-p) (lambda (a) (equal a "local")))
+              ((symbol-function 'kiai-autopilot--room-p) (lambda (_n) t))
+              ((symbol-function 'kiai-autopilot--busy) (lambda (_n) 0))
+              ((symbol-function 'kiai-stats-plan-b-off-p) (lambda () off)))
+      (should (equal (kiai-autopilot-rival "claude" 1) "local"))
+      (setq off t)
+      (should-not (kiai-autopilot-rival "claude" 1))
+      (should (equal (kiai-autopilot-rival "claude" 2) "codex"))
+      (setq remix "local")
+      (should-not (kiai-autopilot-rival "claude" 1))
+      (should (equal (kiai-autopilot-rival "claude" 2) "local")))))
+
+(ert-deftest kiai-autopilot-leaves-out-a-plan-b-that-changed-nothing ()
+  "A remix that left the copy as it got it is left out with no check: a
+check would find what the first one found.  One that changed the copy
+is tested and checked, and so is the implementer's own work."
+  (let* ((head "abc")
+         (tasks (list (list :id "t1" :status "done" :worktree temporary-file-directory :from "abc"
+                            :diffstat '(:files 2))
+                      (list :id "t2" :status "done" :worktree temporary-file-directory :from "abc"
+                            :diffstat '(:files 2))))
+         (run (list :id "a1" :task "t1" :remix "t2" :pair t :checks []))
+         dropped screened)
+    (cl-letf (((symbol-function 'kiai-kernel--task)
+               (lambda (id) (seq-find (lambda (x) (equal (plist-get x :id) id)) tasks)))
+              ((symbol-function 'kiai-kernel-git-rev) (lambda (_wt _ref) head))
+              ((symbol-function 'kiai-autopilot--drop) (lambda (_run i why) (push (cons i why) dropped)))
+              ((symbol-function 'kiai-autopilot--screen) (lambda (_run tk) (push (plist-get tk :id) screened))))
+      (kiai-autopilot--pair-work-ended run "t2")
+      (should (equal dropped '((1 . "t2 changed nothing in the copy of the work"))))
+      (should-not screened)
+      ;; The implementer's own work is not a copy.
+      (kiai-autopilot--pair-work-ended run "t1")
+      (should (equal screened '("t1")))
+      ;; A remix that changed the copy goes on.
+      (setq head "def" dropped nil screened nil)
+      (kiai-autopilot--pair-work-ended run "t2")
+      (should (equal screened '("t2")))
+      (should-not dropped))))
+
 (ert-deftest kiai-autopilot-trims-the-lines-around-a-conflict ()
   "Lines a resolver wrote again from around the conflict are written once."
   (let ((b (list :text (concat "<<<<<<< HEAD\n    t = total(dates)\n=======\n"

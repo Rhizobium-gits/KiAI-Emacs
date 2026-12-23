@@ -54,6 +54,7 @@
 (require 'kiai-brain)
 (require 'kiai-journal)
 (require 'kiai-lesson)
+(require 'kiai-stats)
 
 ;;;; State
 
@@ -1739,13 +1740,26 @@ Call CALLBACK with nil, or with the error."
         (push (format "mcp_servers.%s.default_tools_approval_mode=\"approve\"" key) out)))
     (nreverse out)))
 
+(defconst kiai-kernel-effort-defaults '(:verifier "medium")
+  "The reasoning effort of a role when :effort in the config names none.
+A check runs at medium, whatever the agent's own setting is.  Measured
+on 7 real issues, three runs each way (scripts/bench-real): with checks
+at Codex's highest effort the last merge came after 34 to 77 minutes
+and the checks took 2.3 to 3.1 M tokens; at medium, after 13 to 30
+minutes and 0.8 to 1.2 M; the hidden tests passed 21 of 21 either way.")
+
 (defun kiai-kernel--effort (id)
   "The reasoning effort for task ID, by its role: :effort (ROLE LEVEL ...).
-Nil when the config names none for the role: the agent's own setting
+A role the config does not name has that of
+`kiai-kernel-effort-defaults', if any.  Nil when there is none, or the
+config gives the role an empty level: then the agent's own setting
 stands.  Codex takes it as `model_reasoning_effort'."
   (let* ((tk (kiai-kernel--task id))
-         (e (and tk (plist-get (plist-get kiai-kernel--config :effort)
-                               (kiai-kernel--key (or (plist-get tk :role) ""))))))
+         (key (and tk (kiai-kernel--key (or (plist-get tk :role) ""))))
+         (set (plist-get kiai-kernel--config :effort))
+         (e (cond ((null key) nil)
+                  ((plist-member set key) (plist-get set key))
+                  (t (plist-get kiai-kernel-effort-defaults key)))))
     (and (stringp e) (not (string-empty-p e)) e)))
 
 (defun kiai-kernel--codex-args (s cwd effort)
@@ -2242,6 +2256,7 @@ stands.  Codex takes it as `model_reasoning_effort'."
             :rounds (plist-get p :rounds)
             (and (plist-get p :only) (list :only (kiai-kernel--strings (plist-get p :only))))))
     ("auto.list" (kiai-autopilot-runs))
+    ("stats" (kiai-stats))
     ("journal.write" (kiai-journal-write (eq (plist-get p :dry) t)))
     ("journal.list" (kiai-journal-list))
     ;; Lessons: `all' makes it one of the person's own, for every project.
