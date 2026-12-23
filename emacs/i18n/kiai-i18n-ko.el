@@ -1123,7 +1123,9 @@
  "Follow-ups from %s"
  "%s의 나중에 볼 작은 점"
  "Waiting for its turn: %s"
- "차례를 기다리는 중: %s")
+ "차례를 기다리는 중: %s"
+ "Kept the lines that this work and %s both added (%s)"
+ "이 작업과 %s가 모두 줄을 추가하기만 해서 둘 다 남겼습니다 (%s)")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

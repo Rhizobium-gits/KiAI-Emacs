@@ -1124,7 +1124,9 @@
  "Follow-ups from %s"
  "Offene Punkte aus %s"
  "Waiting for its turn: %s"
- "Wartet, bis es an der Reihe ist: %s")
+ "Wartet, bis es an der Reihe ist: %s"
+ "Kept the lines that this work and %s both added (%s)"
+ "Diese Arbeit und %s haben nur Zeilen hinzugefügt: die beider wurden behalten (%s)")
 
 (provide 'kiai-i18n-de)
 ;;; kiai-i18n-de.el ends here

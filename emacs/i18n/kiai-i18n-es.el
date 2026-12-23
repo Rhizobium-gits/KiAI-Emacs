@@ -1124,7 +1124,9 @@
  "Follow-ups from %s"
  "Puntos pendientes de %s"
  "Waiting for its turn: %s"
- "Esperando su turno: %s")
+ "Esperando su turno: %s"
+ "Kept the lines that this work and %s both added (%s)"
+ "Este trabajo y %s solo añadieron líneas: se conservaron las de ambos (%s)")
 
 (provide 'kiai-i18n-es)
 ;;; kiai-i18n-es.el ends here

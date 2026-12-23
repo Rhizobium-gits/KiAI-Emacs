@@ -453,7 +453,7 @@ The person's checkout is never left half merged."
                   (while (member (plist-get (setq run (funcall get id)) :status) '("running"))
                     (pcase (list (plist-get run :step) moved (plist-get run :behind))
                       ('("check" nil 0) (funcall to-main "hi from main\n") (setq moved 1))
-                      ('("check" 1 1) (funcall to-main "hi from main\nbye from main, changed\n") (setq moved 2)))
+                      ('("check" 1 1) (funcall to-main "hi from main, changed\n") (setq moved 2)))
                     (sleep-for 0.05)))
                 (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log))))
                   (unless (equal (plist-get run :status) "done")
@@ -668,6 +668,79 @@ merges it only once the tests pass with both."
                         "hello.txt must say joined"))))
      ;; Python, not a shell: the test command runs in cmd.exe on MS-Windows.
      "python3 -c \"import os, sys; t = open('hello.txt').read(); sys.exit(0 if 'joined' in t or not os.path.exists('rule.txt') else 1)\"")))
+
+;; Conflicts where both sides only added lines
+
+(defun kiai-autopilot-test--conflict (ours theirs &optional new)
+  "A repository merging THEIRS into OURS, the texts of f.txt, with zdiff3.
+The base has f.txt as \"a\\nb\\n\", or with NEW, no f.txt.  Return its root."
+  (let ((dir (kiai-autopilot-test--repo)))
+    (unless new
+      (with-temp-file (expand-file-name "f.txt" dir) (insert "a\nb\n"))
+      (kiai-kernel--git dir "add" "f.txt")
+      (kiai-kernel--git dir "commit" "-qm" "base"))
+    (kiai-kernel--git dir "checkout" "-q" "-b" "other")
+    (with-temp-file (expand-file-name "f.txt" dir) (insert theirs))
+    (kiai-kernel--git dir "add" "f.txt")
+    (kiai-kernel--git dir "commit" "-qm" "theirs")
+    (kiai-kernel--git dir "checkout" "-q" "main")
+    (with-temp-file (expand-file-name "f.txt" dir) (insert ours))
+    (kiai-kernel--git dir "add" "f.txt")
+    (kiai-kernel--git dir "commit" "-qm" "ours")
+    (should-not (kiai-kernel--ok (kiai-kernel--git dir "-c" "merge.conflictStyle=zdiff3" "merge" "--no-edit" "other")))
+    dir))
+
+(ert-deftest kiai-autopilot-joins-lines-that-both-sides-added ()
+  "Both sides added lines at the same place: both are kept, this side's
+first.  Where a side changed a line,
+or both created the file, nothing is joined and the file is left as
+git wrote it."
+  (let* ((read (lambda (dir) (with-temp-buffer (insert-file-contents (expand-file-name "f.txt" dir))
+                                               (buffer-string))))
+         (dir (kiai-autopilot-test--conflict "a\nmine\nb\n" "a\ntheirs\nmore\nb\n")))
+    (should (kiai-autopilot-join-additions dir '("f.txt")))
+    (should (equal (funcall read dir) "a\nmine\ntheirs\nmore\nb\n"))
+    ;; At the end of the file, as tests are added, after a line both added.
+    (setq dir (kiai-autopilot-test--conflict "a\nb\nc\nmine\n" "a\nb\nc\ntheirs\n"))
+    (should (kiai-autopilot-join-additions dir '("f.txt")))
+    (should (equal (funcall read dir) "a\nb\nc\nmine\ntheirs\n"))
+    ;; A line changed on both sides.
+    (setq dir (kiai-autopilot-test--conflict "a\nmine\n" "a\ntheirs\n"))
+    (let ((before (funcall read dir)))
+      (should-not (kiai-autopilot-join-additions dir '("f.txt")))
+      (should (equal (funcall read dir) before)))
+    ;; Both created the file.
+    (setq dir (kiai-autopilot-test--conflict "mine\n" "theirs\n" t))
+    (let ((before (funcall read dir)))
+      (should (string-search "|||||||" before))
+      (should-not (kiai-autopilot-join-additions dir '("f.txt")))
+      (should (equal (funcall read dir) before)))))
+
+(ert-deftest kiai-autopilot-keeps-what-both-added-without-a-new-check ()
+  "Other work reaches main during the check and adds a line where the
+run's work added one.  kiAI keeps both lines, as git does with a clean
+merge: the tests run, and the work is merged with no resolver, no
+second check and no second judgment."
+  (let (moved)
+    (kiai-autopilot-test--run
+     "added-check: add hello" '(:agents ("local" "checker") :remix "off")
+     (lambda (run to-main)
+       (when (and (not moved) (equal (plist-get run :step) "check"))
+         (funcall to-main "one\nfrom main\n" "a.txt")
+         (setq moved t)))
+     (lambda (run socket repo)
+       (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log)))
+             (tasks (append (plist-get (kiai-rpc socket "state") :tasks) nil)))
+         (unless (equal (plist-get run :status) "done")
+           (dolist (l log) (message "run log: %s" l)))
+         (should moved)
+         (should (equal (plist-get run :status) "done"))
+         (should (member "Kept the lines that this work and main both added (a.txt)" log))
+         (should-not (seq-some (lambda (l) (string-prefix-p "The work conflicts with" l)) log))
+         (should (equal (mapcar (lambda (x) (plist-get x :role)) tasks) '("implementer" "verifier" "judge")))
+         (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:a.txt")) "one\nfrom the work\nfrom main"))
+         (should (string-prefix-p "Merged into main" (car (last log))))
+         (should (string-empty-p (kiai-kernel--out (kiai-kernel--git repo "status" "--porcelain")))))))))
 
 (ert-deftest kiai-autopilot-leaves-the-merge-to-a-person ()
   "With :merge \"human\" there is no judge: the work that passes its check

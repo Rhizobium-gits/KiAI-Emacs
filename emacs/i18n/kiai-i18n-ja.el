@@ -1123,7 +1123,9 @@
  "Follow-ups from %s"
  "%s の小さな点（あとで）"
  "Waiting for its turn: %s"
- "順番待ち：%s")
+ "順番待ち：%s"
+ "Kept the lines that this work and %s both added (%s)"
+ "この作業と %s がどちらも行を足しただけだったので、両方を残しました（%s）")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

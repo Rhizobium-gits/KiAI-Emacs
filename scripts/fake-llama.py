@@ -77,6 +77,8 @@ read, and hello.txt when told that the tests fail.
 that the tests fail; its verifier takes a second and a half, and passes it.
 "followup-check" writes hello.txt; its verifier passes it, with a
 smaller point after FOLLOW-UP:, and "none"; its judge says merge.
+"added-check" adds a line to a.txt and writes hello.txt; its verifier
+takes a second and a half, and passes it.
 "issue-check" writes bye.txt when the request says "add bye", else
 hello.txt; its verifier passes it, and its judge says merge.  Asked to
 write kiAI's journal (role journal), it says how many pieces of work
@@ -188,7 +190,7 @@ def answer(messages, choice="auto"):
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
         if any(k in first for k in ("dispute-check", "remix-check", "remix-answer-check", "behind-check",
                                     "resolve-check", "redtest-check", "joined-check", "followup-check",
-                                    "issue-check")):
+                                    "issue-check", "added-check")):
             return text_answer("MERGE: YES\nIt does what the issue asks.")
         # With no tools it judges the changes in its task.
         seen = first if choice == "none" else last["content"]
@@ -200,6 +202,15 @@ def answer(messages, choice="auto"):
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
         return text_answer("VERDICT: PASS\nhello.txt is there.\n\nFOLLOW-UP:\n- say who hello.txt greets\n- none")
     if "followup-check" in first and last["role"] == "user":
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello\n"}), len(messages))
+    if "added-check" in first and "Role: **verifier**" in first:
+        if last["role"] == "user":
+            time.sleep(1.5)
+            return tool_call("run", json.dumps({"command": "cat a.txt"}), len(messages))
+        return text_answer("VERDICT: PASS\na.txt has the line.")
+    if "added-check" in first and last["role"] == "user":
+        return tool_call("write_file", json.dumps({"path": "a.txt", "content": "one\nfrom the work\n"}), len(messages))
+    if "added-check" in first and last["role"] == "tool" and tools_done == 1:
         return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello\n"}), len(messages))
     if "issue-check" in first and "Role: **verifier**" in first:
         if last["role"] == "user":

@@ -1123,7 +1123,9 @@
  "Follow-ups from %s"
  "%s 留待以后的小问题"
  "Waiting for its turn: %s"
- "等待轮到：%s")
+ "等待轮到：%s"
+ "Kept the lines that this work and %s both added (%s)"
+ "这项工作和 %s 都只是添加了行，已保留两者（%s）")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

@@ -61,9 +61,12 @@
 ;;
 ;; Runs side by side: when other work reaches the base branch first,
 ;; kiAI merges the base into a run's work before shipping it, and runs
-;; the tests on the two together, conflict or not.  The implementer
-;; resolves conflicts, or, with :resolve "local", the model on this
-;; computer first (kiAI tests its answer); the merge of a conflict is
+;; the tests on the two together, conflict or not.  Where both only
+;; added lines at the same place (a changelog, tests at the end of a
+;; file), kiAI keeps both, and the merge is as a clean one.  Other
+;; conflicts the implementer resolves, or, with :resolve "local" or
+;; when the implementer is that model, the model on this computer in
+;; one answer first (kiAI tests it); the merge of such a conflict is
 ;; checked.  The work is merged without being judged again.  The
 ;; person's checkout is never left half merged.
 
@@ -1341,7 +1344,7 @@ work is committed and merged: what the judge said of it stands."
                        :check (or (plist-get passed :id) "") :checker (or (plist-get passed :agent) "")
                        :files "" :resolved_by "")))
     (let ((r (kiai-kernel--git wt "-c" "user.name=kiAI" "-c" "user.email=kiai@localhost"
-                               "merge" "--no-edit" ref)))
+                               "-c" "merge.conflictStyle=zdiff3" "merge" "--no-edit" ref)))
       (if (or (> n 8) (and (> n 3) (not (kiai-kernel--ok r))))
           (progn
             (unless (kiai-kernel--ok r) (kiai-kernel--git wt "merge" "--abort"))
@@ -1354,9 +1357,80 @@ work is committed and merged: what the judge said of it stands."
               (kiai-autopilot--screen run tk t))
           (let ((files (split-string (kiai-kernel--out (kiai-kernel--git wt "diff" "--name-only" "--diff-filter=U"))
                                      "\n" t)))
-            (plist-put (kiai-autopilot--caught-up run) :files (string-join files ", "))
-            (unless (kiai-autopilot--start-resolver run tk ref files)
-              (kiai-autopilot--resolve-by-implementer run tk ref))))))))
+            (if (kiai-autopilot-join-additions wt files)
+                ;; Both sides only added lines, at the same place: a
+                ;; changelog, tests at the end of a file.  Joined, it is
+                ;; as a clean merge: tested, and not checked again.
+                (progn
+                  (apply #'kiai-autopilot--git-out wt "add" "--" files)
+                  (kiai-autopilot--git-out wt "-c" "user.name=kiAI" "-c" "user.email=kiai@localhost"
+                                           "commit" "-q" "--no-edit" "--no-verify")
+                  (kiai-autopilot--log run (kiai-t "Kept the lines that this work and %s both added (%s)"
+                                                   ref (string-join files ", ")))
+                  (kiai-autopilot--screen run tk t))
+              ;; The usual markers, for the agent or the model that resolves them.
+              (apply #'kiai-kernel--git wt "checkout" "--conflict=merge" "--" files)
+              (plist-put (kiai-autopilot--caught-up run) :files (string-join files ", "))
+              (unless (kiai-autopilot--start-resolver run tk ref files)
+                (kiai-autopilot--resolve-by-implementer run tk ref)))))))))
+
+(defconst kiai-autopilot--diff3-re
+  (concat "^<<<<<<<\\(?: .*\\)?\n\\(\\(?:.*\n\\)*?\\)"
+          "|||||||\\(?: .*\\)?\n\\(\\(?:.*\n\\)*?\\)"
+          "=======\n\\(\\(?:.*\n\\)*?\\)"
+          ">>>>>>>\\(?: .*\\)?\\(?:\n\\|\\'\\)")
+  "A conflict with diff3 markers: this side, the base, the other side.")
+
+(defun kiai-autopilot-join-additions (wt files)
+  "Join the conflicts in FILES of the worktree WT that only add lines.
+The merge must have written zdiff3 markers, which leave out of a
+conflict the lines that both sides have.  When in every conflict of
+every file of FILES the base is empty, both sides added lines at the
+same place: each conflict becomes the lines of this side and then those
+of the other, or one copy of them when they are the same, and the
+result is non-nil.  Otherwise no file is changed, and it is nil.  A
+file that both sides created is not joined: two versions of it are no
+lines added to one."
+  (let ((staged (split-string (kiai-kernel--out (apply #'kiai-kernel--git wt "ls-files" "-u" "-z" "--" files))
+                              "\0" t))
+        texts)
+    (and files
+         ;; Each file was in the base: its stage 1.
+         (cl-every (lambda (f)
+                     (member (concat "1\t" f)
+                             (mapcar (lambda (l) (and (string-match "\\` *[0-7]+ [0-9a-f]+ \\([0-3]\t.*\\)\\'" l)
+                                                      (match-string 1 l)))
+                                     staged)))
+                   files)
+         (catch 'no
+           (dolist (f files)
+             (let ((path (expand-file-name f wt)))
+               (unless (file-regular-p path) (throw 'no nil))
+               (with-temp-buffer
+                 (insert-file-contents path)
+                 (let ((coding last-coding-system-used)
+                       (text (buffer-string)) (start 0) (parts nil) (n 0))
+                   (while (string-match kiai-autopilot--diff3-re text start)
+                     (let ((ours (match-string 1 text)) (base (match-string 2 text))
+                           (theirs (match-string 3 text)))
+                       (unless (string-empty-p base) (throw 'no nil))
+                       (push (substring text start (match-beginning 0)) parts)
+                       (push (if (equal ours theirs) ours (concat ours theirs)) parts)
+                       (setq start (match-end 0) n (1+ n))))
+                   (push (substring text start) parts)
+                   (let ((joined (apply #'concat (nreverse parts))))
+                     (when (or (= n 0)
+                               (string-match-p "^\\(?:<<<<<<<\\|>>>>>>>\\||||||||\\)\\(?: \\|$\\)" joined))
+                       (throw 'no nil))
+                     (push (list path joined coding) texts))))))
+           t)
+         (progn
+           (dolist (x texts)
+             (with-temp-buffer
+               (insert (nth 1 x))
+               (let ((coding-system-for-write (nth 2 x)))
+                 (write-region nil nil (nth 0 x) nil 'silent))))
+           t))))
 
 (defun kiai-autopilot--resolve-by-implementer (run tk ref)
   "Have TK's agent resolve the conflicts of RUN's work with REF."
@@ -1517,9 +1591,13 @@ BLOCKS are the conflicts, in the worktree WT."
 
 (defun kiai-autopilot--start-resolver (run tk ref files)
   "Have the model on this computer resolve the conflicts of RUN's work with REF.
-FILES are the files with conflicts, in TK's worktree.  Return non-nil
-if it was asked; nil if none can run now or the conflicts are too big."
-  (let* ((agent (and (equal (plist-get (kiai-autopilot-settings) :resolve) "local")
+FILES are the files with conflicts, in TK's worktree.  With :resolve
+\"local\", or when TK is the work of that model.  Return non-nil if it
+was asked; nil if none can run now or the conflicts are too big."
+  (let* ((agent (and (or (equal (plist-get (kiai-autopilot-settings) :resolve) "local")
+                         ;; Its own work: the model answers once, far
+                         ;; sooner than it edits files in its turns.
+                         (kiai-autopilot--local-p (plist-get tk :agent)))
                      (kiai-autopilot--resolver)))
          (wt (plist-get tk :worktree))
          (blocks (and agent (kiai-autopilot-conflicts wt files))))
