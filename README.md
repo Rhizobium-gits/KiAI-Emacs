@@ -850,7 +850,8 @@ lesson, so that what one agent says is not handed to the next as a rule.
            :writer "local")) ; who words a learned lesson; "off": the check's words
 ```
 
-`:writer` is used only if it names an agent on your computer.
+`:writer` is used only if it names an agent on your computer that is
+ready; otherwise the check's words are kept.
 
 With `:grow` in `:brain`, kiAI also writes what it learned as notes:
 
