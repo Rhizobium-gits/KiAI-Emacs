@@ -1067,7 +1067,11 @@
  "The tests failed (%s)"
  "测试未通过（%s）"
  "The tests passed (%s)"
- "测试通过（%s）")
+ "测试通过（%s）"
+ "%s did not pass, and the other attempt did"
+ "%s 未通过检查，另一个尝试通过了"
+ "The agent did not start in time; starting it again"
+ "智能体未能按时启动，正在重新启动")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

@@ -1123,15 +1123,30 @@ Role, task, upstream work, project memory and the working agreement."
   (kiai-review-task-ended id)
   (kiai-kernel--after-finish id))
 
-(defun kiai-kernel--run-turn (id prompt display)
-  "Send PROMPT to the agent of task ID; DISPLAY is what the transcript shows."
-  (let ((i (kiai-kernel--push-entry id "user" display)))
-    (when-let* ((l (gethash id kiai-kernel--live))) (setf (kiai-kernel--live-turn-start l) i)))
+(defconst kiai-kernel-start-retry-delay 20
+  "Seconds to wait before starting an agent again, once, when it did not
+start in time: on a computer that is very busy, an agent's program may
+take minutes to answer.")
+
+(defun kiai-kernel--run-turn (id prompt display &optional again)
+  "Send PROMPT to the agent of task ID; DISPLAY is what the transcript shows.
+AGAIN: the agent did not start the first time, and this is the second."
+  (unless again
+    (let ((i (kiai-kernel--push-entry id "user" display)))
+      (when-let* ((l (gethash id kiai-kernel--live))) (setf (kiai-kernel--live-turn-start l) i))))
   (kiai-kernel--connect
    id
    (lambda (err)
      (if err
-         (kiai-kernel--fail id (kiai-t "Could not start the agent: %s" err))
+         (if (and (not again) (string-match-p "timed out after\\|agent is not running" err)
+                  (equal (plist-get (kiai-kernel--task id) :status) "running"))
+             (progn
+               (kiai-kernel--push-entry id "system" (kiai-t "The agent did not start in time; starting it again"))
+               (run-at-time kiai-kernel-start-retry-delay nil
+                            (lambda ()
+                              (when (equal (plist-get (kiai-kernel--task id) :status) "running")
+                                (kiai-kernel--run-turn id prompt display t)))))
+           (kiai-kernel--fail id (kiai-t "Could not start the agent: %s" err)))
        (let ((l (gethash id kiai-kernel--live))
              (t0 (float-time)))
          (setf (kiai-kernel--live-turn-start l) (max 0 (1- (kiai-kernel--tr-n (kiai-kernel--tr id)))))

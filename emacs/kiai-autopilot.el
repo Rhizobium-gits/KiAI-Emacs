@@ -55,15 +55,17 @@
 ;; that is the model on this computer from the first failure (it spends
 ;; no tokens), or another agent from round :remix-after (2); :remix may
 ;; name the agent, or be "off".  The attempt that passes its check first
-;; is kept, and the other stops; when both pass together, an agent
+;; is kept, and the other stops; when the other is being checked at that
+;; moment, kiAI waits for that check only, and when both pass, an agent
 ;; compares them and picks the better.
 ;;
-;; Runs side by side: when other work reaches the base branch first and
-;; conflicts with a run's work, kiAI merges the base into that work; the
-;; model on this computer resolves the conflicts if it can (kiAI tests
-;; its answer), else the implementer does; the merge is checked, and the
-;; work is merged without being judged again.  The person's checkout is
-;; never left half merged.
+;; Runs side by side: when other work reaches the base branch first,
+;; kiAI merges the base into a run's work before shipping it, and runs
+;; the tests on the two together, conflict or not.  The implementer
+;; resolves conflicts, or, with :resolve "local", the model on this
+;; computer first (kiAI tests its answer); the merge of a conflict is
+;; checked.  The work is merged without being judged again.  The
+;; person's checkout is never left half merged.
 
 ;;; Code:
 
@@ -123,6 +125,7 @@
                      (let ((r (plist-get a :remix))) (if (and (stringp r) (not (string-empty-p r))) r "off"))
                    "auto")
           :remix-after (let ((n (plist-get a :remix-after))) (if (and (natnump n) (> n 0)) n 2))
+          :resolve (let ((r (kiai-kernel--str a :resolve))) (if (string-empty-p r) "implementer" r))
           :agents (kiai-kernel--strings (plist-get a :agents)))))
 
 (defun kiai-autopilot-load ()
@@ -952,13 +955,19 @@ REPORT is what FROM found, recorded as REF if it was."
 (defun kiai-autopilot--attempt-failed (run i from)
   "Attempt I of RUN failed what FROM found: send it back on its own.
 Each attempt has :rounds rounds of fixes; one that has used them up is
-left out, and the other goes on alone."
+left out, and the other goes on alone.  When the other attempt has
+passed its check already, this one is left out at once: kiAI waited
+only to see whether it passed too."
   (let* ((key (if (= i 0) :round :remix_round))
          (round (1+ (or (plist-get run key) 0)))
          (id (if (= i 0) (plist-get run :task) (plist-get run :remix)))
          (v (plist-get run :pair_verdicts)))
-    (if (> round (plist-get run :rounds))
-        (kiai-autopilot--drop run i (kiai-t "%s used up its %d rounds of fixes" id (plist-get run :rounds)))
+    (cond
+     ((equal (aref v (- 1 i)) "pass")
+      (kiai-autopilot--drop run i (kiai-t "%s did not pass, and the other attempt did" id)))
+     ((> round (plist-get run :rounds))
+      (kiai-autopilot--drop run i (kiai-t "%s used up its %d rounds of fixes" id (plist-get run :rounds))))
+     (t
       (let* ((report (string-trim (plist-get from :summary)))
              (ref (unless (equal (plist-get from :role) "tests")
                     (kiai-autopilot--record run from report round))))
@@ -967,7 +976,7 @@ left out, and the other goes on alone."
         (aset v i "")
         (kiai-autopilot--log run (if ref (kiai-t "Problems in the work of %s, recorded as %s; fixing, round %d" id ref round)
                                    (kiai-t "The tests of %s failed; fixing, round %d" id round)))
-        (kiai-kernel-send id (kiai-autopilot--fix-request from ref report))))))
+        (kiai-kernel-send id (kiai-autopilot--fix-request from ref report)))))))
 
 (defun kiai-autopilot--checking-p (run i)
   "Non-nil if a check of attempt I of RUN is at work now."
@@ -1375,7 +1384,8 @@ BLOCKS are the conflicts, in the worktree WT."
   "Have the model on this computer resolve the conflicts of RUN's work with REF.
 FILES are the files with conflicts, in TK's worktree.  Return non-nil
 if it was asked; nil if none can run now or the conflicts are too big."
-  (let* ((agent (kiai-autopilot--resolver))
+  (let* ((agent (and (equal (plist-get (kiai-autopilot-settings) :resolve) "local")
+                     (kiai-autopilot--resolver)))
          (wt (plist-get tk :worktree))
          (blocks (and agent (kiai-autopilot-conflicts wt files))))
     (when (and blocks

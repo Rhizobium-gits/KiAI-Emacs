@@ -1067,7 +1067,11 @@
  "The tests failed (%s)"
  "試験が通りませんでした（%s）"
  "The tests passed (%s)"
- "試験が通りました（%s）")
+ "試験が通りました（%s）"
+ "%s did not pass, and the other attempt did"
+ "%s は確認を通らず、もう一方の試みが通りました"
+ "The agent did not start in time; starting it again"
+ "エージェントが時間内に起動しなかったので、起動し直しています")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

@@ -433,7 +433,7 @@ The person's checkout is never left half merged."
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
       (insert (format "(:test \"cat hello.txt\"
  :roles (:implementer \"local\")
- :auto (:agents (\"local\" \"checker\") :remix \"off\")
+ :auto (:agents (\"local\" \"checker\") :remix \"off\" :resolve \"local\")
  :local (:port %d :model %S :server \"python3\" :idle 1)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
@@ -539,6 +539,22 @@ the repository, after it ends.  TEST is the project's test command
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
 
+(ert-deftest kiai-autopilot-leaves-out-an-attempt-that-fails-after-the-other-passed ()
+  "Once one attempt passed its check, kiAI waits for the other's check
+only: if that fails, the attempt that passed is kept at once, with no
+round of fixes for the other."
+  (let ((run (list :id "a1" :task "t1" :remix "t2" :pair t :rounds 3 :round 0 :remix_round 0
+                   :pair_verdicts (vector "" "pass") :pair_checks (vector "" "")))
+        kept sent)
+    (cl-letf (((symbol-function 'kiai-autopilot--log) #'ignore)
+              ((symbol-function 'kiai-autopilot--keep) (lambda (_run i why) (setq kept (cons i why))))
+              ((symbol-function 'kiai-kernel-send) (lambda (&rest args) (setq sent args))))
+      (kiai-autopilot--attempt-failed run 0 (list :role "verifier" :id "c1" :summary "VERDICT: FAIL"))
+      (should (equal kept '(1 . "only it passed the check")))
+      (should-not sent)
+      (should (equal (aref (plist-get run :pair_verdicts) 0) "out"))
+      (should (= 0 (plist-get run :round))))))
+
 (ert-deftest kiai-autopilot-trims-the-lines-around-a-conflict ()
   "Lines a resolver wrote again from around the conflict are written once."
   (let ((b (list :text (concat "<<<<<<< HEAD\n    t = total(dates)\n=======\n"
@@ -562,7 +578,7 @@ it checked; the implementer is not asked, and the work is not judged
 again."
   (let (moved)
     (kiai-autopilot-test--run
-     "resolve-check: add hello" '(:agents ("local" "checker") :remix "off")
+     "resolve-check: add hello" '(:agents ("local" "checker") :remix "off" :resolve "local")
      (lambda (run to-main)
        (when (and (not moved) (equal (plist-get run :step) "check"))
          (funcall to-main "hi from main\n")

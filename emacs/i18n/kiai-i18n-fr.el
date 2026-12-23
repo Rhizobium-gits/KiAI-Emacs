@@ -1068,7 +1068,11 @@
  "The tests failed (%s)"
  "Les tests ont échoué (%s)"
  "The tests passed (%s)"
- "Les tests sont réussis (%s)")
+ "Les tests sont réussis (%s)"
+ "%s did not pass, and the other attempt did"
+ "%s n'a pas passé la vérification, et l'autre tentative l'a passée"
+ "The agent did not start in time; starting it again"
+ "L'agent n'a pas démarré à temps ; il est relancé")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

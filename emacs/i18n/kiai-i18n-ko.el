@@ -1067,7 +1067,11 @@
  "The tests failed (%s)"
  "테스트가 실패했습니다 (%s)"
  "The tests passed (%s)"
- "테스트를 통과했습니다 (%s)")
+ "테스트를 통과했습니다 (%s)"
+ "%s did not pass, and the other attempt did"
+ "%s는 확인을 통과하지 못했고, 다른 시도가 통과했습니다"
+ "The agent did not start in time; starting it again"
+ "에이전트가 제시간에 시작되지 않아 다시 시작하고 있습니다")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here
