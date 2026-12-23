@@ -115,15 +115,26 @@ How it does it:
   and undone, and the work you keep comes into your branch as one squashed
   commit.
 + **From a goal to a merged pull request.** `kiai auto "GOAL"` opens an
-  issue, has an agent do the work and another check it, and sends what a
-  check finds back as an issue, for up to `:rounds` fixes. Work that keeps
-  failing is remixed: another agent fixes a copy of it at the same time, and
-  kiAI keeps the one that passes. Work that conflicts with what was merged
-  meanwhile is brought up to date and checked again. Then kiAI makes one
-  Conventional Commit and a pull request, posts the checks and the judge's
-  verdict on it, and squash-merges it when the judge agrees, or leaves the
+  issue and has an agent do the work. kiAI runs your tests itself; work
+  that fails them goes straight back, with no check spent on it. Then
+  another agent checks the work while a judge reads the changes, and kiAI
+  merges only when both agree; what they find goes back as an issue, for up
+  to `:rounds` fixes. Work that conflicts with what was merged meanwhile is
+  brought up to date, and the merge is checked again, not judged again.
+  Then kiAI makes one Conventional Commit and a pull request, posts the
+  check and the judge's verdict on it, and squash-merges it, or leaves the
   merge to you. Without GitHub, issues go to the memory and the merge is a
   squash in your checkout.
++ **Plan B, in the background, with the model on your computer.** When the
+  work fails its tests or a check, the model on your computer (it spends no
+  tokens) gets a copy of the work and the problems, sees whether they are
+  real, and fixes its copy its own way while the implementer fixes its own:
+  a remix, as in Scratch. The attempt that passes its check first is kept
+  and the other stops; when both pass together, an agent picks the better.
+  From the second round, another agent in the cloud can take the copy
+  instead. The same model answers the judge's question, compares two
+  attempts and resolves merge conflicts, each in one answer from the
+  changes kiAI gives it, and kiAI runs your tests on what it resolves.
 + **Memory in the repository.** Decisions with their reasons, issues,
   experiments and research are Markdown files in `.kiai/memory/`, which you
   commit with the code. Every agent starts from a brief of them, and agents
@@ -524,27 +535,30 @@ goal to a merged pull request without you:
 |---|---|
 | Issue | An issue for the goal: on GitHub when `origin` is there and `gh` is logged in, otherwise in the project memory |
 | Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run |
-| Check | A `verifier` task by another agent, the model on this computer first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
-| Remix | When the checks keep finding problems (from round `:remix-after`, 2), another agent that is not a model on this computer (Codex, when Claude did the work) gets a copy of the work and the problems, and fixes its copy while the implementer fixes its own, as in a Scratch remix. Both are checked, each against the issue. An attempt that answers the problems without changing anything is checked again with its answer, once in a run. The one that passes is kept; when both pass, a `picker` task compares them and answers `PICK: A` or `PICK: B`; when neither passes, each gets its own problems back, while rounds are left |
+| Tests | kiAI runs the project's tests (`:test`) on the work itself. When they fail, the work goes back with what they said, as a round of fixes, without a check and without an issue. When they pass, the check is told so |
+| Check | A `verifier` task by another agent, one that is not a model on this computer first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
+| Judge | At the same time as the check, a `judge` task, the model on this computer first, is given the issue, the changes and how the tests went, and answers `MERGE: YES` or `MERGE: NO`. kiAI goes on only when the check passes and the judge says yes. A no becomes an issue and another round of fixes, together with what the check found |
+| Remix (plan B) | When the work fails its tests or a check, the model on this computer, when it has room (one of its slots is kept for answers), gets a copy of the work and the problems; from round `:remix-after` (2), another agent that is not a model on this computer can, too. It first sees whether the problems are real, then fixes its copy its own way while the implementer fixes its own, as in a Scratch remix. kiAI runs the tests on each attempt, and each is checked against the issue. The attempt that passes its check first is kept and the other stops; when the other is being checked at that moment, kiAI waits for that check, and when both pass, a `picker` task compares them and answers `PICK: A` or `PICK: B`. Each attempt has `:rounds` fixes of its own. Then the kept attempt is judged |
 | Commit | One Conventional Commit (`feat: …`, `fix: …`) on a branch named after the issue (`feature/12-…`, `fix/12-…`), from the default branch |
-| Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check that let it through is posted on it as a review comment, and so is every later check |
-| Judge | A `judge` task, an agent in its own session, answers `MERGE: YES` or `MERGE: NO`, posted on the pull request too. A no becomes an issue and another round of fixes |
+| Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check and the judge that let it through are posted on it as review comments |
 | Merge | A squash merge; the branch is deleted |
-| Catch up | When other work reached the base branch first and conflicts with this work, at the commit or at the merge, kiAI merges the base branch into the work, in its worktree; the implementer resolves the conflicts, and the merge is checked (by the agent whose check passed the work, when it can run), judged and merged, 3 times at most. Your checkout is never left half merged |
+| Catch up | When other work reached the base branch first and conflicts with this work, at the commit or at the merge, kiAI merges the base branch into the work, in its worktree. The model on this computer, in a `resolver` task, is given the conflicts and answers with the lines that take their place; kiAI writes them in and runs the tests. When it cannot, or the tests fail, the conflicts are put back and the implementer resolves them. Then the merge is checked (by the agent whose check passed the work, when it can run) and merged without being judged again, 3 times at most. Your checkout is never left half merged |
 
 ```elisp
 (:auto (:merge "ai"      ; "human": stop at the pull request, for you to merge
         :rounds 3        ; rounds of fixes before it waits for you
-        :remix "auto"    ; who remixes work that keeps failing: an agent, "auto" or "off"
-        :remix-after 2   ; the round of fixes the remix starts with
+        :remix "auto"    ; who tries plan B: "auto", an agent, or "off"
+        :remix-after 2   ; from this round, an agent in the cloud may remix too
         :github "auto"   ; t; or nil: issues in the memory, a local squash merge
         :agents nil))    ; the agents it may use; nil: every one that can run
 ```
 
 Who does each step is chosen when the step starts: an agent that can run now
-and is not full; for the work, the one `:roles` names; for checking and
-judging, the model on this computer, which spends no cloud tokens; and, when there
-is another, not the agent whose work is judged. `kiai auto log ID` says who
+and is not full; for the work, the one `:roles` names; for checking, an agent
+that is not a model on this computer, as a check reads and runs things for
+minutes; for judging, comparing and resolving conflicts, the model on this
+computer, which answers at once from what kiAI gives it and spends no tokens;
+and, when there is another, not the agent whose work is judged. `kiai auto log ID` says who
 did what and why. When a step cannot go on (no agent can run, the work does
 not merge cleanly, the rounds are used up, a check gives no verdict), the run
 waits for you and says why.

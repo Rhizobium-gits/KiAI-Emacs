@@ -454,7 +454,7 @@ the run goes on."
   (let ((run (or (kiai-autopilot--run id) (error "No run %s" id))))
     (dolist (tid (append (list (plist-get run :task) (plist-get run :judge) (plist-get run :remix)
                                (plist-get run :picker) (plist-get run :resolver))
-                         (plist-get run :checks)))
+                         (plist-get run :checks) nil))
       (let ((tk (and (stringp tid) (not (string-empty-p tid)) (kiai-kernel--task tid))))
         (when (and tk (member (plist-get tk :status) kiai-team--busy))
           (ignore-errors (kiai-kernel-cancel tid)))))
@@ -725,10 +725,7 @@ happens once in a run; the next time, a person decides."
     (pcase verdict
       ("pass"
        (kiai-autopilot--log run (kiai-t "The check passed (%s)" id))
-       (if (equal (plist-get run :merge) "human")
-           (progn (plist-put run :step "ship")
-                  (kiai-autopilot--advance (plist-get run :id)))
-         (kiai-autopilot--gate run)))
+       (kiai-autopilot--gate run))
       ("fail" (kiai-autopilot--rework run ck (kiai-t "The check found problems") (kiai-autopilot--drop-judge run)))
       (_ (kiai-autopilot--drop-judge run)
          (kiai-autopilot--wait-for-you
@@ -750,7 +747,8 @@ done, with what the check found too."
          (no (and jt (equal (plist-get jt :status) "done")
                   (equal (kiai-autopilot-decision (plist-get jt :summary)) "no"))))
     (cond
-     ((and passed (equal (plist-get run :judged) "yes"))
+     ;; With :merge "human" there is no judge: the person is.
+     ((and passed (or (equal (plist-get run :merge) "human") (equal (plist-get run :judged) "yes")))
       (plist-put run :step "ship")
       (kiai-autopilot--advance (plist-get run :id)))
      ((and no checking)

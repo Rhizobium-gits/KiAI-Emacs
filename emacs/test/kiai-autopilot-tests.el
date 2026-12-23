@@ -491,6 +491,7 @@ The person's checkout is never left half merged."
 
 (defun kiai-autopilot-test--run (goal auto during check)
   "Run GOAL to its end with :auto AUTO, in a new repository.
+GOAL is the goal, or the parameters of auto.start.
 DURING is called with the run, and the function that moves main on,
 while it runs; CHECK with the run, the kernel's socket and the
 repository, after it ends."
@@ -521,7 +522,7 @@ repository, after it ends."
                           (kiai-kernel--git repo "add" "hello.txt")
                           (kiai-kernel--git repo "commit" "-qm" "main moves on"))))
           (unwind-protect
-              (let ((id (plist-get (kiai-rpc socket "auto.start" (list :goal goal)) :id))
+              (let ((id (plist-get (kiai-rpc socket "auto.start" (if (stringp goal) (list :goal goal) goal)) :id))
                     run)
                 (with-timeout (90 (error "run %s stopped at %s" id (plist-get (funcall get id) :step)))
                   (while (member (plist-get (setq run (funcall get id)) :status) '("running"))
@@ -586,6 +587,22 @@ issue; the fix passes them, is checked and judged, and merged."
        (should (equal (mapcar (lambda (r) (plist-get r :id)) (kiai-rpc socket "memory.list" (list :kind "issue")))
                       '("I1")))
        (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello"))))))
+
+(ert-deftest kiai-autopilot-leaves-the-merge-to-a-person ()
+  "With :merge \"human\" there is no judge: the work that passes its check
+is committed on its branch, and the run ends there, for a person."
+  (kiai-autopilot-test--run
+   '(:goal "redtest-check: add hello" :merge "human") '(:agents ("local" "checker"))
+   nil
+   (lambda (run socket repo)
+     (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log))))
+       (should (equal (plist-get run :status) "done"))
+       (should (string-prefix-p "Ready for you to merge: feature/" (car (last log))))
+       (should-not (member "judge" (mapcar (lambda (x) (plist-get x :role))
+                                           (plist-get (kiai-rpc socket "state") :tasks))))
+       (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" (concat (plist-get run :branch) ":hello.txt")))
+                      "hello"))
+       (should-not (kiai-kernel--ok (kiai-kernel--git repo "show" "main:hello.txt")))))))
 
 (provide 'kiai-autopilot-tests)
 ;;; kiai-autopilot-tests.el ends here
