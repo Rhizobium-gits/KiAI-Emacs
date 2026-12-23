@@ -536,6 +536,21 @@ repository, after it ends."
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
 
+(ert-deftest kiai-autopilot-trims-the-lines-around-a-conflict ()
+  "Lines a resolver wrote again from around the conflict are written once."
+  (let ((b (list :text (concat "<<<<<<< HEAD\n    t = total(dates)\n=======\n"
+                               "    r.budget()\n    t = total()\n>>>>>>> main\n")
+                 :before "    r = report()\n    r.file()\n"
+                 :after "    t.file()\n    m = monthly()\n")))
+    (should (equal (kiai-autopilot--trim-context "    r.budget()\n    t = total(dates)\n    t.file()\n" b)
+                   "    r.budget()\n    t = total(dates)\n"))
+    (should (equal (kiai-autopilot--trim-context "    r.file()\n    r.budget()\n    t = total(dates)\n" b)
+                   "    r.budget()\n    t = total(dates)\n"))
+    ;; A line one side ends with is the side's own, and stays.
+    (setq b (plist-put b :text "<<<<<<< HEAD\n    a()\n    t.file()\n=======\n    b()\n>>>>>>> main\n"))
+    (should (equal (kiai-autopilot--trim-context "    a()\n    b()\n    t.file()\n" b)
+                   "    a()\n    b()\n    t.file()\n"))))
+
 (ert-deftest kiai-autopilot-the-local-model-resolves-conflicts ()
   "Other work reaches main during the check, and conflicts with the run's
 work.  The model on this computer resolves the conflict in one answer;

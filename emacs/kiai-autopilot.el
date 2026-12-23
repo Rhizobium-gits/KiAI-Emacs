@@ -1259,6 +1259,41 @@ is in the file; :text; :before and :after, up to three lines around it."
         (push (cons n lines) out)))
     (nreverse out)))
 
+(defun kiai-autopilot--sides (text)
+  "The two sides of the conflict TEXT, as two lists of lines."
+  (let (ours theirs (where 'none))
+    (dolist (line (split-string text "\n"))
+      (cond ((string-match-p "^<<<<<<<\\(?: \\|$\\)" line) (setq where 'ours))
+            ((string-match-p "^|||||||\\(?: \\|$\\)" line) (setq where 'base))
+            ((string-match-p "^=======$" line) (setq where 'theirs))
+            ((string-match-p "^>>>>>>>\\(?: \\|$\\)" line) (setq where 'none))
+            ((eq where 'ours) (push line ours))
+            ((eq where 'theirs) (push line theirs))))
+    (list (nreverse ours) (nreverse theirs))))
+
+(defun kiai-autopilot--trim-context (lines block)
+  "LINES, the resolution of the conflict BLOCK, without the lines around it.
+A model may write again the lines before or after the conflict that it
+was shown; written twice, they would be in the file twice.  Lines that
+one side of the conflict also begins or ends with are kept."
+  (let* ((res (split-string (string-remove-suffix "\n" lines) "\n"))
+         (sides (kiai-autopilot--sides (plist-get block :text)))
+         (around (lambda (text) (split-string (string-remove-suffix "\n" text) "\n")))
+         (before (funcall around (plist-get block :before)))
+         (after (funcall around (plist-get block :after)))
+         (blank (lambda (ls) (cl-every (lambda (l) (string-blank-p l)) ls))))
+    (cl-loop for k downfrom (min (length after) (1- (length res))) to 1
+             for tail = (last res k) for head = (seq-take after k)
+             when (and (equal tail head) (not (funcall blank head))
+                       (cl-notany (lambda (side) (equal (last side k) head)) sides))
+             do (setq res (butlast res k)) and return nil)
+    (cl-loop for k downfrom (min (length before) (1- (length res))) to 1
+             for head = (seq-take res k) for tail = (last before k)
+             when (and (equal head tail) (not (funcall blank tail))
+                       (cl-notany (lambda (side) (equal (seq-take side k) tail)) sides))
+             do (setq res (nthcdr k res)) and return nil)
+    (concat (string-join res "\n") "\n")))
+
 (defun kiai-autopilot--markers-p (wt files)
   "Non-nil if a file of FILES in WT still has a conflict marker."
   (cl-some (lambda (f)
@@ -1287,7 +1322,7 @@ left; else write nothing, and return nil."
                      when (equal (plist-get b :file) f)
                      do (progn (delete-region (plist-get b :start) (plist-get b :end))
                                (goto-char (plist-get b :start))
-                               (insert (cdr (assq n res)))))
+                               (insert (kiai-autopilot--trim-context (cdr (assq n res)) b))))
             (let ((coding-system-for-write coding))
               (write-region nil nil path nil 'silent)))))
       (not (kiai-autopilot--markers-p wt files)))))
