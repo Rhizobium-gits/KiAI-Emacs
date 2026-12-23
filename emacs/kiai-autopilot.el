@@ -727,6 +727,13 @@ Then, when every run of a batch has ended, say so to
             ("merge" (kiai-autopilot--step-merge run)))
         (error (kiai-autopilot--wait-for-you run (kiai-t "Stopped: %s" (error-message-string err))))))))
 
+(defconst kiai-autopilot-keep-text
+  "Change only what the issue asks for: what the code gives for an input the issue does not name must stay as it was. If you change such a result on purpose, say which and why in your report."
+  "What an implementer is told about results the issue does not ask to change.
+Work that passes every test still changes such results (issue #110):
+on 7 real issues, checks sent work back for them 6 times in 6 runs,
+and missed as many.")
+
 (defun kiai-autopilot--step-issue (run)
   "Open the issue of RUN."
   (let ((ref (kiai-autopilot--open-issue
@@ -758,9 +765,10 @@ there is none.  Lessons never stop a run."
       (let ((tk (kiai-kernel-create-task
                  :title (plist-get run :title) :role "implementer" :agent (car pick)
                  :group (plist-get run :id)
-                 :prompt (format "%s\n\n%sThis is issue %s. Make the change in small, tested steps: add or update tests, and run them%s before you finish. Do not commit or push: kiAI makes the commit and the pull request."
+                 :prompt (format "%s\n\n%sThis is issue %s. Make the change in small, tested steps: add or update tests, and run them%s before you finish. %s Do not commit or push: kiAI makes the commit and the pull request."
                                  (plist-get run :goal) (kiai-autopilot--lessons run) (plist-get run :issue)
-                                 (if (string-empty-p test) "" (format " (`%s`)" test))))))
+                                 (if (string-empty-p test) "" (format " (`%s`)" test))
+                                 kiai-autopilot-keep-text))))
         (plist-put run :task (plist-get tk :id))
         (plist-put run :step "work")
         (kiai-autopilot--log run (kiai-t "Implementing: %s" (cdr pick)))))))
@@ -870,10 +878,29 @@ CALLBACK gets the exit code, the output and the seconds it took."
     (concat (kiai-t "Tests run by kiAI (`%s`): failed (exit %d) in %.1f s." test code secs)
             "\n\n```\n" (kiai-kernel--tail (string-trim out) 1500) "\n```")))
 
+(defun kiai-autopilot--tests-program ()
+  "The program of the `:test' command as kiAI's own run of it finds it.
+Nil when the command does not begin with the plain name of a program,
+or when that program is not in a folder of the PATH the kernel started
+with (`kiai-start-path-first').  An agent's own shell may find another
+one: a login shell leaves out a virtual environment, and the python3 it
+finds instead may lack what the tests need."
+  (let ((word (car (split-string (kiai-kernel--str kiai-kernel--config :test)))))
+    (and word (not (string-match-p "[/=\\$`'\"]" word))
+         (cl-loop for d in (kiai-start-path-first)
+                  for f = (expand-file-name word d)
+                  when (and (file-executable-p f) (not (file-directory-p f))) return f))))
+
 (defun kiai-autopilot--tests-note ()
   "What a check is told when kiAI's run of the tests passed."
-  (format "kiAI ran the project's tests (`%s`) on this work: they pass. You need not run them again; read the changes, and run anything else you need."
-          (kiai-kernel--str kiai-kernel--config :test)))
+  (let ((program (kiai-autopilot--tests-program)))
+    (concat
+     (format "kiAI ran the project's tests (`%s`) on this work: they pass. You need not run them again; read the changes, and run anything else you need."
+             (kiai-kernel--str kiai-kernel--config :test))
+     (if program
+         (format " kiAI ran them with `%s`: use that one if the `%s` your shell finds lacks what you need."
+                 program (file-name-nondirectory program))
+       ""))))
 
 (defun kiai-autopilot--screen (run tk &optional joined)
   "Run the project's tests on the work of TK, then have it checked.

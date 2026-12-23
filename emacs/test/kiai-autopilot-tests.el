@@ -195,6 +195,12 @@ squash merge that deletes the branch."
                   ;; The check is told the tests passed.
                   (should (string-search "they pass. You need not run them again"
                                          (plist-get (seq-elt tasks 3) :prompt)))
+                  ;; The implementer is told to keep what the issue does
+                  ;; not ask to change; the check is not told so.
+                  (should (string-search "Change only what the issue asks for"
+                                         (plist-get (seq-elt tasks 0) :prompt)))
+                  (should-not (string-search "Change only what the issue asks for"
+                                             (plist-get (seq-elt tasks 1) :prompt)))
                   ;; The check after the fix is told what the work was
                   ;; sent back for, and to fail it only for that; the
                   ;; first check is not.
@@ -631,6 +637,30 @@ again."
                                   (plist-get (nth 4 tasks) :prompt))))
          (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello\nhi from main"))
          (should (string-empty-p (kiai-kernel--out (kiai-kernel--git repo "status" "--porcelain")))))))))
+
+(ert-deftest kiai-autopilot-tells-a-check-which-program-ran-the-tests ()
+  "A check is told the program kiAI's own run of the tests found, when it
+is in a folder of the PATH the kernel started with: the agent's own
+shell may find another one, without what the tests need."
+  (let* ((bin (directory-file-name (file-truename (make-temp-file "kiai-at-bin-" t))))
+         (py (expand-file-name "python3" bin))
+         (kiai-start-path (string-join (list bin "/usr/bin" "/bin") path-separator)))
+    (unwind-protect
+        (progn
+          (with-temp-file py (insert "#!/bin/sh\n"))
+          (set-file-modes py #o755)
+          (make-directory (expand-file-name "tool" bin))
+          (let ((kiai-kernel--config '(:test "python3 -m pytest -q tests")))
+            (should (equal (kiai-autopilot--tests-program) py))
+            (should (string-search (format "kiAI ran them with `%s`: use that one if the `python3` your shell finds" py)
+                                   (kiai-autopilot--tests-note))))
+          ;; A program of the system, a folder, a path and an assignment
+          ;; name no program to tell.
+          (dolist (test '("make check" "tool run" "./run-tests.sh" "PYTHONPATH=. python3 -m pytest" ""))
+            (let ((kiai-kernel--config (list :test test)))
+              (should-not (kiai-autopilot--tests-program))
+              (should (string-suffix-p "run anything else you need." (kiai-autopilot--tests-note))))))
+      (delete-directory bin t))))
 
 (ert-deftest kiai-autopilot-runs-the-tests-before-a-check ()
   "The implementer's first work fails the project's tests: kiAI sends it
