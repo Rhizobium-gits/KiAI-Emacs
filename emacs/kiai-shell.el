@@ -194,6 +194,35 @@ Nil unless WORDS are issue references and nothing else.  A full-width
                                 words ","))))
     (string-join refs ",")))
 
+(defun kiai-shell--most (args)
+  "The most arguments the command of ARGS reads after its name, or nil.
+ARGS are positional arguments, the command first.  Nil for a command
+that takes no text."
+  (pcase args
+    (`(,(or "task" "plan" "compare" "claim" "brain") . ,_) 1)
+    (`("send" . ,_) 2)
+    (`("mem" "search" . ,_) 2)
+    (`("mem" "add" . ,_) 4)
+    (`("auto" ,(or "list" "log" "stop") . ,_) nil)
+    (`("auto" . ,goal) (if (kiai-cli--issue-refs (string-join goal ",")) nil 1))))
+
+(defun kiai-shell--checked (argv)
+  "ARGV, the arguments of a `kiai' command, when none of its words is lost.
+A text with no quotes around it is several words, and `kiai' goes on
+with the first of them.  For the commands that take a text that is an
+error here: an agent must not start on the first word of a sentence."
+  (let (kiai-cli--pos kiai-cli--flags)
+    (kiai-cli--parse argv)
+    (let ((most (kiai-shell--most kiai-cli--pos))
+          (command (car kiai-cli--pos)))
+      (when (and most (> (length (cdr kiai-cli--pos)) most))
+        (kiai-shell--error
+         (if (equal command "auto")
+             "too many words for `auto': one goal in quotes, or issues such as #12,#15"
+           "too many words for `%s': put the text in quotes")
+         command))))
+  argv)
+
 (defun kiai-shell--parse-task (rest)
   "What a line means that is @ followed by REST; see `kiai-shell-parse'."
   (let* ((split (kiai-shell--split rest))
@@ -238,7 +267,9 @@ HINT says what is missing when REST is empty."
          (word (car words)))
     (cond
      ;; `#12,#15 --wait': the options of `kiai auto' may follow.
-     (issues (append (list "auto" issues) (seq-drop-while (lambda (w) (not (funcall option-p w))) words)))
+     (issues (kiai-shell--checked
+              (append (list "auto" issues)
+                      (seq-drop-while (lambda (w) (not (funcall option-p w))) words))))
      ((memq (aref line 0) '(?# #xFF03))
       (kiai-shell--error "`%s' names no issue (#12, or #12,#15, or I3)" (kiai-shell--one-line line)))
      ((equal word "help") (if explicit (list "help") (list :help)))
@@ -251,7 +282,7 @@ HINT says what is missing when REST is empty."
       (list "status"))
      ((and (equal word "stop") (cdr words))
       (kiai-shell--error "stop takes no argument: it stops the kernel (cancel ID stops a task)"))
-     ((member word kiai-shell-commands) words)
+     ((member word kiai-shell-commands) (kiai-shell--checked words))
      (t (kiai-shell--error "unknown command `%s' (help lists the lines kiai sh takes)" word)))))
 
 (defun kiai-shell-parse (line)
@@ -278,7 +309,9 @@ other lines are split into words as `kiai-shell--words' does it.  A
 mark may be typed full width.
 
 A line that means nothing is a `user-error': above all one whose first
-word is no command, since a mistyped word must not start an agent."
+word is no command, since a mistyped word must not start an agent.  So
+is a command with more words than it reads, as task fix the parser is:
+its text needs quotes."
   (let* ((line (kiai-shell--trim line))
          (mark (and (not (string-empty-p line)) (kiai-shell--mark (aref line 0))))
          (rest (and mark (substring line 1))))
@@ -318,12 +351,13 @@ sends it."
 (defun kiai-shell--command (command dir)
   "Run the shell COMMAND in the repository of DIR and print what it says.
 Its standard output and its standard error, then \"[exit N]\" when its
-exit status N is not 0.  Return the exit status.  In an Emacs with
-windows the command runs in a login shell, which sets PATH as a
-terminal does; the PATH of this Emacs comes first."
+exit status N is not 0.  Return the exit status.  An Emacs with
+windows of its own was not started from a terminal: there the command
+runs in a login shell, which sets PATH as a terminal does, with the
+PATH of this Emacs first."
   (let* ((default-directory (file-name-as-directory (or (kiai-git-toplevel dir) dir)))
          (kiai-start-path (or kiai-start-path (getenv "PATH")))
-         (args (kiai-shell-args command (not noninteractive)))
+         (args (kiai-shell-args command (display-graphic-p)))
          status)
     (kiai-cli--print
      (with-temp-buffer
@@ -556,7 +590,8 @@ With STANDALONE, leaving it ends Emacs."
         (let ((proc (make-pipe-process :name "kiai-sh" :buffer buffer :noquery t
                                        :filter #'ignore :sentinel #'ignore)))
           (goto-char (point-max))
-          (unless (bolp) (insert "\n"))
+          (let ((inhibit-read-only t))
+            (unless (bolp) (insert "\n")))
           (set-marker (process-mark proc) (point))
           (comint-output-filter
            proc (concat (kiai-t "The agent shell of %s.  One line, one action: help lists the lines."
@@ -628,6 +663,9 @@ What is being typed after the prompt stays as it is."
     (when-let* ((proc (get-buffer-process buffer)))
       (let* ((inhibit-read-only t)
              (at (save-excursion (goto-char (process-mark proc)) (forward-line 0) (point)))
+             ;; Nil while a line runs: the prompt is not there yet.
+             (prompt (and comint-prompt-read-only (< at (point-max))
+                          (get-text-property at 'read-only)))
              ;; A window that begins at the prompt would begin after the
              ;; line: put it back, so that the line is seen.
              (windows (seq-filter (lambda (w) (= (window-start w) at))
@@ -637,7 +675,7 @@ What is being typed after the prompt stays as it is."
           (insert-before-markers
            (propertize (concat text "\n") 'field 'output 'inhibit-line-move-field-capture t
                        'rear-nonsticky t 'front-sticky '(field inhibit-line-move-field-capture)))
-          (when comint-prompt-read-only
+          (when prompt
             ;; The newline before the prompt is its fence, as in comint.
             (with-silent-modifications
               (when (and (> at (point-min)) (eq (get-text-property (1- at) 'read-only) 'fence))

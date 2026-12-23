@@ -57,10 +57,11 @@ USAGE
   kiai auto '#12,#15' [--wait]        the same, for those open issues and no other (I3: an issue
                                        of the project memory); the quotes keep # from your shell
   kiai auto list | auto log ID | auto stop ID
-  kiai sh                             the agent shell, in this terminal: one short line per action
-                                       (@codex TEXT a task, >ID TEXT more for it, #12 an issue for
-                                       the autopilot, ?TEXT your notes, ??TEXT the project memory,
-                                       !CMD a shell command, ls the tasks; `help' there lists them)
+  kiai sh [-t]                        the agent shell, in this terminal (MS-Windows needs -t): one
+                                       short line per action (@codex TEXT a task, >ID TEXT more for
+                                       it, #12 an issue for the autopilot, ?TEXT your notes, ??TEXT
+                                       the project memory, !CMD a shell command, ls the tasks;
+                                       `help' there lists them)
   kiai sh -c \"LINE\"                   run one such line
   kiai sh < FILE                      run each line of the standard input
   kiai journal [--dry-run] | journal list
@@ -459,7 +460,11 @@ memory (i3 is read as I3).  Anything else, a goal in words, is nil."
                              :rounds (and (kiai-cli--flag "rounds") (string-to-number (kiai-cli--flag "rounds")))))
                  ;; `kiai auto '#12,#15'' and `kiai auto I3 I4': those issues.
                  (refs (kiai-cli--issue-refs (string-join (cdr kiai-cli--pos) ",")))
-                 (runs (cond (refs (append (funcall call "auto.issues" (append (list :only (vconcat refs)) opts)) nil))
+                 (runs (cond ((and (not refs) (kiai-cli--issue-refs goal))
+                              ;; Not a goal that happens to read "#12".
+                              (kiai-cli--die "after %s, `%s' names no issue (kiai auto '#12,#15', or one goal in quotes)"
+                                             goal (string-join (cddr kiai-cli--pos) " ")))
+                             (refs (append (funcall call "auto.issues" (append (list :only (vconcat refs)) opts)) nil))
                              ((string-empty-p goal) (append (funcall call "auto.issues" opts) nil))
                              (t (list (funcall call "auto.start" (append (list :goal goal) opts)))))))
             (if (null runs)

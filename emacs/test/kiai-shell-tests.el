@@ -197,6 +197,41 @@ the fingers starts no agent."
   (should (string-search "unknown command" (kiai-shell-test--error "sh -c ls")))
   (should (string-search "unknown command" (kiai-shell-test--error "\"\""))))
 
+(ert-deftest kiai-shell-a-text-without-quotes-loses-no-word ()
+  "A command that takes a text reads one argument: `kiai' would go on
+with the first word of a text with no quotes around it.  In the shell
+that is an error, before an agent starts on half a sentence."
+  (should (equal (kiai-shell-test--error "task fix the parser")
+                 "too many words for `task': put the text in quotes"))
+  (should (equal (kiai-shell-parse "task \"fix the parser\" --agent codex --draft")
+                 '("task" "fix the parser" "--agent" "codex" "--draft")))
+  (should (string-search "too many words for `plan'" (kiai-shell-test--error "plan add a parser")))
+  (should (string-search "too many words for `compare'"
+                         (kiai-shell-test--error "compare fix it --agents claude,codex")))
+  (should (equal (kiai-shell-parse "compare 'fix it' --agents claude,codex --test \"make test\"")
+                 '("compare" "fix it" "--agents" "claude,codex" "--test" "make test")))
+  (should (string-search "too many words for `send'" (kiai-shell-test--error "send t12 also handle tabs")))
+  (should (equal (kiai-shell-parse "send t12 \"also handle tabs\"") '("send" "t12" "also handle tabs")))
+  (should (string-search "too many words for `claim'" (kiai-shell-test--error "claim the parser")))
+  (should (string-search "too many words for `brain'" (kiai-shell-test--error "brain fermentation temperature")))
+  (should (equal (kiai-shell-parse "brain \"fermentation temperature\" --limit 3")
+                 '("brain" "fermentation temperature" "--limit" "3")))
+  (should (string-search "too many words for `mem'" (kiai-shell-test--error "mem search tabs in the parser")))
+  (should (string-search "too many words for `mem'" (kiai-shell-test--error "mem add note Tabs in the parser now")))
+  (should (equal (kiai-shell-parse "mem list issue") '("mem" "list" "issue")))
+  ;; The autopilot: one goal, or issues, or one of its own words.
+  (should (equal (kiai-shell-test--error "auto fix the parser")
+                 "too many words for `auto': one goal in quotes, or issues such as #12,#15"))
+  (should (equal (kiai-shell-parse "auto \"fix the parser\" --merge human --wait")
+                 '("auto" "fix the parser" "--merge" "human" "--wait")))
+  (should (equal (kiai-shell-parse "auto") '("auto")))
+  (should (equal (kiai-shell-parse "auto I1 I2 --wait") '("auto" "I1" "I2" "--wait")))
+  (should (equal (kiai-shell-parse "auto '#12' '#15'") '("auto" "#12" "#15")))
+  (should (equal (kiai-shell-parse "auto log a1") '("auto" "log" "a1")))
+  (should (equal (kiai-shell-parse "auto stop a1") '("auto" "stop" "a1")))
+  (should (string-search "too many words for `auto'" (kiai-shell-test--error "#12 --agent codex fix")))
+  (should (string-search "too many words for `auto'" (kiai-shell-test--error "auto '#12' fix it"))))
+
 (ert-deftest kiai-shell-knows-the-commands-of-kiai ()
   "The shell takes every command of the `kiai' client: those the code of
 kiai-cli.el dispatches on, read from that code."
@@ -478,6 +513,9 @@ is an error that names it and starts nothing."
       (should (equal (kiai-shell-run "I1,I9" repo) "kiai: I9 is not an open issue\n"))
       (should (string-match-p "\\`kiai: I3 has the label question, which the autopilot leaves out"
                               (kiai-shell-run "auto I3" repo)))
+      ;; Through the command: a word after an issue is no goal.
+      (should (equal (kiai-shell-test--kiai repo nil "auto" "I1" "now")
+                     '(1 . "kiai: after I1, `now' names no issue (kiai auto '#12,#15', or one goal in quotes)\n")))
       (should-not (funcall runs))
       ;; The line I1 is `kiai auto I1': one run, for that issue.
       (let ((out (kiai-shell-run "i1" repo)))
