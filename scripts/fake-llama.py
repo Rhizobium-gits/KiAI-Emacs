@@ -69,7 +69,8 @@ passes the work once it is told that answer.
 with the lines from main; its verifier takes a second, and passes it
 when hello.txt has no conflict markers; the model asked to resolve the
 conflicts (role resolver) only talks about them.  "resolve-check" is the
-same, but its resolver keeps the lines of both sides of each conflict.
+same, but its resolver, asked again, keeps the lines of both sides of
+each conflict.
 "redtest-check" first writes hi.txt, which the test command does not
 read, and hello.txt when told that the tests fail.
 "dispute-check" writes hello.txt; its verifier fails it, until it is told
@@ -165,8 +166,10 @@ def answer(messages, choice="auto"):
         return text_answer(f"REVIEW: CHANGES SUGGESTED\n- hello.txt:1 says only \"{last['content'].strip()[-6:].strip()}\"; "
                            f"say who it greets.\nChecked in {home}/.kiai/workspaces/x/worktrees/t1.")
     if "Role: **resolver**" in first:
-        if "resolve-check" in first:
+        if "resolve-check" in first and last["role"] == "user" and last["content"].startswith("That is not"):
             return text_answer(both_sides(first))
+        if "resolve-check" in first:
+            return text_answer("Let me read hello.txt first.")
         return text_answer("Both sides added a line to hello.txt: keep both.")
     if "Role: **judge**" in first:
         if choice != "none" and last["role"] == "user":
@@ -363,7 +366,8 @@ class Handler(BaseHTTPRequestHandler):
         if os.environ.get("FAKE_LLAMA_LOG"):
             with open(os.environ["FAKE_LLAMA_LOG"], "w", encoding="utf-8") as f:
                 json.dump(req, f)
-        choice = req.get("tool_choice", "auto")
+        # Sent no tools, the model can only answer in text.
+        choice = req.get("tool_choice", "auto") if req.get("tools") else "none"
         fail = failure(req["messages"], choice)
         if fail:
             body = json.dumps({"error": fail[1]}).encode()

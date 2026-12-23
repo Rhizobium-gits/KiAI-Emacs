@@ -245,11 +245,14 @@ once and spends no tokens; not AVOID; the least busy.  Return
                        (if (and prefer (equal name prefer)) -500 0)
                        (pcase job
                          ("implement" (if (equal name preferred) 0 20))
-                         ;; The :verify agent first, among equals.
-                         ("check" (+ (if local 20 0) (if (equal name verifier) -1 0)))
+                         ;; The :verify agent first, among equals.  A model
+                         ;; on this computer checks several times slower
+                         ;; than one in the cloud with five tasks at work.
+                         ("check" (+ (if local 60 0) (if (equal name verifier) -1 0)))
                          (_ (+ (if local 0 20) (if (equal name verifier) -1 0))))
-                       ;; Independence outweighs three busy tasks, not four.
-                       (if (equal name avoid) 35 0)
+                       ;; Independence outweighs six busy tasks, not seven,
+                       ;; and a check on this computer.
+                       (if (equal name avoid) 70 0)
                        (* 10 busy)))))
          (names (sort (mapcar (lambda (a) (plist-get a :name)) ready)
                       (lambda (a b) (< (funcall score a) (funcall score b))))))

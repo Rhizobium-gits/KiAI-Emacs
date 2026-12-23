@@ -110,7 +110,8 @@ from the first round, when it has room, and to the cloud from round 2."
                                                               (list :id "t5" :agent "cloud" :status "running"))))
     (should (equal (car (kiai-autopilot-pick "implement")) "checker"))
     (should (string-search "cloud is busy" (cdr (kiai-autopilot-pick "implement"))))
-    (should (equal (car (kiai-autopilot-pick "check")) "checker"))
+    ;; A busy agent in the cloud still checks before a model on this computer.
+    (should (equal (car (kiai-autopilot-pick "check")) "cloud"))
     (let ((kiai-kernel--config (plist-put (copy-sequence kiai-kernel--config) :auto '(:agents ("nobody")))))
       (should-not (kiai-autopilot-pick "check")))))
 
