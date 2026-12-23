@@ -551,7 +551,7 @@ opens none of its own; with :queued, it waits for room among the runs
                     :merge merge :agent agent :github (if (kiai-autopilot--github-p) t :false)
                     :issue "" :issues [] :task "" :checks [] :judge ""
                     :base "" :branch "" :worktree "" :pr "" :pr_number 0 :commit "" :body "" :shipped ""
-                    :found_by "" :disputed :false
+                    :found_by "" :sent_back "" :disputed :false
                     :behind 0 :caught_up :false :remix "" :remix_round 0 :pair :false :pair_verdicts (vector "" "") :pair_checks (vector "" "") :picker ""
                     :judged "" :tested "" :resolver "" :follow_up ""
                     :batch (kiai-kernel--str opts :batch)
@@ -879,6 +879,17 @@ tests pass, it goes on with no new check."
 
 ;;;; The check, and the judge beside it
 
+(defun kiai-autopilot--sent-back-note (run)
+  "What a check of RUN's work is told of the problems it was sent back for.
+Nil before the work was sent back by a check or a judge, or with
+:follow-ups :false.  A check after a fix fails the work only for those
+problems, a failing test, or a crash, loss of data or security hole:
+any other wrong result becomes a follow-up, so each round finds less."
+  (let ((sent (string-trim (or (plist-get run :sent_back) ""))))
+    (unless (or (string-empty-p sent) (not (kiai-team-follow-ups-p)))
+      (format "This work was sent back before, for the problems below, and fixed since. A check after a fix should find less, not more: FAIL only if one of these problems is still there, a test fails, or the work crashes, loses data or opens a security hole. Any other wrong result you find, however real, goes after `FOLLOW-UP:`: kiAI opens it as an issue for later, and the work is merged.\n\nThe problems sent back:\n\n%s"
+              sent))))
+
 (defun kiai-autopilot--check (run tk &optional note)
   "Have the work of TK, the implementer of RUN, checked, and judged meanwhile.
 NOTE, if given, ends the request to the verifier.  After the work
@@ -890,7 +901,8 @@ and not while two attempts race: then it judges the one that is kept."
          (pick (kiai-autopilot-pick "check" (plist-get tk :agent)
                                     (and up (not (string-empty-p (plist-get up :checker)))
                                          (plist-get up :checker))))
-         (parts (delq nil (list (and up (kiai-autopilot--merge-note tk up)) note)))
+         (parts (delq nil (list (and up (kiai-autopilot--merge-note tk up))
+                                (kiai-autopilot--sent-back-note run) note)))
          (note (and parts (string-join parts "\n\n"))))
     ;; Once: a later check, after a fix, looks at the whole work again.
     (plist-put run :caught_up :false)
@@ -1042,6 +1054,12 @@ added to the report."
                    (kiai-autopilot--record run from report round)))
             (rival (kiai-autopilot--remix-due-p run from round)))
         (plist-put run :found_by (plist-get from :role))
+        ;; What a check or a judge sent back: the later checks are told.
+        (unless (equal (plist-get from :role) "tests")
+          (plist-put run :sent_back
+                     (kiai-kernel--head
+                      (string-trim (concat (or (plist-get run :sent_back) "") "\n\n" report))
+                      4000)))
         (plist-put run :round round)
         (kiai-autopilot--count-fix run)
         ;; The work changes: what was judged no longer stands.

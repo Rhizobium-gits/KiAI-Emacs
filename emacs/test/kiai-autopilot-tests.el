@@ -193,7 +193,16 @@ squash merge that deletes the branch."
                     (should (string-search "kiAI ran the project's tests (`cat hello.txt`) on it: they pass." judge)))
                   ;; The check is told the tests passed.
                   (should (string-search "they pass. You need not run them again"
-                                         (plist-get (seq-elt tasks 3) :prompt))))
+                                         (plist-get (seq-elt tasks 3) :prompt)))
+                  ;; The check after the fix is told what the work was
+                  ;; sent back for, and to fail it only for that; the
+                  ;; first check is not.
+                  (let ((first (plist-get (seq-elt tasks 1) :prompt))
+                        (again (plist-get (seq-elt tasks 3) :prompt)))
+                    (should-not (string-search "sent back before" first))
+                    (should (string-search "This work was sent back before" again))
+                    (should (string-search "hello.txt is not fixed yet" again))
+                    (should (string-search "hello.txt does not say it was judged" again))))
                 ;; GitHub: two issues, a pull request that closes both, the
                 ;; reviews of the check and the judge that let it through, a
                 ;; squash merge.
