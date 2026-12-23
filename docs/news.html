@@ -154,6 +154,90 @@ The check of a remix was given the remix's prompt, which lists what the
 check before had found; the model on this computer then looked for those
 problems, found none, and gave them as its verdict.  [#83]
 
++++
+*** Plan B: the model on this computer remixes from the first failure.
+With ':auto (:remix &quot;auto&quot;)', when the work fails its tests or a check,
+the model on this computer gets a copy of the work at once, when it has
+room (one of its slots is kept for answers): it spends no tokens.
+Another agent in the cloud may still take it from round ':remix-after'.
+The remix is asked to see whether the problems are real before it
+fixes them its own way.  [#92]
+
++++
+*** The attempt that passes its check first is kept.
+Of the two attempts of a remix, kiAI waited for both checks.  Now the
+first to pass is kept and the other stops; when the other is being
+checked at that moment, kiAI waits for that check, and when both pass,
+a picker compares them as before; when that check fails, the attempt
+that passed is kept at once.  Each attempt has ':rounds' rounds of fixes
+of its own, and one that fails goes back at once, alone.  [#92]
+
++++
+*** kiAI runs the project's tests before a check.
+When an implementer ends its turn, kiAI runs ':test' on the work itself.
+Work whose tests fail goes back with what they said, as a round of
+fixes, without a check and without an issue; the check of work whose
+tests pass is told so.  [#92]
+
++++
+*** The check and the judge work at the same time.
+The judge started only after the work was checked and committed.  Now it
+starts with the check, is given the issue, the changes and how the tests
+went, and kiAI commits and merges once the check passes and the judge
+says merge.  A judge that says no while the check also finds problems
+makes one issue of both.  The pull request is opened when both agree,
+with both reviews.  [#92]
+
++++
+*** The model on this computer judges and compares at once.
+A 'judge', a 'picker' and the new 'resolver' are given what they need
+in their task, with a short prompt: no project memory and no working
+agreement.  The model on this computer answers them in one reply, with
+no tools; it is chosen first for them.  A check now goes first to an
+agent that is not a model on this computer: a check reads and runs
+things for minutes, which the model on this computer did in 7 minutes,
+the median, in the comparison with VS Code.  [#92]
+
++++
+*** New option ':resolve': the model on this computer resolves conflicts.
+With ':auto (:resolve &quot;local&quot;)', when a run catches up and its work
+conflicts, a 'resolver' task is given the conflicts (up to 12,000 characters, with three lines around
+each) and answers with the lines that take their place.  kiAI writes
+them in, runs the tests, and commits the merge; when it cannot, or the
+tests fail, the conflicts are put back and the implementer resolves
+them, as before.  An empty answer is asked for again once, and lines
+around a conflict that a resolution writes again are written once.  In
+two measured runs it resolved 2 of 10 sets of conflicts, and each try
+kept the work waiting for a minute or more, so by default the
+implementer resolves them.  [#92]
+
++++
+*** Work is tested together with what reached the base meanwhile.
+When other work reached the base after a run's work began, kiAI joined
+the two at shipping and at merging without running the tests, if git
+joined them without a conflict.  Two such changes can still break each
+other: in the comparison with VS Code, the last merge broke the command
+merged just before it.  Now kiAI brings the base into the work and runs
+the tests on the two together.  If they pass, the work goes on with no
+new check; if they fail, it goes back to its implementer.  [#92]
+
++++
+*** An agent that does not start in time is started again, once.
+On a computer that was very busy, Claude's program took over 3 minutes
+to open a session, and the task failed.  Now kiAI starts the agent
+again 20 seconds later before the task fails.  [#92]
+
++++
+*** A run that catches up is not judged again.
+After a catch-up with a conflict, the merge is checked; after one
+without, the tests are run.  The judgment the work had stands.  [#92]
+
+---
+*** Work the autopilot owns is checked by the autopilot only.
+The automatic check of finished work (':verify') left out work a run
+waits on only when the run had started its own check first; with the
+tests run before the check, it no longer did.  [#92]
+
 
 * Changes in kiAI Emacs 0.6
 

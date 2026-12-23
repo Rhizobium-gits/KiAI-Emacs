@@ -282,23 +282,27 @@ s (soft), g (grey) or o (outlined)."
                    (kiai-sheet--pill 6 27 (kiai-sheet--l "you" "あなた") "g") (kiai-sheet--text 38 35 (kiai-sheet--l "the login page" "ログイン画面") "t" "start")))
 
 (defun kiai-sheet--pic-autopilot ()
-  (let* ((steps (list (kiai-sheet--l "goal" "目標") "issue" (kiai-sheet--l "work" "作業")
-                      (kiai-sheet--l "check" "確認") "commit" "PR" (kiai-sheet--l "judge" "判定") "merge"))
-         (w 27) (gap 4.5))
-    (kiai-sheet--svg
-     250 52
-     (cl-loop for s in steps for i from 0
-              concat (let ((x (+ 1 (* i (+ w gap)))))
-                       (concat (kiai-sheet--box x 22 w 15 s (if (member i '(3 6)) "bx on" "bx"))
-                               (if (< i 7) (kiai-sheet--arrow (+ x w 0.5) 29.5 (+ x w gap -0.5) 29.5) ""))))
-     ;; FAIL: back to the work, at most :rounds times.
-     (let ((x3 (+ 1 (* 3 (+ w gap)) (/ w 2.0))) (x2 (+ 1 (* 2 (+ w gap)) (/ w 2.0))))
-       (concat (format "<path class=\"ln\" d=\"M%.1f 21 C %.1f 6, %.1f 6, %.1f 20\" marker-end=\"url(#kiai-ah)\"/>"
-                       x3 x3 x2 x2)
-               (kiai-sheet--text (/ (+ x2 x3) 2) 7 (kiai-sheet--l "FAIL: fix (up to 3 rounds)" "FAIL：直す（3 回まで）") "t s")))
-     (kiai-sheet--text 125 49 (kiai-sheet--l "work, check, judge: an agent that can run, by role and how busy it is"
-                                             "作業・確認・判定は、動けるエージェントから役と手のあき具合で")
-                       "t s"))))
+  (let* ((steps (list (cons (kiai-sheet--l "goal" "目標") 22) (cons "issue" 22)
+                      (cons (kiai-sheet--l "work" "作業") 22) (cons (kiai-sheet--l "tests" "試験") 22)
+                      (cons (kiai-sheet--l "check + judge" "確認＋判定") 46)
+                      (cons "PR" 20) (cons (kiai-sheet--l "merge" "マージ") 24)))
+         (gap 4.5) (x 1) xs)
+    (dolist (st steps) (push x xs) (setq x (+ x (cdr st) gap)))
+    (setq xs (nreverse xs))
+    (let ((mid (lambda (i) (+ (nth i xs) (/ (cdr (nth i steps)) 2.0)))))
+      (kiai-sheet--svg
+       250 52
+       (cl-loop for st in steps for i from 0 for bx in xs
+                concat (concat (kiai-sheet--box bx 22 (cdr st) 15 (car st) (if (= i 4) "bx on" "bx"))
+                               (if (< i 6) (kiai-sheet--arrow (+ bx (cdr st) 0.5) 29.5 (+ bx (cdr st) gap -0.5) 29.5) "")))
+       ;; FAIL: back to the work, at most :rounds times.
+       (let ((from (funcall mid 4)) (to (funcall mid 2)))
+         (concat (format "<path class=\"ln\" d=\"M%.1f 21 C %.1f 6, %.1f 6, %.1f 20\" marker-end=\"url(#kiai-ah)\"/>"
+                         from from to to)
+                 (kiai-sheet--text (/ (+ from to) 2) 7 (kiai-sheet--l "FAIL: fix (up to 3 rounds)" "FAIL：直す（3 回まで）") "t s")))
+       (kiai-sheet--text 125 49 (kiai-sheet--l "on a failure, the model on this computer fixes a copy too (plan B): the first to pass is kept"
+                                               "落ちたら、このコンピュータのモデルも写しを直す（裏の案）。先に通ったほうを残す")
+                         "t s")))))
 
 (defun kiai-sheet--pic-ext ()
   (kiai-sheet--svg 110 40
