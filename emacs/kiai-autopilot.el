@@ -70,6 +70,10 @@
 ;; one answer first (kiAI tests it); the merge of such a conflict is
 ;; checked.  The work is merged without being judged again.  The
 ;; person's checkout is never left half merged.
+;;
+;; A run learns: its implementer is given the lessons that fit its
+;; issue, and when work that a check or the judge sent back is merged,
+;; what was found is kept as a lesson for the next run (kiai-lesson.el).
 
 ;;; Code:
 
@@ -117,6 +121,8 @@
 (declare-function kiai-kernel-memory-update "kiai-kernel")
 (declare-function kiai-kernel--issue-open-p "kiai-kernel")
 (declare-function kiai-local-settings "kiai-local")
+(declare-function kiai-lesson-text "kiai-lesson")
+(declare-function kiai-lesson-from-run "kiai-lesson")
 
 ;;;; Runs
 
@@ -732,6 +738,15 @@ Then, when every run of a batch has ended, say so to
     (kiai-autopilot--log run (kiai-t "Opened issue %s" ref))
     (kiai-autopilot--advance (plist-get run :id))))
 
+(defun kiai-autopilot--lessons (run)
+  "The lessons the implementer of RUN is given, as a part of its prompt.
+They are those of `kiai-lesson-text' for the goal of RUN, or \"\" when
+there is none.  Lessons never stop a run."
+  (let ((text (condition-case err (kiai-lesson-text (plist-get run :goal))
+                (error (message "kiai: lesson: %s" (error-message-string err))
+                       nil))))
+    (if text (concat text "\n\n") "")))
+
 (defun kiai-autopilot--step-implement (run)
   "Give the work of RUN to an agent."
   (let* ((forced (plist-get run :agent))
@@ -743,8 +758,8 @@ Then, when every run of a batch has ended, say so to
       (let ((tk (kiai-kernel-create-task
                  :title (plist-get run :title) :role "implementer" :agent (car pick)
                  :group (plist-get run :id)
-                 :prompt (format "%s\n\nThis is issue %s. Make the change in small, tested steps: add or update tests, and run them%s before you finish. Do not commit or push: kiAI makes the commit and the pull request."
-                                 (plist-get run :goal) (plist-get run :issue)
+                 :prompt (format "%s\n\n%sThis is issue %s. Make the change in small, tested steps: add or update tests, and run them%s before you finish. Do not commit or push: kiAI makes the commit and the pull request."
+                                 (plist-get run :goal) (kiai-autopilot--lessons run) (plist-get run :issue)
                                  (if (string-empty-p test) "" (format " (`%s`)" test))))))
         (plist-put run :task (plist-get tk :id))
         (plist-put run :step "work")
@@ -1180,8 +1195,9 @@ REPORT is what FROM found, recorded as REF if it was."
               :role "implementer" :agent agent :group (plist-get run :id)
               ;; A copy of the work, measured against where it began.
               :from (kiai-kernel-git-rev (plist-get tk :worktree) "HEAD") :base (plist-get tk :base)
-              :prompt (format "%s\n\nThis is a remix, for issue %s: this worktree holds the work of %s, and %s found problems in it%s:\n\n%s\n\nFirst see for yourself whether each problem is real: run the tests and read the code; if one is not, say so, with what shows it. Then fix the work in your own way: change or redo whatever you need. Add or update tests, and run them%s before you finish. Do not commit or push: kiAI makes the commit. %s is fixing its own copy at the same time; kiAI keeps the attempt that passes its check first, or, when both pass together, the better of the two."
-                              (plist-get run :goal) (plist-get run :issue) (plist-get tk :agent)
+              ;; It is given the lessons the implementer was given.
+              :prompt (format "%s\n\n%sThis is a remix, for issue %s: this worktree holds the work of %s, and %s found problems in it%s:\n\n%s\n\nFirst see for yourself whether each problem is real: run the tests and read the code; if one is not, say so, with what shows it. Then fix the work in your own way: change or redo whatever you need. Add or update tests, and run them%s before you finish. Do not commit or push: kiAI makes the commit. %s is fixing its own copy at the same time; kiAI keeps the attempt that passes its check first, or, when both pass together, the better of the two."
+                              (plist-get run :goal) (kiai-autopilot--lessons run) (plist-get run :issue) (plist-get tk :agent)
                               (if (equal (plist-get from :role) "tests") "kiAI's run of the tests"
                                 (format "%s (task %s)" (plist-get from :role) (plist-get from :id)))
                               (if ref (format ", recorded as %s" ref) "")
@@ -1996,6 +2012,10 @@ As `kiai-autopilot--check-again'.  Return non-nil if a new judge began."
     (kiai-kernel--git kiai-kernel-root "worktree" "prune")
     (when (eq (plist-get run :github) t) (kiai-kernel--git kiai-kernel-root "fetch" "-q" "--prune" "origin"))
     (plist-put run :worktree "")
+    ;; What a check sent back becomes a lesson for the next agent (see
+    ;; kiai-lesson.el).  Nothing there can stop or fail a merge.
+    (condition-case err (kiai-lesson-from-run run)
+      (error (message "kiai: lesson: %s" (error-message-string err))))
     (kiai-autopilot--finish run (kiai-t "Merged into %s%s" (plist-get run :base)
                                    (if (string-empty-p (plist-get run :pr)) "" (format " (%s)" (plist-get run :pr)))))))
 

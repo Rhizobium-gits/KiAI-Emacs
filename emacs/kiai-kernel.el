@@ -53,6 +53,7 @@
 (require 'kiai-review)
 (require 'kiai-brain)
 (require 'kiai-journal)
+(require 'kiai-lesson)
 
 ;;;; State
 
@@ -315,7 +316,9 @@ New build artifacts are left out (`:artifacts')."
    ;; `kiai auto': a goal to a merged pull request (see kiai-autopilot.el).
    :auto (list :github "auto" :merge "ai" :rounds 3)
    :review (list :watch nil :every 10)
-   ;; Your own notes, read only (see kiai-brain.el): off until :paths is set.
+   ;; Your own notes (see kiai-brain.el): off until :paths is set.  The
+   ;; agents only read them; with :grow, kiAI appends what it learned to
+   ;; the folder it names, and nowhere else.
    :brain (list :paths nil :agents (list "local"))
    :agents
    (list :claude (list :label "Claude" :command "node"
@@ -452,7 +455,9 @@ Return (CONFIG . ERRORS)."
 
 (defconst kiai-kernel--kinds
   '(("decision" "D" "active") ("issue" "I" "open") ("experiment" "E" "done")
-    ("research" "R" "active") ("note" "N" "active"))
+    ("research" "R" "active") ("note" "N" "active")
+    ;; What the project learned, for the next agent: see kiai-lesson.el.
+    ("lesson" "L" "active"))
   "Kind, id prefix, default status.")
 
 (defun kiai-kernel--memory-dir ()
@@ -659,16 +664,28 @@ Return (CONFIG . ERRORS)."
                                   (> (car a) (car b))))))
     (seq-take scored (or limit 20))))
 
-(defun kiai-kernel-memory-brief ()
-  "A short Markdown brief handed to every agent at the start of a task."
-  (let ((open (cl-remove-if-not (lambda (r) (kiai-kernel--issue-open-p (plist-get r :status)))
+(defun kiai-kernel-memory-brief (&optional no-lessons)
+  "A short Markdown brief handed to every agent at the start of a task.
+It begins with the lessons (see kiai-lesson.el), eight at most, unless
+NO-LESSONS: a check or a judge is not given them."
+  (let ((lessons (and (not no-lessons)
+                      (condition-case err (kiai-lesson-brief)
+                        (error (message "kiai: lesson: %s" (error-message-string err)) nil))))
+        (open (cl-remove-if-not (lambda (r) (kiai-kernel--issue-open-p (plist-get r :status)))
                                 (kiai-kernel-memory-list "issue")))
         (decisions (cl-remove-if-not (lambda (r) (kiai-kernel--decision-live-p (plist-get r :status)))
                                      (kiai-kernel-memory-list "decision")))
         (experiments (kiai-kernel-memory-list "experiment"))
         (research (kiai-kernel-memory-list "research"))
         (s ""))
-    (if (and (null open) (null decisions) (null experiments) (null research))
+    (when lessons
+      (setq s (concat "**Lessons** (follow them unless your task says otherwise)\n"
+                      (mapconcat (lambda (l) (format "- [%s] %s\n" (car l) (cdr l))) (seq-take lessons 8) "")
+                      (if (> (length lessons) 8)
+                          (format "- …and %d more (use memory_search, kind lesson)\n" (- (length lessons) 8))
+                        "")
+                      "\n")))
+    (if (and (null lessons) (null open) (null decisions) (null experiments) (null research))
         "(No project memory yet. Record decisions, open issues and experiment results as you go.)"
       (cl-flet ((section (title items n)
                   (when items
@@ -756,6 +773,8 @@ Emacs loads it only when the human says so."
  ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
+ ;;   with :grow \"~/Notes/kiAI\" in :brain, kiAI appends what it learned to that folder, and only there
+ ;; :lessons (:learn t :give 3 :writer \"local\")  ; lessons from what checks sent back: learn them, how many an implementer gets, who words them (off: the check's words)
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -1036,7 +1055,7 @@ where its worktree starts)."
                :base_label base-label
                (and notes (list :note (string-join (nreverse notes) "\n"))))))))
 
-(defconst kiai-kernel-answer-roles '("judge" "picker" "resolver" "journal")
+(defconst kiai-kernel-answer-roles '("judge" "picker" "resolver" "journal" "lesson")
   "Roles whose task holds everything they need: the changes are in it.
 They get a short prompt, with no project memory or working agreement,
 and the model on this computer answers them at once, with no tools.")
@@ -1061,6 +1080,7 @@ Role, task, upstream work, project memory and the working agreement."
                 ("picker" (kiai-autopilot-picker-role-text review-base))
                 ("resolver" (kiai-autopilot-resolver-role-text))
                 ("journal" (kiai-journal-role-text))
+                ("lesson" (kiai-lesson-role-text))
                 ("pr-reviewer" (kiai-review-role-text))
                 ("reviewer" (format "You are the reviewer. Review the changes in this worktree against commit `%s` (run `git diff %s`). Look for bugs, missing tests and divergence from the design. Write the review to `REVIEW.md` and record each real problem with `memory_add` (kind=issue). Do not rewrite the implementation." review-base review-base))
                 (_ "You are a developer on this project.")))
@@ -1091,7 +1111,8 @@ Role, task, upstream work, project memory and the working agreement."
                             (plist-get tk :worktree))))
          (t
         (concat s
-                (format "\n## Project memory (kiAI)\n%s\n" (kiai-kernel-memory-brief))
+                ;; A check looks at the work as it is: it is not told the lessons.
+                (format "\n## Project memory (kiAI)\n%s\n" (kiai-kernel-memory-brief (kiai-kernel-checker-p id)))
                 (format "\n## Claimed now\n%s\n" (kiai-team-claims-text))
                 (format "\n## Working agreement\n- Your working directory is an isolated git worktree: `%s`. Stay inside it. kiAI commits your changes when your turn ends; do not commit or push yourself.\n- The `kiai` MCP server is connected. Check `memory_search` before deciding something that may already be decided. Record design decisions with rationale (kind=decision), unresolved problems (kind=issue), experiment or benchmark results (kind=experiment) and investigation findings (kind=research) with `memory_add`.\n- If part of the work belongs to another specialist, create a follow-up task with `task_create`.\n- Do not start work that is claimed (above, and in `project_brief`): it is someone else's. Before taking on more than your task, `claim` it; `release` it if you drop it. Your claims end with your task.\n- The human works in Emacs. If a reusable command or hook would help this project, you may propose an Emacs Lisp extension with `extension_write`; the human reviews it in Emacs before it loads.\n- End with a short final report: what you did, how to verify it, and what remains.\n"
                         (plist-get tk :worktree)))))))))
@@ -1146,6 +1167,7 @@ step it takes, and costs tokens each time."
   (kiai-autopilot-task-ended id)
   (kiai-review-task-ended id)
   (kiai-journal-task-ended id)
+  (kiai-lesson-task-ended id)
   (kiai-kernel--after-finish id))
 
 (defconst kiai-kernel-start-retry-delay 20
@@ -1261,6 +1283,7 @@ its middle."
       (kiai-autopilot-task-ended id)
       (kiai-review-task-ended id)
       (kiai-journal-task-ended id)
+      (kiai-lesson-task-ended id)
       (kiai-team-maybe-verify id)
       (kiai-kernel--after-finish id))))
 
@@ -2055,7 +2078,7 @@ stands.  Codex takes it as `model_reasoning_effort'."
        ("project_brief"
         (format "# Claimed now (do not duplicate)\n%s\n\n# Project memory\n%s\n\n# Task board (newest first)\n%s\n\nYou are task %s.%s"
                 (kiai-team-claims-text)
-                (kiai-kernel-memory-brief)
+                (kiai-kernel-memory-brief (kiai-kernel-checker-p task))
                 (mapconcat #'kiai-kernel--task-line (seq-take (reverse kiai-kernel--tasks) 30) "\n")
                 (if (string-empty-p task) "(none)" task)
                 (if (kiai-brain-allowed-p task)
@@ -2090,6 +2113,13 @@ stands.  Codex takes it as `model_reasoning_effort'."
           (format "[%s] %s (%s, %s)\ntags: %s\nauthor: %s · %s\n\n%s" id (plist-get r :title) (plist-get r :kind)
                   (plist-get r :status) (string-join (append (plist-get r :tags) nil) ", ")
                   (plist-get r :author) (plist-get r :created) (plist-get r :body))))
+       ;; Lessons are handed to the next agents as rules: an agent does
+       ;; not write them, or change them.
+       ((guard (or (and (equal tool "memory_add")
+                        (equal (downcase (string-trim (funcall arg :kind))) "lesson"))
+                   (and (equal tool "memory_update")
+                        (equal (plist-get (gethash (funcall arg :id) kiai-kernel--memory) :kind) "lesson"))))
+        kiai-lesson-refusal)
        ("memory_add"
         (let ((r (kiai-kernel-memory-add (plist-put (copy-sequence a) :author author))))
           (format "Recorded %s (%s): %s" (plist-get r :id) (plist-get r :kind) (plist-get r :title))))
@@ -2214,6 +2244,10 @@ stands.  Codex takes it as `model_reasoning_effort'."
     ("auto.list" (kiai-autopilot-runs))
     ("journal.write" (kiai-journal-write (eq (plist-get p :dry) t)))
     ("journal.list" (kiai-journal-list))
+    ;; Lessons: `all' makes it one of the person's own, for every project.
+    ("lesson.add" (kiai-lesson-teach (kiai-kernel--need p :text) (eq (plist-get p :all) t)))
+    ("lesson.list" (kiai-lesson-list))
+    ("lesson.drop" (kiai-lesson-drop (kiai-kernel--need p :id)))
     ("auto.stop" (kiai-autopilot-stop (kiai-kernel--need p :id)) (list :ok t))
     ("review.start" (kiai-review-start (kiai-kernel--num p :number) (kiai-kernel--str p :agent)))
     ("review.list" (kiai-review-list))
@@ -2224,7 +2258,11 @@ stands.  Codex takes it as `model_reasoning_effort'."
     ("claim.add" (kiai-team-claim (kiai-kernel--str p :who) (kiai-kernel--need p :what)))
     ("claim.release" (kiai-team-release (kiai-kernel--need p :id)) (list :ok t))
     ("memory.add"
-     (kiai-kernel-memory-add (if (string-empty-p (kiai-kernel--str p :author)) (plist-put (copy-sequence p) :author "human") p)))
+     (if (equal (downcase (string-trim (kiai-kernel--str p :kind))) "lesson")
+         ;; A lesson recorded as a record is taught like any other.
+         (kiai-lesson-add (kiai-kernel--str p :title) (kiai-kernel--str p :author) (kiai-kernel--str p :body)
+                          (plist-get p :tags))
+       (kiai-kernel-memory-add (if (string-empty-p (kiai-kernel--str p :author)) (plist-put (copy-sequence p) :author "human") p))))
     ("memory.update"
      (kiai-kernel-memory-update (kiai-kernel--need p :id) (kiai-kernel--opt p :status) (kiai-kernel--opt p :title)
                                 (kiai-kernel--opt p :append) (or (kiai-kernel--opt p :author) "human")))

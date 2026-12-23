@@ -143,6 +143,7 @@
     (kiai-review-pull-request . "プルリクエストをエージェントにレビューさせ、コメントを載せる")
     (kiai-brain-search . "自分のノート（Obsidian など）を探し、合った行を開く")
     (kiai-shell . "エージェントシェルを開く：1 行に 1 つの操作でエージェントを動かす")
+    (kiai-lesson . "このプロジェクトのエージェントに教訓を 1 文で教える（前置引数で、自分の全プロジェクトに）")
     (kiai-sidebar-toggle . "サイドバーを出す・しまう（出したらそこへ移る）")
     (kiai-goto . "接続中のどのプロジェクトのタスクでも、状態と題名で選んで開く")
     (kiai-quick . "いまいる所について聞く窓を下ろす")
@@ -202,6 +203,10 @@
     ("kiai send" "Follow up on a task; start, stop or remove it." "タスクに続きを送る・始める・止める・消す")
     ("kiai log" "A task's transcript or diff; bring its branch in." "タスクの記録・差分を見る。ブランチを取り込む")
     ("kiai mem" "Record, search, brief or list the project memory." "プロジェクトの記憶に記録する・探す・まとめる・一覧する")
+    ("kiai lesson list" "List the lessons, or drop one: a lesson of the project is retired, one of your own loses its line."
+     "教訓を一覧する・外す（プロジェクトの教訓は引退、自分の教訓は行を消す）")
+    ("kiai lesson" "Teach the agents of this project a lesson, one sentence (--all: of all your projects)."
+     "このプロジェクトのエージェントに教訓を 1 文で教える（--all: 自分の全プロジェクトに）")
     ("kiai auto \"" "Take GOAL to a merged pull request: issue, work, checks and fixes, commit, pull request, judge, merge."
      "目標を、マージされたプルリクエストまで進める：issue・作業・確認と直し・コミット・プルリクエスト・判定・マージ")
     ("kiai auto [" "Take on every open issue: the work, kiAI's run of the tests, a check by another agent, a judgment, the merge."

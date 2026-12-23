@@ -91,6 +91,7 @@ kiai> >t12 also handle tabs      more for the task t12
 kiai> #12,#15                    those issues, for the autopilot (I3: without GitHub, one of the memory)
 kiai> ?fermentation              search your own notes
 kiai> ??parser                   search the project memory
+kiai> +keep the old output       a lesson for the agents of this project
 kiai> !make test                 a shell command, in the repository
 kiai> ls                         the tasks and their state
 kiai> diff t12                   most other kiai commands, as they are
@@ -99,10 +100,10 @@ kiai> help                       these lines
 
 Apart from `!`, each of these is another way to write a `kiai` command;
 `kiai serve` and `kiai sh` are not taken here. The text after
-`@agent`, `>ID`, `?`, `??` and `!` runs to the end of the line, with no
-quotes. A first word that is no command is an error and starts nothing,
+`@agent`, `>ID`, `?`, `??`, `+` and `!` runs to the end of the line, with
+no quotes. A first word that is no command is an error and starts nothing,
 so a slip of the fingers starts no agent. The marks may be typed full
-width (＠ ＞ ＃ ？ ！), as a Japanese input method gives them.
+width (＠ ＞ ＃ ？ ＋ ！), as a Japanese input method gives them.
 
 In Emacs the shell is a buffer. A task that finishes, fails, stops or
 waits for you says so on a line above the prompt, and so does a run of
@@ -242,6 +243,13 @@ How it does it:
   the tools that search and read your own notes only to the agents you name;
   by default, only to the model on your computer. It does not stop an agent
   that opens the files by other means.
++ **Lessons, kept for the next agent.** `kiai lesson "TEXT"` teaches the
+  agents of a project one sentence to follow. When work that a check sent
+  back is fixed and merged, the autopilot keeps what the check found as a
+  lesson too. The implementer of a later run is told the lessons; checks and
+  judges are not, and agents cannot write them. With `:brain (:grow "DIR")`,
+  kiAI appends the lessons and its journal to notes of its own in that
+  folder.
 + **Light.** kiAI Emacs takes 42 MB, as GNU Emacs takes 41 MB, and Visual
   Studio Code 1.1 GB (see [Compared with other editors](#compared-with-other-editors)).
   On 22 December, with 0.5.0, a project's kernel took 18 MB, and kiAI's own
@@ -309,6 +317,9 @@ Two pages to print: the keys and commands, with pictures of how kiAI works.
 - **Your notes.** With `:brain`, agents can search and read your own notes (an
   Obsidian vault, or any folder of Markdown), read only. By default only the
   model on your computer may, so the notes do not leave it.
+- **Lessons.** `kiai lesson "TEXT"` teaches the agents of a project a
+  sentence to follow, and the autopilot keeps what a check sent back as a
+  lesson when the work is merged. Agents read lessons and cannot write them.
 
 
 # Prerequisites
@@ -437,6 +448,7 @@ background. Everything else starts from `C-c k`:
 | `C-c k R` | `kiai-review-pull-request` | Review a pull request and comment on it |
 | `C-c k B` | `kiai-brain-search` | Search your own notes |
 | `C-c k S` | `kiai-shell` | The agent shell: one short line per action |
+| `C-c k L` | `kiai-lesson` | Teach the agents of this project a lesson |
 | `C-c k b` | `kiai-sidebar-toggle` | Every project and task, most urgent first |
 | `C-c k j` | `kiai-next-attention` | Go to what needs you next (repeat with `j`) |
 | `C-c k i` | `kiai-quick` | Ask about where you are |
@@ -748,8 +760,10 @@ written with `~`.
 Point `:brain` at the folders where you keep your own notes, and the agents you
 name can use what you know outside the project: what you decided, what you
 prefer, what you tried before. kiAI reads Markdown files only (`*.md`, in any
-subfolder) and never writes to them. Folders whose names start with a dot, such
-as `.obsidian` and `.trash`, are left out.
+subfolder), and no agent can write to them; kiAI itself writes notes only
+where `:grow` says (see [Lessons](#lessons)), and not at all unless you set
+it. Folders whose names start with a dot, such as `.obsidian` and `.trash`,
+are left out.
 
 ```elisp
 (:brain (:paths ("~/Documents/Obsidian Vault" "~/.mnemo/brain")
@@ -777,6 +791,85 @@ as `grep` lists what it finds, and RET opens one at the line that matched.
 ```sh
 kiai brain "sourdough temperature"
 ```
+
+### Lessons
+A lesson is one sentence that whoever works on the project next should
+follow. kiAI keeps three sorts of them:
+
+| Sort | Where it is kept | Ids |
+|---|---|---|
+| Your own, for all your projects | `~/.kiai/lessons.md`, one a line, as `- lesson`. You may edit the file by hand | `Y1`, `Y2`, … by their order in the file |
+| Taught to this project | A record of the project memory, of the kind lesson (`.kiai/memory/lesson/L1.md`), which you commit with the code | `L1`, `L2`, … |
+| Learned by kiAI | The same kind of record, with the autopilot run as its author | `L1`, `L2`, … |
+
+```sh
+kiai lesson "Keep the output of --json as it is"     # for this project
+kiai lesson "Write commit messages in English" --all # for all your projects
+kiai lesson list                                     # yours, then the project's
+kiai lesson drop L2
+```
+
+In Emacs, `C-c k L` (`M-x kiai-lesson`) asks for the lesson; with a prefix
+argument (`C-u C-c k L`) it is for all your projects. In the agent shell,
+`+TEXT` teaches one to this project. A lesson is kept on one line, 200
+characters at most, and one that is there already is not added again.
+`kiai lesson drop` retires a lesson of the project: its record stays, with
+the status `retired`, and it is given to no one. For one of your own, it
+removes the line from the file, and the ones after it get new numbers.
+`C-c k m` lists the lessons of the project with the other records.
+
+The autopilot learns a lesson when a check or a judge sent the work of a run
+back and the work was then merged. kiAI records the first line of what was
+sent back that names a problem, with the report and the changed files in the
+record. Then the model on your computer, when it is ready, is asked to word
+it as a rule in one sentence; the check's words stay in the record. This
+spends no tokens of an agent in the cloud. Tests that failed are not a
+lesson, and nothing is learned when the implementer answered that nothing
+needs to change, changed nothing, and the check then passed.
+
+Who is told:
+
+- The implementer of an autopilot run, in its prompt (and an agent that
+  remixes its work): your own lessons, the newest five; those taught to the
+  project, the newest five; and those kiAI learned that share words with the
+  issue, `:give` at most.
+- Every task that gets the brief of the project memory, at its start:
+  eight lessons at most, with a line that says how many more there are.
+- Tasks that check or judge other work (the check and the judge of the
+  autopilot, the one that picks between two attempts, the one that resolves
+  a conflict, reviews of pull requests) get the brief without the lessons:
+  they look at the work as it is.
+
+Agents can read lessons, with `memory_search` and `memory_get`. They cannot
+write them: `memory_add` and `memory_update` refuse a record of the kind
+lesson, so that what one agent says is not handed to the next as a rule.
+
+```elisp
+(:lessons (:learn t          ; :false: learn nothing from what checks sent back
+           :give 3           ; learned lessons an implementer gets; 0: none
+           :writer "local")) ; who words a learned lesson; "off": the check's words
+```
+
+`:writer` is used only if it names an agent on your computer that is
+ready; otherwise the check's words are kept.
+
+With `:grow` in `:brain`, kiAI also writes what it learned as notes:
+
+```elisp
+(:brain (:paths ("~/Documents/Notes")
+         :grow "~/Documents/Notes/kiAI"))
+```
+
+Each project gets a folder of its own there, named after the project's
+folder, with two notes. `lessons.md` gets a line for each lesson taught to
+the project or learned in it: the date, the id and the lesson.
+`journal.md` gets each entry of the journal that was recorded: its date and
+the sentences written, or, with no writer, the first lines of the facts.
+kiAI only appends to these two notes. It never deletes or rewrites a note,
+so the line of a lesson you dropped stays, and it writes nothing when
+`:grow` is not set. Your own lessons (`--all`) are not written there. When
+the folder is inside one of `:paths`, as above, `kiai brain` and
+`brain_search` find these notes from every project.
 
 ### Extensions
 `.kiai/ext/*.el` in a project are loaded when you connect to it, if you say
@@ -844,6 +937,7 @@ declines it. Nothing runs until you accept.
 | `emacs/kiai-team.el` | Claims, and the checks of finished work |
 | `emacs/kiai-autopilot.el` | The autopilot: from a goal to a merged pull request |
 | `emacs/kiai-journal.el` | The journal: what happened in the project, gathered by kiAI and written by the model on your computer |
+| `emacs/kiai-lesson.el` | Lessons: what you taught and what the autopilot learned, given to the next agent |
 | `emacs/kiai-review.el` | Reviews of pull requests, on demand or as they come |
 | `emacs/lisp/` | `C-c k` and the menu (`kiai-editor.el`), the setup check (`kiai-doctor.el`) |
 | `emacs/test/` | ERT tests |
@@ -1277,6 +1371,8 @@ kiai send ID "TEXT" | start ID | cancel ID | rm ID
 kiai log ID | diff ID | adopt ID
 kiai wait ID [--until finished|done|blocked] [--timeout SECS]
 kiai mem add KIND "TITLE" ["BODY"] | mem search "Q" | mem brief | mem list [KIND]
+kiai lesson "TEXT" [--all]          teach the agents of this project a lesson (--all: of all your projects)
+kiai lesson list | lesson drop ID
 kiai claims | claim "WHAT" [--who NAME] | release ID
 kiai                                write the journal of what happened, and record it
 kiai journal [--dry-run] | journal list

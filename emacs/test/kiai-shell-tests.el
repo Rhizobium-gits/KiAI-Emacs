@@ -257,7 +257,7 @@ kiai-cli.el dispatches on, read from that code."
     ;; The first `pcase' of the function is the one on the command; those
     ;; inside it are on a second word (mem add, auto list...).
     (dolist (c '("status" "task" "plan" "compare" "send" "start" "cancel" "rm" "adopt" "log" "diff"
-                 "mem" "auto" "journal" "review" "brain" "claims" "claim" "release" "ext" "call"
+                 "mem" "lesson" "auto" "journal" "review" "brain" "claims" "claim" "release" "ext" "call"
                  "watch" "wait"))
       (should (member c heads))
       (should (member c kiai-shell-commands)))
@@ -265,6 +265,20 @@ kiai-cli.el dispatches on, read from that code."
       (should (or (member c heads) (member c '("up" "stop" "edit" "doctor" "version")))))
     (dolist (c '("serve" "sh" "help" "ls" "exit" "quit" ""))
       (should-not (member c kiai-shell-commands)))))
+
+(ert-deftest kiai-shell-teaches-a-lesson ()
+  "A line that begins with + is a lesson for the agents of the project,
+its text whole; the mark may be full width, and the words of
+`kiai lesson' that are no lesson are not taken for one."
+  (should (equal (kiai-shell-parse "+keep the output of inputs no issue names")
+                 '("lesson" "keep the output of inputs no issue names")))
+  (should (equal (kiai-shell-parse "＋ 出力を変えない") '("lesson" "出力を変えない")))
+  (should (equal (kiai-shell-parse "+-x is kept") '("lesson" "--" "-x is kept")))
+  (should (equal (kiai-shell-parse "lesson list") '("lesson" "list")))
+  (should (equal (kiai-shell-parse "lesson drop L2") '("lesson" "drop" "L2")))
+  (should-error (kiai-shell-parse "+") :type 'user-error)
+  (should-error (kiai-shell-parse "+list") :type 'user-error)
+  (should-error (kiai-shell-parse "lesson keep the output") :type 'user-error))
 
 (ert-deftest kiai-shell-issue-references-of-kiai-auto ()
   "`kiai auto' takes a goal that is only issue references as those issues."

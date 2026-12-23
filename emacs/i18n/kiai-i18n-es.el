@@ -360,6 +360,8 @@
  ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
+ ;;   with :grow \"~/Notes/kiAI\" in :brain, kiAI appends what it learned to that folder, and only there
+ ;; :lessons (:learn t :give 3 :writer \"local\")  ; lessons from what checks sent back: learn them, how many an implementer gets, who words them (off: the check's words)
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -375,6 +377,8 @@
  ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: quién decide fusionar (ai o human), rondas de correcciones, quién remezcla el trabajo que sigue fallando (un agente, auto u off)
  ;; :review (:watch nil :every 10)  ; t: revisar las pull requests nuevas de GitHub cada 10 minutos
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; tus notas, solo lectura, para estos agentes
+ ;;   con :grow \"~/Notes/kiAI\" en :brain, kiAI añade lo que aprendió a esa carpeta, y solo ahí
+ ;; :lessons (:learn t :give 3 :writer \"local\")  ; lecciones de lo que las comprobaciones devolvieron: aprenderlas, cuántas recibe quien implementa, quién las redacta (off: las palabras de la comprobación)
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: decides tú / allow: siempre
  ;;                   :mode \"acceptEdits\"))   ; modo de sesión de ACP
@@ -1140,7 +1144,25 @@
  "Agent shell"
  "Shell de agentes"
  "One short line per action: a task for an agent, an issue for the autopilot, a search"
- "Una línea corta por acción: una tarea para un agente, una issue para el piloto automático, una búsqueda")
+ "Una línea corta por acción: una tarea para un agente, una issue para el piloto automático, una búsqueda"
+
+ "Lesson"
+ "Lección"
+
+ "Lessons for kiAI's agents on every project: one a line, as - lesson"
+ "Lecciones para los agentes de kiAI en todos los proyectos: una por línea, como - lección"
+
+ "kiAI lessons, %s"
+ "Lecciones de kiAI, %s"
+
+ "Learned a lesson from what was sent back: %s"
+ "Lección aprendida de lo que se devolvió: %s"
+
+ "Lesson: "
+ "Lección: "
+
+ "Lesson for all your projects: "
+ "Lección para todos tus proyectos: ")
 
 (provide 'kiai-i18n-es)
 ;;; kiai-i18n-es.el ends here

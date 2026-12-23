@@ -31,6 +31,7 @@
 ;;   #12   #12,#15   I3         those issues, for the autopilot
 ;;   ?fermentation              search your own notes (the brain)
 ;;   ??parser                   search the project memory
+;;   +keep the old output       a lesson for the agents of this project
 ;;   !make test                 a shell command, in the repository
 ;;   ls                         the tasks and their state
 ;;   diff t12, adopt t12 ...    any other `kiai' command, as it is
@@ -82,7 +83,7 @@ They come back with \\<comint-mode-map>\\[comint-previous-input] in the next she
 
 (defconst kiai-shell-commands
   '("status" "task" "plan" "compare" "send" "start" "cancel" "rm" "adopt" "log" "diff"
-    "mem" "auto" "journal" "review" "brain" "claims" "claim" "release" "ext" "call"
+    "mem" "lesson" "auto" "journal" "review" "brain" "claims" "claim" "release" "ext" "call"
     "watch" "wait" "up" "stop" "edit" "doctor" "version")
   "The `kiai' commands a line of the agent shell may begin with.
 All of them but `serve', which runs the kernel in the foreground, and
@@ -97,14 +98,15 @@ and quit.")
   #12   #12,#15   I3        those issues, for the autopilot
   ?fermentation             search your own notes
   ??parser                  search the project memory
+  +keep the old output      a lesson for the agents of this project
   !make test                a shell command, in the repository
   ls                        the tasks and their state
-  diff t12, adopt t12, wait t12, log t12, auto list, mem brief ...
+  diff t12, adopt t12, wait t12, log t12, auto list, lesson list ...
                             any other kiai command, as it is
   help                      this table
   exit, quit                leave
   ; like this               a comment: nothing
-The text after @agent, >ID, ?, ?? and ! runs to the end of the line: no quotes.
+The text after @agent, >ID, ?, ??, + and ! runs to the end of the line: no quotes.
 Any other line is split into words as a shell splits it: task \"fix the parser\".
 kiai help lists every command.
 "
@@ -113,7 +115,7 @@ kiai help lists every command.
 ;;;; Reading a line
 
 (defconst kiai-shell--marks
-  '((#xFF20 . ?@) (#xFF1E . ?>) (#xFF03 . ?#) (#xFF1F . ??) (#xFF01 . ?!) (#xFF1B . ?\;))
+  '((#xFF20 . ?@) (#xFF1E . ?>) (#xFF03 . ?#) (#xFF1F . ??) (#xFF01 . ?!) (#xFF1B . ?\;) (#xFF0B . ?+))
   "The full-width forms of the marks a line begins with, and the marks.
 A Japanese input method gives the full-width ones.")
 
@@ -205,6 +207,7 @@ that takes no text."
     (`("send" . ,_) 2)
     (`("mem" "search" . ,_) 2)
     (`("mem" "add" . ,_) 4)
+    (`("lesson" . ,_) 2)
     (`("auto" ,(or "list" "log" "stop") . ,_) nil)
     (`("auto" . ,goal) (if (kiai-cli--issue-refs (string-join goal ",")) nil 1))))
 
@@ -305,12 +308,13 @@ nothing, an empty one or a comment.
   #12,#15   I3         (\"auto\" \"#12,#15\")   (\"auto\" \"I3\")
   ?TEXT                (\"brain\" TEXT)
   ??TEXT               (\"mem\" \"search\" TEXT)
+  +TEXT                (\"lesson\" TEXT)
   !COMMAND             (:shell COMMAND)
   ls                   (\"status\")
   WORD ...             the words, WORD being in `kiai-shell-commands'
   ; TEXT               nil
 
-The text after @agent, >ID, ?, ?? and ! is taken whole, to the end of
+The text after @agent, >ID, ?, ??, + and ! is taken whole, to the end of
 the line; one that begins with a hyphen comes last, after \"--\".  The
 other lines are split into words as `kiai-shell--words' does it.  A
 mark may be typed full width.  The word kiai before a command is left
@@ -328,6 +332,11 @@ its text needs quotes."
       (?\; nil)
       (?@ (kiai-shell--parse-task rest))
       (?> (kiai-shell--parse-send rest))
+      (?+ (let ((text (kiai-shell--trim rest)))
+            ;; `kiai lesson list' and `lesson drop ID' are lines of their own.
+            (when (member text '("list" "drop"))
+              (kiai-shell--error "+ teaches a lesson: write it after + (lesson list shows them)"))
+            (kiai-shell--parse-search '("lesson") rest "say the lesson after +")))
       (?! (let ((command (kiai-shell--trim rest)))
             (when (string-empty-p command)
               (kiai-shell--error "say what to run after !"))
@@ -556,6 +565,7 @@ Type a line after the prompt and \\`RET':
   #12   #12,#15   I3        those issues, for the autopilot
   ?fermentation             search your own notes
   ??parser                  search the project memory
+  +keep the old output      a lesson for the agents of this project
   !make test                a shell command, in the repository
   ls                        the tasks and their state
   diff t12, adopt t12 ...   any other kiai command, as it is

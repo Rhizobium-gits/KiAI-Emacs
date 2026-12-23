@@ -359,6 +359,8 @@
  ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
+ ;;   with :grow \"~/Notes/kiAI\" in :brain, kiAI appends what it learned to that folder, and only there
+ ;; :lessons (:learn t :give 3 :writer \"local\")  ; lessons from what checks sent back: learn them, how many an implementer gets, who words them (off: the check's words)
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -374,6 +376,8 @@
  ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: マージを決めるのは ai か human、直しの回数、確認に落ち続ける作業をリミックスするエージェント（名前、auto、off）
  ;; :review (:watch nil :every 10)  ; t: GitHub の新しいプルリクエストを 10 分ごとにレビュー
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 自分のノート（読むだけ）と、それを読めるエージェント
+ ;;   :brain に :grow \"~/Notes/kiAI\" を足すと、kiAI は学んだことをそのフォルダにだけ書き足します
+ ;; :lessons (:learn t :give 3 :writer \"local\")  ; 確認で差し戻された内容からの教訓: 学ぶかどうか、実装役に渡す数、文にするエージェント（off: 確認の言葉のまま）
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 許可は人が決める / allow: 自動で許可
  ;;                   :mode \"acceptEdits\"))   ; ACP のセッションモード
@@ -1139,7 +1143,25 @@
  "Agent shell"
  "エージェントシェル"
  "One short line per action: a task for an agent, an issue for the autopilot, a search"
- "1 行に 1 つの操作: エージェントへのタスク、自動運転に渡す issue、検索")
+ "1 行に 1 つの操作: エージェントへのタスク、自動運転に渡す issue、検索"
+
+ "Lesson"
+ "教訓"
+
+ "Lessons for kiAI's agents on every project: one a line, as - lesson"
+ "kiAI のエージェントに全プロジェクトで伝える教訓。1 行に 1 つ、- 教訓 の形で"
+
+ "kiAI lessons, %s"
+ "kiAI の教訓（%s）"
+
+ "Learned a lesson from what was sent back: %s"
+ "差し戻された内容から教訓を記録しました: %s"
+
+ "Lesson: "
+ "教訓: "
+
+ "Lesson for all your projects: "
+ "全プロジェクト向けの教訓: ")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

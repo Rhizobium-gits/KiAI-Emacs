@@ -27,10 +27,25 @@
 ;;   :brain (:paths ("~/Notes") :agents ("local"))
 ;;
 ;; in config.eld, the agents named in :agents get two more tools,
-;; brain_search and brain_read, and you get `kiai-brain-search'.  kiAI
-;; only reads the notes; it never writes to them.  Unless :agents says
+;; brain_search and brain_read, and you get `kiai-brain-search'.  They
+;; only read the notes: no agent can write to them.  Unless :agents says
 ;; otherwise, only the model on this computer may read them, so your notes do
 ;; not leave the Mac until you name an agent in the cloud.
+;;
+;; The brain can grow.  With
+;;
+;;   :brain (:paths ("~/Notes") :grow "~/Notes/kiAI")
+;;
+;; kiAI itself writes what it learned into the folder :grow names, and
+;; only there: for each project a folder of its own, with lessons.md
+;; (the lessons learned or taught in the project, one a line; see
+;; kiai-lesson.el) and journal.md (the entries of the journal that were
+;; recorded; see kiai-journal.el).  kiAI only appends to these files: it
+;; never deletes or rewrites a note, and it writes nothing when :grow is
+;; not set.  When the folder is inside one of :paths, as above, these
+;; notes are found like any other, by `kiai brain' and by brain_search,
+;; in every project: what one project learned can be looked up from
+;; another.
 ;;
 ;; The search needs no index: it reads the notes each time.  A word
 ;; counts in the title and in the text; Japanese, which is not written
@@ -45,6 +60,7 @@
 (require 'kiai-base)
 
 (defvar kiai-kernel--config)
+(defvar kiai-kernel-root)
 (declare-function kiai-kernel--task "kiai-kernel")
 
 (defconst kiai-brain-refusal
@@ -53,7 +69,8 @@
 
 (defun kiai-brain-settings ()
   "The :brain settings, with defaults.
-:paths are the folders that exist, :agents who may read them."
+:paths are the folders that exist, :agents who may read them; :grow is
+the folder where kiAI writes what it learned, or nil."
   (let* ((b (plist-get kiai-kernel--config :brain))
          (agents (append (plist-get b :agents) nil)))
     (list :paths (delq nil (mapcar (lambda (p)
@@ -62,7 +79,10 @@
                                             (and (file-directory-p d) d))))
                                    (append (plist-get b :paths) nil)))
           :agents (or agents '("local"))
-          :limit (let ((n (plist-get b :limit))) (if (and (natnump n) (> n 0)) n 5)))))
+          :limit (let ((n (plist-get b :limit))) (if (and (natnump n) (> n 0)) n 5))
+          :grow (let ((g (plist-get b :grow)))
+                  (and (stringp g) (not (string-blank-p g))
+                       (directory-file-name (expand-file-name g)))))))
 
 (defun kiai-brain--on-this-mac-p (agent)
   "Non-nil if AGENT is the model on this computer, by name or by :builtin."
@@ -254,6 +274,64 @@ the name, the one with the shortest path is read."
   (vconcat (mapcar (lambda (h) (list :id (plist-get h :id) :path (plist-get h :path) :title (plist-get h :title)
                                      :line (plist-get h :line) :snippet (plist-get h :snippet)))
                    (kiai-brain-match query limit))))
+
+;;;; Growing
+
+;; The agents only read the notes.  kiAI itself appends what it learned
+;; to them, in the folder :grow names and nowhere else.
+
+(defun kiai-brain-project ()
+  "The name of this project's folder in the folder where the brain grows.
+It is the name of the project's folder, with every character outside
+[A-Za-z0-9._-] replaced by -.  It is never empty, \".\" or \"..\", and
+it does not begin with a dot: a hidden folder is not read as notes."
+  (let ((name (replace-regexp-in-string
+               "[^A-Za-z0-9._-]" "-"
+               (file-name-nondirectory
+                (directory-file-name (or (bound-and-true-p kiai-kernel-root) default-directory))))))
+    (cond ((string-empty-p name) "project")
+          ((string-prefix-p "." name) (concat "-" (substring name 1)))
+          (t name))))
+
+(defun kiai-brain--ends-with-newline-p (file)
+  "Non-nil if FILE is empty or ends with a newline."
+  (let ((size (file-attribute-size (file-attributes file))))
+    (or (not (integerp size)) (= size 0)
+        (with-temp-buffer
+          (set-buffer-multibyte nil)
+          (insert-file-contents-literally file nil (1- size) size)
+          (eq (char-before (point-max)) ?\n)))))
+
+(defun kiai-brain-grow (file heading text)
+  "Append TEXT to the note FILE of this project, where the brain grows.
+The note is DIR/PROJECT/FILE: DIR is :grow of :brain, and PROJECT is
+`kiai-brain-project'.  The folder and the note are made when they are
+missing, the note begun with the heading HEADING.  A TEXT that begins
+with a heading is set apart by an empty line.  kiAI only appends here:
+it never deletes or rewrites a note.
+
+Return the note's file.  When :grow is not set, write nothing and
+return nil.  A FILE that would be outside DIR is refused with an error,
+and so is one that a link takes outside it."
+  (when-let* ((dir (plist-get (kiai-brain-settings) :grow)))
+    (let* ((folder (expand-file-name (kiai-brain-project) dir))
+           (target (expand-file-name file folder))
+           (text (string-trim-right (or text "")))
+           (coding-system-for-write 'utf-8-unix)
+           (create-lockfiles nil))
+      (unless (and (not (file-name-absolute-p file))
+                   (string-prefix-p (file-name-as-directory folder) target)
+                   (string-prefix-p (file-name-as-directory (file-truename dir)) (file-truename target)))
+        (error "kiAI writes its notes only inside %s: not to %s" (abbreviate-file-name dir) file))
+      (unless (string-empty-p text)
+        (make-directory (file-name-directory target) t)
+        (if (file-exists-p target)
+            (write-region (concat (if (kiai-brain--ends-with-newline-p target) "" "\n")
+                                  (if (string-prefix-p "#" text) "\n" "")
+                                  text "\n")
+                          nil target t 'silent)
+          (write-region (concat "# " heading "\n\n" text "\n") nil target nil 'silent)))
+      target)))
 
 (provide 'kiai-brain)
 ;;; kiai-brain.el ends here

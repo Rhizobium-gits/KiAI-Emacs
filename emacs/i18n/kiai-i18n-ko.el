@@ -359,6 +359,8 @@
  ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: who decides to merge (ai or human), rounds of fixes, who remixes work that keeps failing (an agent, auto or off)
  ;; :review (:watch nil :every 10)  ; t: review new pull requests on GitHub every 10 minutes
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; your notes, read only, for these agents
+ ;;   with :grow \"~/Notes/kiAI\" in :brain, kiAI appends what it learned to that folder, and only there
+ ;; :lessons (:learn t :give 3 :writer \"local\")  ; lessons from what checks sent back: learn them, how many an implementer gets, who words them (off: the check's words)
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: you decide / allow: always
  ;;                   :mode \"acceptEdits\"))   ; ACP session mode
@@ -374,6 +376,8 @@
  ;; :auto (:merge \"ai\" :rounds 3 :remix \"auto\")  ; kiai auto: 병합을 결정하는 쪽(ai 또는 human), 수정 횟수, 계속 확인에 떨어지는 작업을 리믹스할 에이전트(이름, auto, off)
  ;; :review (:watch nil :every 10)  ; t: GitHub의 새 풀 리퀘스트를 10분마다 리뷰
  ;; :brain (:paths (\"~/Notes\") :agents (\"local\"))  ; 내 노트(읽기 전용)와 그것을 읽을 수 있는 에이전트
+ ;;   :brain 에 :grow \"~/Notes/kiAI\" 를 넣으면 kiAI 가 배운 것을 그 폴더에만 덧붙입니다
+ ;; :lessons (:learn t :give 3 :writer \"local\")  ; 확인에서 되돌려 보낸 내용에서 얻은 교훈: 배울지, 구현 담당에게 줄 개수, 문장으로 쓰는 에이전트(off: 확인의 말 그대로)
  ;; :roles (:architect \"claude\" :implementer \"codex\" :researcher \"gemini\" :reviewer \"claude\")
  ;; :agents (:claude (:permissions \"ask\"      ; ask: 직접 결정 / allow: 항상 허용
  ;;                   :mode \"acceptEdits\"))   ; ACP 세션 모드
@@ -1139,7 +1143,25 @@
  "Agent shell"
  "에이전트 셸"
  "One short line per action: a task for an agent, an issue for the autopilot, a search"
- "한 줄에 동작 하나: 에이전트에게 줄 작업, 오토파일럿에 넘길 이슈, 검색")
+ "한 줄에 동작 하나: 에이전트에게 줄 작업, 오토파일럿에 넘길 이슈, 검색"
+
+ "Lesson"
+ "교훈"
+
+ "Lessons for kiAI's agents on every project: one a line, as - lesson"
+ "모든 프로젝트에서 kiAI 에이전트에게 알리는 교훈: 한 줄에 하나씩, - 교훈 형식으로"
+
+ "kiAI lessons, %s"
+ "kiAI 교훈 (%s)"
+
+ "Learned a lesson from what was sent back: %s"
+ "되돌려 보낸 내용에서 교훈을 기록했습니다: %s"
+
+ "Lesson: "
+ "교훈: "
+
+ "Lesson for all your projects: "
+ "모든 프로젝트를 위한 교훈: ")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

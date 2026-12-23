@@ -957,7 +957,7 @@ field in the compose buffers (Agent, After, Test...)."
     (kiai--field "Memory"
                   (let ((c (kiai--conn-memory-counts conn)))
                     (concat (mapconcat (lambda (k) (format "%s %d" (kiai--kind-label k) (or (plist-get c (intern (concat ":" k))) 0)))
-                                       '("decision" "issue" "experiment" "research" "note") "   ")
+                                       '("decision" "issue" "experiment" "research" "note" "lesson") "   ")
                             (propertize (substitute-command-keys (kiai-t "   (\\[kiai-memory] list  \\[kiai-memory-search] search)")) 'face 'kiai-label))))
     (let ((ext (kiai--conn-extensions conn)))
       (when ext
@@ -1978,7 +1978,7 @@ you only write the question."
 
 (defun kiai--kind-label (k)
   (pcase k ("decision" (kiai-t "Decision")) ("issue" (kiai-t "Issue")) ("experiment" (kiai-t "Experiment"))
-         ("research" (kiai-t "Research note")) ("note" (kiai-t "Note")) (_ k)))
+         ("research" (kiai-t "Research note")) ("note" (kiai-t "Note")) ("lesson" (kiai-t "Lesson")) (_ k)))
 
 (defvar-keymap kiai-memory-mode-map
   :parent tabulated-list-mode-map
@@ -2042,7 +2042,7 @@ opens it for reading and editing like any other file.
                                   (propertize (plist-get r :status)
                                               'face (pcase (plist-get r :status)
                                                       ("open" 'kiai-running) ((or "resolved" "done") 'kiai-done)
-                                                      ((or "superseded" "rejected") 'kiai-idle) (_ 'default)))
+                                                      ((or "superseded" "rejected" "retired") 'kiai-idle) (_ 'default)))
                                   (truncate-string-to-width (plist-get r :title) 56 nil nil "…")
                                   (propertize (truncate-string-to-width (or (plist-get r :author) "") 24 nil nil "…") 'face 'kiai-label)
                                   (propertize (kiai--short-time (plist-get r :created)) 'face 'kiai-label))))
@@ -2084,7 +2084,7 @@ opens it for reading and editing like any other file.
 
 (defun kiai-memory-filter (kind)
   "Show only records of KIND (empty for all)."
-  (interactive (list (completing-read (kiai-t "Kind (empty for all): ") '("decision" "issue" "experiment" "research" "note"))))
+  (interactive (list (completing-read (kiai-t "Kind (empty for all): ") '("decision" "issue" "experiment" "research" "note" "lesson"))))
   (setq kiai--memory-kind (if (string-empty-p kind) nil kind))
   (kiai--memory-populate)
   (tabulated-list-print))
@@ -2093,7 +2093,7 @@ opens it for reading and editing like any other file.
   "Set the status of record ID to STATUS."
   (interactive (let ((id (or (tabulated-list-get-id) (read-string (kiai-t "Record: ")))))
                  (list id (completing-read (format "Status of %s: " id)
-                                           '("open" "resolved" "active" "superseded" "rejected" "done")))))
+                                           '("open" "resolved" "active" "superseded" "rejected" "done" "retired")))))
   (kiai--async (kiai--conn) "memory.update" (list :id id :status status :author "human")
                 (lambda (_) (message "kiAI: %s → %s" id status))))
 
@@ -2276,6 +2276,22 @@ goes to the next.  Your notes are only read."
         (goto-char (point-min)))
       (display-buffer (current-buffer)))))
 
+(defvar kiai-lesson-history nil "The lessons you taught.")
+
+;;;###autoload
+(defun kiai-lesson (text &optional all)
+  "Teach kiAI the lesson TEXT, one sentence.
+The agents that work on this project are told it.  With a prefix
+argument ALL, it is one of your own lessons instead, and the agents on
+all your projects are told it.  `kiai-memory' lists the lessons of the
+project, as records of the kind lesson."
+  (interactive (list (read-string (kiai-t (if current-prefix-arg "Lesson for all your projects: " "Lesson: "))
+                                  nil 'kiai-lesson-history)
+                     current-prefix-arg))
+  (let ((l (kiai--call (kiai--conn t) "lesson.add" (list :text text :all (if all t :false)))))
+    (message "%s" (kiai-t "kiAI: recorded %s" (plist-get l :id)))
+    l))
+
 (defvar-keymap kiai-command-map
   :doc "kiAI commands.  Bind it with (keymap-global-set \"C-c k\" \\='kiai-command-map)."
   :prefix 'kiai-command-map
@@ -2296,7 +2312,8 @@ goes to the next.  Your notes are only read."
   "A" #'kiai-autopilot
   "R" #'kiai-review-pull-request
   "B" #'kiai-brain-search
-  "S" #'kiai-shell)
+  "S" #'kiai-shell
+  "L" #'kiai-lesson)
 
 ;; The agent shell (kiai-shell.el) is loaded when it is first opened.
 (autoload 'kiai-shell "kiai-shell"
