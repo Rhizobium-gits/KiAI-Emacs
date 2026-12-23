@@ -50,6 +50,7 @@
 (defvar kiai-kernel--config)
 (defvar kiai-kernel--tasks)
 (defvar kiai-kernel-checker-roles)
+(defvar kiai-kernel-answer-roles)
 (declare-function kiai-kernel--str "kiai-kernel")
 (declare-function kiai-kernel--num "kiai-kernel")
 (declare-function kiai-kernel--tail "kiai-kernel")
@@ -496,6 +497,11 @@ CALLBACK gets (RESULT ERROR)."
       (when-let* ((p (plist-get s :process)))
         (when (process-live-p p) (delete-process p))))))
 
+(defconst kiai-local--answer-system-prompt
+  "You answer one request about code, in one reply. Everything you need is in the request: there are no tools, and you cannot read files or run commands. Answer exactly in the form the request asks for."
+  "The standing instructions of a local agent that answers at once.
+See `kiai-kernel-answer-roles'.")
+
 (defun kiai-local--system-prompt (cwd)
   "The short standing instructions of a local agent working in CWD."
   (format "You are a coding agent. You work in the git worktree %s, on a branch of your own: change files there with the tools. Read and search before you edit; do not guess what a file contains. Keep changes small and focused, follow the code's style, and run the tests when the project has them. Call one tool at a time and wait for its result. When you are done, answer with a short report: what you changed, how you checked it, what is left."
@@ -510,8 +516,11 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
     (if (null s)
         (run-at-time 0 nil callback nil (format "unknown session %s" sid))
       (let ((text (mapconcat #'kiai-kernel--content-text (append (plist-get params :prompt) nil) "\n\n")))
+        (plist-put s :answer (and (kiai-local--answer-only-p task) t))
         (unless (plist-get s :messages)
-          (plist-put s :messages (list (list :role "system" :content (kiai-local--system-prompt (plist-get s :cwd))))))
+          (plist-put s :messages (list (list :role "system"
+                                             :content (if (plist-get s :answer) kiai-local--answer-system-prompt
+                                                        (kiai-local--system-prompt (plist-get s :cwd)))))))
         (plist-put s :messages (append (plist-get s :messages) (list (list :role "user" :content text))))
         (plist-put s :cancelled nil)
         (plist-put s :stats (list :steps 0 :in 0 :new 0 :out 0 :prefill-ms 0 :gen-ms 0 :start (float-time)))
@@ -532,7 +541,16 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
              (cond ((and err (kiai-local--tests-instead-p task))
                     (kiai-local--tests-instead conn sid s err done))
                    (err (funcall done nil err))
+                   ((plist-get s :answer)
+                    ;; Everything it needs is in the prompt: one answer, no tools.
+                    (plist-put s :wrapping t)
+                    (kiai-local--ask conn sid s task (kiai-local-settings) done))
                    (t (kiai-local--step conn sid s task done))))))))))
+
+(defun kiai-local--answer-only-p (task)
+  "Non-nil if TASK is to be answered at once, with no tools.
+See `kiai-kernel-answer-roles'."
+  (member (plist-get (kiai-kernel--task task) :role) kiai-kernel-answer-roles))
 
 (defun kiai-local--tests-instead-p (task)
   "Non-nil if TASK checks work and the project has a test command.
@@ -731,7 +749,8 @@ The model keeps its own messages, so it still knows what it did."
   '(("verifier" kiai-team-verdict "`VERDICT: PASS` or `VERDICT: FAIL`")
     ("judge" kiai-autopilot-decision "`MERGE: YES` or `MERGE: NO`")
     ("picker" kiai-autopilot-pick-answer "`PICK: A` or `PICK: B`")
-    ("pr-reviewer" kiai-review-verdict "`REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`"))
+    ("pr-reviewer" kiai-review-verdict "`REVIEW: LOOKS GOOD` or `REVIEW: CHANGES SUGGESTED`")
+    ("resolver" kiai-autopilot-resolutions "`=== RESOLVED 1`"))
   "The roles whose answer is a verdict.
 For each: the function that reads the verdict, and its lines.")
 
@@ -767,8 +786,10 @@ WRAPPING is non-nil when no more tools can run."
   (concat (if wrapping
               "That is not a verdict, and no more tools can run: do not plan more work. Answer now, from what you have found."
             "That is not a verdict yet. Finish the work you need for it, then answer.")
-          (format " The first line of your answer must be %s; then give your reasons."
-                  (kiai-local--verdict-lines task))))
+          (if (equal (plist-get (kiai-kernel--task task) :role) "resolver")
+              " Write each conflict as `=== RESOLVED N`, the lines that take its place, and `=== END`, and nothing else."
+            (format " The first line of your answer must be %s; then give your reasons."
+                    (kiai-local--verdict-lines task)))))
 
 (defun kiai-local--finish (conn sid s done reason)
   "End the turn of session S with REASON, noting how fast the model was.
@@ -796,18 +817,22 @@ CONN is the local agent, SID the session id; DONE gets the result."
 Show it as it comes in the session SID of CONN, then call CALLBACK
 with (MESSAGE ERROR)."
   (let* ((body (kiai-json-write
-                (list :model "local"
-                      :messages (vconcat (plist-get s :messages))
-                      :tools (vconcat (kiai-local--tool-specs (plist-get s :banned)))
-                      :tool_choice (if (plist-get s :wrapping) "none" "auto")
-                      :stream t
-                      :stream_options (list :include_usage t)
-                      ;; A reply that runs on stops here (#80).
-                      :max_tokens (plist-get settings :max-tokens)
-                      :temperature (plist-get settings :temperature)
-                      :top_p 0.95
-                      :cache_prompt t
-                      :chat_template_kwargs (list :enable_thinking (if (plist-get settings :thinking) t :false)))))
+                (append
+                 (list :model "local"
+                       :messages (vconcat (plist-get s :messages)))
+                 ;; A task that is answered at once is sent no tools, or
+                 ;; the model may try to call one, in text.
+                 (unless (plist-get s :answer)
+                   (list :tools (vconcat (kiai-local--tool-specs (plist-get s :banned)))
+                         :tool_choice (if (plist-get s :wrapping) "none" "auto")))
+                 (list :stream t
+                       :stream_options (list :include_usage t)
+                       ;; A reply that runs on stops here (#80).
+                       :max_tokens (plist-get settings :max-tokens)
+                       :temperature (plist-get settings :temperature)
+                       :top_p 0.95
+                       :cache_prompt t
+                       :chat_template_kwargs (list :enable_thinking (if (plist-get settings :thinking) t :false))))))
          (partial "") (raw "") (content "") (calls nil) (finish nil) (timings nil) (usage nil)
          (failure nil)
          (said (plist-get s :said))

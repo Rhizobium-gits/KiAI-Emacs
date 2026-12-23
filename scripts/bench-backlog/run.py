@@ -13,12 +13,14 @@ is around it.
           (the extension's "Resolve Merge Conflicts").  The developer
           answers at once and does not read the code: this side waits
           for no one, which favours it.
-  kiai    `kiai auto ISSUE --agent claude' for each issue: kiAI has the
-          work checked by the model on this computer, sends it back
-          when the check fails (and, from the second time, lets Codex
-          remix it), has it judged and merges it; when other work was
-          merged first and conflicts, the implementer resolves it and
-          the work goes round again.  A run that stops for a person is
+  kiai    `kiai auto ISSUE --agent claude' for each issue: kiAI runs
+          the tests, has the work checked (by Codex first) while the
+          model on this computer judges it, sends it back when either
+          finds problems, while the model on this computer tries plan
+          B on a copy (from the second time, Codex may), and merges it;
+          when other work was merged first and conflicts, the model on
+          this computer resolves it (else the implementer), and the
+          merge is checked again.  A run that stops for a person is
           then merged as on the other side.  Six at a time, as the
           sessions on the other side.
 

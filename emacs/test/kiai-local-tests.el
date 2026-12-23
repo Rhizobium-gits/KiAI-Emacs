@@ -188,7 +188,22 @@ edits land in the worktree, and its commands wait for permission."
                                                     (string-suffix-p "So the fix is there." s)))
                                    (funcall texts id6 "thought")))
                   (should (equal (plist-get (kiai-rpc socket "task.get" (list :id id6)) :summary)
-                                 "Done: the bug is in the sort key."))))
+                                 "Done: the bug is in the sort key.")))
+                ;; A judge has what it needs in its task: it answers at once,
+                ;; with no tools, from a short prompt.
+                (let ((id7 (plist-get (kiai-rpc socket "task.create"
+                                                (list :prompt "auto-check: judge these changes" :agent "local" :role "judge"))
+                                      :id)))
+                  (funcall wait id7 "done")
+                  (should (string-prefix-p "MERGE: NO" (plist-get (kiai-rpc socket "task.get" (list :id id7)) :summary)))
+                  (should-not (funcall texts id7 "tool"))
+                  (let* ((req (with-temp-buffer (insert-file-contents log) (kiai-json-read (buffer-string))))
+                         (messages (plist-get req :messages)))
+                    (should-not (plist-member req :tools))
+                    (should (= (length messages) 2))
+                    (should (string-search "there are no tools" (plist-get (aref messages 0) :content)))
+                    (should-not (string-search "## Project memory" (plist-get (aref messages 1) :content)))
+                    (should (string-search "Change no file there" (plist-get (aref messages 1) :content))))))
             (kiai-rpc socket "shutdown")
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))

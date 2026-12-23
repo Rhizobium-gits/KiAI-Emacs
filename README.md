@@ -92,8 +92,9 @@ measured against Visual Studio Code with the Claude Code extension (see
 + **It takes longer, and more tokens.** Each change waits for a check and a
   judgment. With Codex checking, the last issue was merged after 14
   minutes, against 5 to 6 in VS Code; with the model on this computer
-  also checking, after 63 to 64. Claude used 7.9 to 9.6 M tokens, against 6.0
-  to 6.7 M, and Codex 2.7 to 3.3 M more.
+  also checking, after 63 to 64. With that model judging and trying plan B,
+  and agents in the cloud checking (this version), after 14 to 47. Claude used
+  7.8 to 10.8 M tokens, against 6.0 to 6.7 M, and Codex 0.9 to 3.3 M more.
 
 How it does it:
 
@@ -115,15 +116,27 @@ How it does it:
   and undone, and the work you keep comes into your branch as one squashed
   commit.
 + **From a goal to a merged pull request.** `kiai auto "GOAL"` opens an
-  issue, has an agent do the work and another check it, and sends what a
-  check finds back as an issue, for up to `:rounds` fixes. Work that keeps
-  failing is remixed: another agent fixes a copy of it at the same time, and
-  kiAI keeps the one that passes. Work that conflicts with what was merged
-  meanwhile is brought up to date and checked again. Then kiAI makes one
-  Conventional Commit and a pull request, posts the checks and the judge's
-  verdict on it, and squash-merges it when the judge agrees, or leaves the
+  issue and has an agent do the work. kiAI runs your tests itself; work
+  that fails them goes straight back, with no check spent on it. Then
+  another agent checks the work while a judge reads the changes, and kiAI
+  merges only when both agree; what they find goes back as an issue, for up
+  to `:rounds` fixes. When other work was merged meanwhile, the work is
+  brought up to date and tested with it, conflict or not; the merge of a
+  conflict is checked again, not judged again.
+  Then kiAI makes one Conventional Commit and a pull request, posts the
+  check and the judge's verdict on it, and squash-merges it, or leaves the
   merge to you. Without GitHub, issues go to the memory and the merge is a
   squash in your checkout.
++ **Plan B, in the background, with the model on your computer.** When the
+  work fails its tests or a check, the model on your computer (it spends no
+  tokens) gets a copy of the work and the problems, sees whether they are
+  real, and fixes its copy its own way while the implementer fixes its own:
+  a remix, as in Scratch. The attempt that passes its check first is kept
+  and the other stops; when both pass together, an agent picks the better.
+  From the second round, another agent in the cloud can take the copy
+  instead. The same model answers the judge's question and compares two
+  attempts, each in one answer from the changes kiAI gives it, with no
+  tokens spent.
 + **Memory in the repository.** Decisions with their reasons, issues,
   experiments and research are Markdown files in `.kiai/memory/`, which you
   commit with the code. Every agent starts from a brief of them, and agents
@@ -524,27 +537,32 @@ goal to a merged pull request without you:
 |---|---|
 | Issue | An issue for the goal: on GitHub when `origin` is there and `gh` is logged in, otherwise in the project memory |
 | Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run |
-| Check | A `verifier` task by another agent, the model on this computer first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
-| Remix | When the checks keep finding problems (from round `:remix-after`, 2), another agent that is not a model on this computer (Codex, when Claude did the work) gets a copy of the work and the problems, and fixes its copy while the implementer fixes its own, as in a Scratch remix. Both are checked, each against the issue. An attempt that answers the problems without changing anything is checked again with its answer, once in a run. The one that passes is kept; when both pass, a `picker` task compares them and answers `PICK: A` or `PICK: B`; when neither passes, each gets its own problems back, while rounds are left |
+| Tests | kiAI runs the project's tests (`:test`) on the work itself. When they fail, the work goes back with what they said, as a round of fixes, without a check and without an issue. When they pass, the check is told so |
+| Check | A `verifier` task by another agent, one that is not a model on this computer first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
+| Judge | At the same time as the check, a `judge` task, the model on this computer first, is given the issue, the changes and how the tests went, and answers `MERGE: YES` or `MERGE: NO`. kiAI goes on only when the check passes and the judge says yes. A no becomes an issue and another round of fixes, together with what the check found |
+| Remix (plan B) | When the work fails its tests or a check, the model on this computer, when it has room (one of its slots is kept for answers), gets a copy of the work and the problems; from round `:remix-after` (2), another agent that is not a model on this computer can, too. It first sees whether the problems are real, then fixes its copy its own way while the implementer fixes its own, as in a Scratch remix. kiAI runs the tests on each attempt, and each is checked against the issue. The attempt that passes its check first is kept and the other stops; when the other is being checked at that moment, kiAI waits for that check only: if it fails, the attempt that passed is kept, and if it passes, a `picker` task compares them and answers `PICK: A` or `PICK: B`. Each attempt has `:rounds` fixes of its own. Then the kept attempt is judged |
 | Commit | One Conventional Commit (`feat: …`, `fix: …`) on a branch named after the issue (`feature/12-…`, `fix/12-…`), from the default branch |
-| Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check that let it through is posted on it as a review comment, and so is every later check |
-| Judge | A `judge` task, an agent in its own session, answers `MERGE: YES` or `MERGE: NO`, posted on the pull request too. A no becomes an issue and another round of fixes |
+| Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check and the judge that let it through are posted on it as review comments |
 | Merge | A squash merge; the branch is deleted |
-| Catch up | When other work reached the base branch first and conflicts with this work, at the commit or at the merge, kiAI merges the base branch into the work, in its worktree; the implementer resolves the conflicts, and the merge is checked (by the agent whose check passed the work, when it can run), judged and merged, 3 times at most. Your checkout is never left half merged |
+| Catch up | When other work reached the base branch after this work began, kiAI merges the base branch into the work, in its worktree, before the commit or the merge, and runs the tests on the two together: two changes that join without a conflict can still break each other. When they join without a conflict and the tests pass, the work goes on; when the tests fail, it goes back for a fix. A conflict is resolved by the implementer, or, with `:resolve "local"`, first by the model on this computer in a `resolver` task, which answers with the lines that take each conflict's place (kiAI writes them in and runs the tests; when that fails, the conflicts are put back for the implementer). The merge of a conflict is checked (by the agent whose check passed the work, when it can run). The work is not judged again; a conflict is resolved 3 times at most. Your checkout is never left half merged |
 
 ```elisp
 (:auto (:merge "ai"      ; "human": stop at the pull request, for you to merge
         :rounds 3        ; rounds of fixes before it waits for you
-        :remix "auto"    ; who remixes work that keeps failing: an agent, "auto" or "off"
-        :remix-after 2   ; the round of fixes the remix starts with
+        :remix "auto"    ; who tries plan B: "auto", an agent, or "off"
+        :remix-after 2   ; from this round, an agent in the cloud may remix too
+        :resolve "implementer" ; or "local": the local model tries conflicts first
         :github "auto"   ; t; or nil: issues in the memory, a local squash merge
         :agents nil))    ; the agents it may use; nil: every one that can run
 ```
 
 Who does each step is chosen when the step starts: an agent that can run now
-and is not full; for the work, the one `:roles` names; for checking and
-judging, the model on this computer, which spends no cloud tokens; and, when there
-is another, not the agent whose work is judged. `kiai auto log ID` says who
+and is not full; for the work, the one `:roles` names; for checking, an agent
+that is not a model on this computer, as a check reads and runs things for
+minutes; for judging and comparing (and resolving conflicts, with
+`:resolve "local"`), the model on this computer, which answers at once from
+what kiAI gives it and spends no tokens;
+and, when there is another, not the agent whose work is judged. `kiai auto log ID` says who
 did what and why. When a step cannot go on (no agent can run, the work does
 not merge cleanly, the rounds are used up, a check gives no verdict), the run
 waits for you and says why.
@@ -744,23 +762,26 @@ at once.
   change checked and judged by another agent, sends back what a check
   finds, and merges. When a run stops for a person, the developer merges it
   as on the other side. kiAI ran twice with the model on this computer
-  among its agents, and once with Claude and Codex only.
+  among its agents, and once with Claude and Codex only; then three times
+  with plan B ([#92]), with the model on this computer judging and
+  remixing, and checking only when the agents in the cloud were busy
+  (twice, in the first run; since then a check prefers them more).
 
 Afterwards, 18 hidden tests (`scripts/bench-backlog/hidden/`), which neither
 side saw, say which issues are done, and 40 crash probes
 (`scripts/bench-backlog/probe.py`) try what a user could do wrong.
 
-| | VS Code + Claude Code (2 runs) | kiAI, with the local model (2 runs) | kiAI, Claude and Codex only (1 run) |
-|---|---|---|---|
-| The developer's actions | 28, 28 | 10, 6 | 6 |
-| Times the developer was needed after starting the work | 10, 8 | 2, 0 | 0 |
-| Issues done, by the hidden tests | 6 of 6, 6 of 6 | 6 of 6, 6 of 6 | 6 of 6 |
-| Crashes, of 40 probes | 11, 11 | 0, 10 | 10 |
-| Time until the last issue was merged | 6.0, 5.3 min | 64.2, 62.8 min | 14.3 min |
-| Claude's tokens | 6.7 M, 6.0 M | 8.0 M, 7.9 M | 9.6 M |
-| Codex's tokens | none | 2.7 M, 3.1 M | 3.3 M |
-| The local model's tokens, on this computer | none | 3.4 M, 5.9 M | none |
-| Memory of the agents, at most | 0.95 GB, 1.2 GB | 2.4 GB, and 10–11 GB for the local model | 2.6 GB |
+| | VS Code + Claude Code (2 runs) | kiAI, with the local model (2 runs) | kiAI, Claude and Codex only (1 run) | kiAI with plan B, with the local model (3 runs) |
+|---|---|---|---|---|
+| The developer's actions | 28, 28 | 10, 6 | 6 | 6, 10, 9 |
+| Times the developer was needed after starting the work | 10, 8 | 2, 0 | 0 | 0, 2, 1 |
+| Issues done, by the hidden tests | 6 of 6, 6 of 6 | 6 of 6, 6 of 6 | 6 of 6 | 5 of 6, 6 of 6, 6 of 6 |
+| Crashes, of 40 probes | 11, 11 | 0, 10 | 10 | 15, 10, 10 |
+| Time until the last issue was merged | 6.0, 5.3 min | 64.2, 62.8 min | 14.3 min | 14.3, 47.3, 32.9 min |
+| Claude's tokens | 6.7 M, 6.0 M | 8.0 M, 7.9 M | 9.6 M | 7.8 M, 10.0 M, 10.8 M |
+| Codex's tokens | none | 2.7 M, 3.1 M | 3.3 M | 0.9 M, 3.2 M, 1.9 M |
+| The local model's tokens, on this computer | none | 3.4 M, 5.9 M | none | 0.6 M, 1.7 M, 0.04 M |
+| Memory of the agents, at most | 0.95 GB, 1.2 GB | 2.4 GB, and 10–11 GB for the local model | 2.6 GB | 2.4 GB, and 7.6–8.0 GB for the local model (not measured in the third run) |
 
 - **Actions.** In VS Code: 6 prompts, 12 test runs, 6 merges and 4 requests
   to resolve conflicts, in each run. In kiAI: 6 `kiai auto` commands. In
@@ -798,6 +819,34 @@ side saw, say which issues are done, and 40 crash probes
   model ([#81]) nor the fixes of [#83] to the checks; the second had [#81]
   and the fix that gives a remix's check the issue, not the check after
   catching up; the run with Claude and Codex only had all of [#83].
+- **The runs with plan B.** Each was made after fixing what the one before
+  it showed. In the first, two issues reached main at almost the same
+  time, and the last merge, filters by date, joined main without a
+  conflict, but broke the `export` command merged 39 seconds before it:
+  5 of 6 by the hidden tests, and 15 crashes. kiAI now brings what reached the base into the
+  work and runs the tests on the two together, conflict or not ([#90]).
+  The second ran while other programs kept the Mac very busy (a load
+  average of 169 at one reading): Claude's program twice took over 3
+  minutes to open a session, two tasks failed, and one issue went to the
+  developer. An agent that does not start in time is now started again,
+  once. In the third, five issues were merged after 13.1 minutes, and the
+  last, filters by date, after 32.9: Codex's checks failed it four times,
+  for cases the tests did not try (a date given as `-2026-01-05`, a
+  repeated `--since`, an abbreviated `--budget` that no longer worked,
+  dates in full-width digits), and with its 3 rounds used up it went to
+  the developer.
+  The Mac was busy in that run too (load average 17 to 336, median 28).
+- **Plan B and the local model.** In the three runs, a remix started 4
+  times: 3 times by the model on this computer, once by Codex. Codex's
+  copy was kept once, when Claude's program could not start; no copy of
+  the local model passed its check first. The local model judged 20
+  times, in 19 to 44 s (the median of each run), with 3,700 to 8,300
+  tokens a judgment (the average of each run), against 21,500 to 22,700
+  for Codex; a check by Codex took 75 to 112 s (the median of each run).
+  Asked to resolve conflicts, it resolved 2 of 10 sets in the first two
+  runs, and each try kept the work waiting, for up to nearly 2 minutes:
+  in the third, and by default now, the implementer resolves them
+  ([#91]).
 - **Independence.** kiAI gives a check to an agent other than the one that
   did the work, unless that one is much busier: once, in the run with
   Claude and Codex only, Claude checked its own work, in a session of its
@@ -818,6 +867,9 @@ python3 run.py report /tmp/bench
 
 [#81]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/81
 [#83]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/83
+[#90]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/90
+[#91]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/91
+[#92]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/92
 
 
 # Compared with other editors
