@@ -52,6 +52,7 @@
 (require 'kiai-autopilot)
 (require 'kiai-review)
 (require 'kiai-brain)
+(require 'kiai-journal)
 
 ;;;; State
 
@@ -1035,7 +1036,7 @@ where its worktree starts)."
                :base_label base-label
                (and notes (list :note (string-join (nreverse notes) "\n"))))))))
 
-(defconst kiai-kernel-answer-roles '("judge" "picker" "resolver")
+(defconst kiai-kernel-answer-roles '("judge" "picker" "resolver" "journal")
   "Roles whose task holds everything they need: the changes are in it.
 They get a short prompt, with no project memory or working agreement,
 and the model on this computer answers them at once, with no tools.")
@@ -1059,6 +1060,7 @@ Role, task, upstream work, project memory and the working agreement."
                 ("judge" (kiai-autopilot-judge-role-text review-base))
                 ("picker" (kiai-autopilot-picker-role-text review-base))
                 ("resolver" (kiai-autopilot-resolver-role-text))
+                ("journal" (kiai-journal-role-text))
                 ("pr-reviewer" (kiai-review-role-text))
                 ("reviewer" (format "You are the reviewer. Review the changes in this worktree against commit `%s` (run `git diff %s`). Look for bugs, missing tests and divergence from the design. Write the review to `REVIEW.md` and record each real problem with `memory_add` (kind=issue). Do not rewrite the implementation." review-base review-base))
                 (_ "You are a developer on this project.")))
@@ -1077,15 +1079,37 @@ Role, task, upstream work, project memory and the working agreement."
           (setq s (concat s "\nTheir committed changes are already in your worktree.\n"))
           (unless (string-empty-p (plist-get tk :note))
             (setq s (concat s (format "Note: %s\n" (plist-get tk :note))))))
-        (if (member (plist-get tk :role) kiai-kernel-answer-roles)
+        (cond
+         ((member (plist-get tk :role) kiai-kernel-answer-roles)
             ;; What it needs is in the task: the rest would only cost tokens.
             (concat s (format "\n## Working agreement\n- Your working directory is a git worktree with the work in it: `%s`. Change no file there, and record nothing: kiAI acts on your answer.\n- Answer from what is above; read files or run commands only if something you need is missing.\n"
-                              (plist-get tk :worktree)))
+                              (plist-get tk :worktree))))
+         ((kiai-kernel--lean-p tk)
+          ;; kiAI does the rest of the run itself: every word here is
+          ;; read again with each step the agent takes.
+          (concat s (format "\n## Working agreement\n- Your working directory is an isolated git worktree: `%s`. Stay inside it.\n- kiAI commits your changes when your turn ends, runs the tests, has the work checked by another agent, and opens the pull request: do not commit or push, and do not record issues or decisions; kiAI records them from the reports.\n- The project's earlier decisions are in its memory: `memory_search` if you need one.\n- End with a short final report: what you changed, how you checked it, what is left.\n"
+                            (plist-get tk :worktree))))
+         (t
         (concat s
                 (format "\n## Project memory (kiAI)\n%s\n" (kiai-kernel-memory-brief))
                 (format "\n## Claimed now\n%s\n" (kiai-team-claims-text))
                 (format "\n## Working agreement\n- Your working directory is an isolated git worktree: `%s`. Stay inside it. kiAI commits your changes when your turn ends; do not commit or push yourself.\n- The `kiai` MCP server is connected. Check `memory_search` before deciding something that may already be decided. Record design decisions with rationale (kind=decision), unresolved problems (kind=issue), experiment or benchmark results (kind=experiment) and investigation findings (kind=research) with `memory_add`.\n- If part of the work belongs to another specialist, create a follow-up task with `task_create`.\n- Do not start work that is claimed (above, and in `project_brief`): it is someone else's. Before taking on more than your task, `claim` it; `release` it if you drop it. Your claims end with your task.\n- The human works in Emacs. If a reusable command or hook would help this project, you may propose an Emacs Lisp extension with `extension_write`; the human reviews it in Emacs before it loads.\n- End with a short final report: what you did, how to verify it, and what remains.\n"
-                        (plist-get tk :worktree))))))))
+                        (plist-get tk :worktree)))))))))
+
+(defconst kiai-kernel-lean-tools '("project_brief" "memory_search" "memory_get" "task_get")
+  "The tools of kiAI's MCP server that the agents of an autopilot run get.
+See `kiai-kernel--lean-p'.")
+
+(defun kiai-kernel--lean-p (tk)
+  "Non-nil if the task TK is part of an autopilot run, and :auto (:lean) is on.
+kiAI records, commits and hands work on in such a run itself, so the
+agent gets a short working agreement and only the tools that read
+\(`kiai-kernel-lean-tools'): what it is told is read again with each
+step it takes, and costs tokens each time."
+  (and tk (not (eq (plist-get (plist-get kiai-kernel--config :auto) :lean) :false))
+       (not (string-empty-p (kiai-kernel--str tk :group)))
+       (kiai-autopilot--run (plist-get tk :group))
+       t))
 
 (defun kiai-kernel-send (id text)
   "Send TEXT to the agent of task ID (reopening its session if needed)."
@@ -1121,6 +1145,7 @@ Role, task, upstream work, project memory and the working agreement."
   (kiai-team-check-ended id)
   (kiai-autopilot-task-ended id)
   (kiai-review-task-ended id)
+  (kiai-journal-task-ended id)
   (kiai-kernel--after-finish id))
 
 (defconst kiai-kernel-start-retry-delay 20
@@ -1235,6 +1260,7 @@ its middle."
       (kiai-team-check-ended id)
       (kiai-autopilot-task-ended id)
       (kiai-review-task-ended id)
+      (kiai-journal-task-ended id)
       (kiai-team-maybe-verify id)
       (kiai-kernel--after-finish id))))
 
@@ -2121,6 +2147,7 @@ Call CALLBACK with nil, or with the error."
   (pcase method
     ((or "hello" "state") (kiai-kernel--snapshot))
     ("shutdown"
+     (ignore-errors (kiai-local-kernel-ending kiai-kernel--socket))
      (run-at-time 0.2 nil #'kill-emacs 0)
      (list :ok t))
     ("task.create"
@@ -2161,7 +2188,12 @@ Call CALLBACK with nil, or with the error."
     ("auto.start"
      (kiai-autopilot-start (kiai-kernel--need p :goal) :agent (kiai-kernel--str p :agent)
                            :merge (kiai-kernel--str p :merge) :rounds (plist-get p :rounds)))
+    ("auto.issues"
+     (kiai-autopilot-start-issues :agent (kiai-kernel--str p :agent) :merge (kiai-kernel--str p :merge)
+                                  :rounds (plist-get p :rounds)))
     ("auto.list" (kiai-autopilot-runs))
+    ("journal.write" (kiai-journal-write (eq (plist-get p :dry) t)))
+    ("journal.list" (kiai-journal-list))
     ("auto.stop" (kiai-autopilot-stop (kiai-kernel--need p :id)) (list :ok t))
     ("review.start" (kiai-review-start (kiai-kernel--num p :number) (kiai-kernel--str p :agent)))
     ("review.list" (kiai-review-list))
@@ -2204,6 +2236,9 @@ Call CALLBACK with nil, or with the error."
      (kiai-review-watch)
      (kiai-kernel--emit (list :type "resync"))
      (list :errors (vconcat kiai-kernel--config-errors)))
+    ("mcp.tools"
+     (let ((tk (kiai-kernel--task (kiai-kernel--str p :task))))
+       (if (kiai-kernel--lean-p tk) (list :only (vconcat kiai-kernel-lean-tools)) (list :only :null))))
     ("mcp.call" (kiai-kernel--call-tool (kiai-kernel--str p :task) (kiai-kernel--need p :tool) (plist-get p :args)))
     (_ (error "unknown method `%s'" method))))
 
@@ -2300,6 +2335,7 @@ read the socket file knows the secret."
   (kiai-kernel--load-state)
   (kiai-team-load)
   (kiai-autopilot-load)
+  (kiai-journal-load)
   (kiai-review-load)
   (kiai-review-watch)
   (kiai-kernel--listen)

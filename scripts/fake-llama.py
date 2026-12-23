@@ -75,6 +75,12 @@ each conflict.
 read, and hello.txt when told that the tests fail.
 "joined-check" writes hello.txt, and "hello" and "joined" in it when told
 that the tests fail; its verifier takes a second and a half, and passes it.
+"followup-check" writes hello.txt; its verifier passes it, with a
+smaller point after FOLLOW-UP:, and "none"; its judge says merge.
+"issue-check" writes bye.txt when the request says "add bye", else
+hello.txt; its verifier passes it, and its judge says merge.  Asked to
+write kiAI's journal (role journal), it says how many pieces of work
+were merged, as the facts say.
 "dispute-check" writes hello.txt; its verifier fails it, until it is told
 that the implementer answered without changing anything; the implementer
 answers the problems without changing anything; its judge says merge.
@@ -167,6 +173,10 @@ def answer(messages, choice="auto"):
         home = os.path.expanduser("~")
         return text_answer(f"REVIEW: CHANGES SUGGESTED\n- hello.txt:1 says only \"{last['content'].strip()[-6:].strip()}\"; "
                            f"say who it greets.\nChecked in {home}/.kiai/workspaces/x/worktrees/t1.")
+    if "Role: **journal**" in first:
+        m = re.search(r"\*\*Merged \((\d+)\)\*\*", first)
+        merged = int(m.group(1)) if m else 0
+        return text_answer(f"The autopilot merged {merged} pieces of work; nothing waits for a person.")
     if "Role: **resolver**" in first:
         if "resolve-check" in first and last["role"] == "user" and last["content"].startswith("That is not"):
             return text_answer(both_sides(first))
@@ -177,13 +187,27 @@ def answer(messages, choice="auto"):
         if choice != "none" and last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
         if any(k in first for k in ("dispute-check", "remix-check", "remix-answer-check", "behind-check",
-                                    "resolve-check", "redtest-check", "joined-check")):
+                                    "resolve-check", "redtest-check", "joined-check", "followup-check",
+                                    "issue-check")):
             return text_answer("MERGE: YES\nIt does what the issue asks.")
         # With no tools it judges the changes in its task.
         seen = first if choice == "none" else last["content"]
         if "+hello, fixed, judged" in seen or (choice != "none" and "judged" in seen):
             return text_answer("MERGE: YES\nIt does what the issue asks.")
         return text_answer("MERGE: NO\nhello.txt does not say it was judged.")
+    if "followup-check" in first and "Role: **verifier**" in first:
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        return text_answer("VERDICT: PASS\nhello.txt is there.\n\nFOLLOW-UP:\n- say who hello.txt greets\n- none")
+    if "followup-check" in first and last["role"] == "user":
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello\n"}), len(messages))
+    if "issue-check" in first and "Role: **verifier**" in first:
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat a.txt"}), len(messages))
+        return text_answer("VERDICT: PASS\nThe file is there.")
+    if "issue-check" in first and last["role"] == "user":
+        name = "bye" if "add bye" in first else "hello"
+        return tool_call("write_file", json.dumps({"path": f"{name}.txt", "content": f"{name}\n"}), len(messages))
     if "redtest-check" in first and "Role: **verifier**" in first:
         if last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))

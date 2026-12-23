@@ -37,9 +37,18 @@
 (declare-function kiai-kernel-load-config "kiai-kernel")
 (declare-function json-pretty-print-buffer "json")
 
-(defconst kiai-cli--help "kiai — the command line of kiAI Emacs, an Emacs for working with AI agents
+(defconst kiai-cli--help "kiai — hand your issues to AI agents; get back merged work that another AI checked
 
 USAGE
+  kiai                                write the journal: what happened since last time, recorded
+                                       on the issue \"kiAI journal\" (or in the project memory);
+                                       the model on this computer writes it, with no cloud tokens
+  kiai auto [--wait]                  take on every open issue: work, kiAI runs the tests, another
+                                       agent checks, the judge decides, merge; :parallel at a time
+  kiai auto \"GOAL\" [--agent A] [--merge ai|human] [--rounds N] [--wait]
+                                       the same, for one goal (kiAI opens its issue)
+  kiai auto list | auto log ID | auto stop ID
+  kiai journal [--dry-run] | journal list
   kiai edit [PATH...] [-t]            open PATH in kiAI Emacs, the app on macOS (-t: in this terminal)
   kiai doctor [--json]                check git, the agents and the editor
   kiai version
@@ -52,10 +61,6 @@ USAGE
   kiai send ID \"TEXT\" | start ID | cancel ID | rm ID
   kiai log ID | diff ID | adopt ID
   kiai mem add KIND \"TITLE\" [\"BODY\"] | mem search \"Q\" | mem brief | mem list [KIND]
-  kiai auto \"GOAL\" [--agent A] [--merge ai|human] [--rounds N]
-                                       take GOAL to a merged pull request: issue, work,
-                                       checks and fixes, commit, pull request, judge, merge
-  kiai auto list | auto log ID | auto stop ID
   kiai review N [--agent A]           review pull request N and post the review on it
   kiai review list
   kiai brain \"QUERY\" [--limit N]      search your own notes (:brain in config.eld), read only
@@ -71,7 +76,7 @@ USAGE
   kiai call METHOD [JSON]             raw kernel request
 
 The workspace is the git repository containing the current directory (or -w DIR).
-kiAI is Emacs Lisp: this command runs kiai-cli.el in a batch Emacs.")
+You need not use Emacs: this command runs kiAI, which is Emacs Lisp, in a batch Emacs.")
 
 (defvar kiai-cli--pos nil "Positional arguments.")
 (defvar kiai-cli--flags nil "Alist of (NAME . VALUE).")
@@ -84,7 +89,8 @@ kiAI is Emacs Lisp: this command runs kiai-cli.el in a batch Emacs.")
                        ((and (string-prefix-p "-" a) (= (length a) 2)) (substring a 1)))))
       (if (null name)
           (push a kiai-cli--pos)
-        (if (or (member name '("init" "draft" "json" "h" "help" "t" "terminal" "version")) (null args))
+        (if (or (member name '("init" "draft" "json" "h" "help" "t" "terminal" "version" "wait" "dry-run"))
+                (null args))
             (push (cons name "1") kiai-cli--flags)
           (push (cons name (pop args)) kiai-cli--flags)))))
   (setq kiai-cli--pos (nreverse kiai-cli--pos)))
@@ -287,6 +293,44 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
   (seq-doseq (p (plist-get s :permissions))
     (kiai-cli--out "  ! permission %s for %s: %s" (plist-get p :id) (plist-get p :task) (plist-get p :title))))
 
+(defun kiai-cli--journal (up dry)
+  "Write the journal of the project UP, wait for it, and show it.
+With DRY, it is written but not recorded."
+  (let* ((call (lambda (m &optional p) (kiai-rpc (cdr up) m p)))
+         (e (funcall call "journal.write" (list :dry (if dry t :false))))
+         (id (plist-get e :id))
+         (deadline (+ (float-time) 600)))
+    (while (and (equal (plist-get e :status) "writing") (< (float-time) deadline))
+      (sleep-for 0.5)
+      (setq e (or (seq-find (lambda (x) (equal (plist-get x :id) id)) (funcall call "journal.list")) e)))
+    (kiai-cli--out "%s" (plist-get e :text))
+    (pcase (plist-get e :status)
+      ("posted" (kiai-cli--out "\n→ %s%s" (plist-get e :where)
+                               (if (string-empty-p (kiai-cli--s e :url)) "" (concat "  " (plist-get e :url)))))
+      ("dry" (kiai-cli--out "\n(a dry run: not recorded)"))
+      ("nothing" nil)
+      ("writing" (kiai-cli--die "the journal is still being written (`kiai journal list')"))
+      (_ (kiai-cli--die "could not record the journal: %s" (kiai-cli--s e :error))))))
+
+(defun kiai-cli--wait-runs (up ids)
+  "Wait until the autopilot runs IDS of the project UP have ended.
+Say what each does as it goes; exit 0 if all were merged, 1 if not."
+  (let ((seen (make-hash-table :test #'equal))
+        runs)
+    (while (progn
+             (setq runs (seq-filter (lambda (r) (member (plist-get r :id) ids))
+                                    (append (kiai-rpc (cdr up) "auto.list") nil)))
+             (dolist (r runs)
+               (let ((now (format "%s %s" (plist-get r :status) (plist-get r :step))))
+                 (unless (equal (gethash (plist-get r :id) seen) now)
+                   (puthash (plist-get r :id) now seen)
+                   (let ((log (plist-get r :log)))
+                     (kiai-cli--out "%s  %-9s %s" (plist-get r :id) (plist-get r :status)
+                                    (if (> (length log) 0) (plist-get (aref log (1- (length log))) :text) ""))))))
+             (cl-some (lambda (r) (member (plist-get r :status) '("running" "queued"))) runs))
+      (sleep-for 5))
+    (kill-emacs (if (cl-every (lambda (r) (equal (plist-get r :status) "done")) runs) 0 1))))
+
 (defun kiai-cli--client (cmd)
   (let* ((up (kiai-cli--up))
          (call (lambda (m &optional p) (kiai-rpc (cdr up) m p))))
@@ -345,12 +389,28 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
             (seq-doseq (e (plist-get r :log))
               (kiai-cli--out "%s  %s" (substring (plist-get e :ts) 11 19) (plist-get e :text)))))
          ("stop" (funcall call "auto.stop" (list :id (kiai-cli--arg 2))))
-         (_ (let ((r (funcall call "auto.start"
-                              (list :goal (kiai-cli--arg 1) :agent (or (kiai-cli--flag "agent") "")
-                                    :merge (or (kiai-cli--flag "merge") "")
-                                    :rounds (and (kiai-cli--flag "rounds") (string-to-number (kiai-cli--flag "rounds")))))))
-              (kiai-cli--out "%s %s (`kiai auto log %s' to follow it)" (plist-get r :id) (plist-get r :title)
-                             (plist-get r :id))))))
+         (goal
+          (let* ((opts (list :agent (or (kiai-cli--flag "agent") "") :merge (or (kiai-cli--flag "merge") "")
+                             :rounds (and (kiai-cli--flag "rounds") (string-to-number (kiai-cli--flag "rounds")))))
+                 (runs (if (string-empty-p goal)
+                           (append (funcall call "auto.issues" opts) nil)
+                         (list (funcall call "auto.start" (append (list :goal goal) opts))))))
+            (if (null runs)
+                (kiai-cli--out "No open issue to take on (issues with a label in :skip-labels, and those a run took on, are left out).")
+              (dolist (r runs)
+                (kiai-cli--out "%s  %-8s %s %s" (plist-get r :id) (plist-get r :status) (plist-get r :issue)
+                               (plist-get r :title)))
+              (if (kiai-cli--flag "wait")
+                  (kiai-cli--wait-runs up (mapcar (lambda (r) (plist-get r :id)) runs))
+                (kiai-cli--out "`kiai auto list' shows how they go, `kiai auto log ID' what one did.")))))))
+      ("journal"
+       (if (equal (kiai-cli--arg 1) "list")
+           (let ((es (funcall call "journal.list")))
+             (if (= (length es) 0) (kiai-cli--out "No journal entries yet.")
+               (seq-doseq (e es)
+                 (kiai-cli--out "%s  %-8s %s  %s" (plist-get e :id) (plist-get e :status)
+                                (substring (plist-get e :until) 0 16) (plist-get e :where)))))
+         (kiai-cli--journal up (kiai-cli--flag "dry-run"))))
       ("review"
        (if (equal (kiai-cli--arg 1) "list")
            (let ((rs (funcall call "review.list")))
@@ -396,7 +456,13 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
         (let ((cmd (kiai-cli--arg 0)))
           (cond
            ((or (kiai-cli--flag "version") (equal cmd "version")) (kiai-cli--out "kiai %s" kiai-version))
-           ((or (member cmd '("" "help")) (kiai-cli--flag "h") (kiai-cli--flag "help")) (kiai-cli--out "%s" kiai-cli--help))
+           ((or (equal cmd "help") (kiai-cli--flag "h") (kiai-cli--flag "help")
+                (and (equal cmd "") (not (kiai-git-toplevel (kiai-cli--dir)))))
+            (kiai-cli--out "%s" kiai-cli--help))
+           ((equal cmd "")
+            (kiai-cli--out "kiai: writing the journal of %s (`kiai help' lists the commands)"
+                           (abbreviate-file-name (kiai-git-toplevel (kiai-cli--dir))))
+            (kiai-cli--journal (kiai-cli--up) nil))
            ((equal cmd "serve")
             (require 'kiai-kernel)
             (kiai-kernel-serve (condition-case nil

@@ -623,6 +623,28 @@ issue; the fix passes them, is checked and judged, and merged."
                       '("I1")))
        (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello"))))))
 
+(ert-deftest kiai-autopilot-records-smaller-points-for-later ()
+  "The check passes the work and lists a smaller point: the work is
+merged at once, with no round of fixes, and the point becomes an issue
+of its own, which `kiai auto' takes on later."
+  (kiai-autopilot-test--run
+   "followup-check: add hello" '(:agents ("local" "checker"))
+   nil
+   (lambda (run socket repo)
+     (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log)))
+           (issues (kiai-rpc socket "memory.list" (list :kind "issue"))))
+       (should (equal (plist-get run :status) "done"))
+       (should (= 0 (plist-get run :round)))
+       (should (equal (plist-get run :follow_up) "I2"))
+       (should (member "Smaller points, for later: I2" log))
+       (should (equal (sort (mapcar (lambda (r) (list (plist-get r :id) (plist-get r :status))) issues)
+                            (lambda (a b) (string< (car a) (car b))))
+                      '(("I1" "resolved") ("I2" "open"))))
+       (let ((body (plist-get (kiai-rpc socket "memory.get" (list :id "I2")) :body)))
+         (should (string-search "- say who hello.txt greets" body))
+         (should-not (string-search "- none" body)))
+       (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello"))))))
+
 (ert-deftest kiai-autopilot-tests-work-joined-with-work-merged-meanwhile ()
   "Other work reaches main while the work is checked, and joins it
 without a conflict, but the two fail the tests together: kiAI brings

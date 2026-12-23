@@ -36,6 +36,7 @@
 
 ;;; Code:
 
+(require 'seq)
 (require 'kiai-base)
 
 (defun kiai-mcp--tools ()
@@ -111,6 +112,15 @@
   "Non-nil if the human's notes are open to the agent of TASK."
   (eq t (plist-get (ignore-errors (kiai-rpc socket "brain.allowed" (list :task task))) :allowed)))
 
+(defun kiai-mcp--only (socket task tools)
+  "TOOLS, but only those the kernel at SOCKET gives the agent of TASK.
+The agents of an autopilot run get the tools that read; see
+`kiai-kernel-lean-tools'."
+  (let ((only (plist-get (ignore-errors (kiai-rpc socket "mcp.tools" (list :task task))) :only)))
+    (if (vectorp only)
+        (seq-filter (lambda (tl) (seq-contains-p only (plist-get tl :name))) tools)
+      tools)))
+
 (defun kiai-mcp--answer (socket task method params)
   "The result of METHOD, or (:error ERROR)."
   (pcase method
@@ -120,7 +130,7 @@
            :serverInfo (list :name "kiai" :version kiai-version)
            :instructions "kiAI shares project memory and the task board between the human and all agents. Search memory before deciding; record decisions (with rationale), open issues and experiment results as you work."))
     ("ping" (make-hash-table))
-    ("tools/list" (list :tools (vconcat (kiai-mcp--tools)
+    ("tools/list" (list :tools (vconcat (kiai-mcp--only socket task (kiai-mcp--tools))
                                         (and (kiai-mcp--brain-p socket task) (kiai-mcp--brain-tools)))))
     ("tools/call"
      (condition-case err
