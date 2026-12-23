@@ -1162,7 +1162,11 @@
  "Lección: "
 
  "Lesson for all your projects: "
- "Lección para todos tus proyectos: ")
+ "Lección para todos tus proyectos: "
+ "No plan B: the last %d in this project were not kept (`kiai stats')"
+ "Sin plan B: los últimos %d de este proyecto no se conservaron (`kiai stats')"
+ "%s changed nothing in the copy of the work"
+ "%s no cambió nada en la copia del trabajo")
 
 (provide 'kiai-i18n-es)
 ;;; kiai-i18n-es.el ends here

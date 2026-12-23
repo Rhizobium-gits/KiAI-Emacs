@@ -1161,7 +1161,11 @@
  "经验："
 
  "Lesson for all your projects: "
- "适用于你所有项目的经验：")
+ "适用于你所有项目的经验："
+ "No plan B: the last %d in this project were not kept (`kiai stats')"
+ "不启动 B 计划：本项目最近 %d 次都未被采用（`kiai stats'）"
+ "%s changed nothing in the copy of the work"
+ "%s 没有改动工作的副本")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

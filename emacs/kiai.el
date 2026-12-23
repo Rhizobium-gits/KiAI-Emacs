@@ -2253,6 +2253,25 @@ AGENT and ROLE are strings; AFTER is a list of task ids."
 (defvar kiai-brain-search-history nil "Your searches of your notes.")
 
 ;;;###autoload
+(defun kiai-stats ()
+  "Show what kiAI measured in this project.
+Each agent's finished tasks by role, with the medians of their time
+and tokens; how the runs of the autopilot went; and how often plan B
+was kept.  It is read from kiAI's own record of the tasks: no agent is
+asked, and it costs no tokens.  `kiai stats' prints the same."
+  (interactive)
+  (let ((text (kiai-stats-text (kiai--call (kiai--conn t) "stats"))))
+    (with-current-buffer (get-buffer-create "*kiAI stats*")
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert text "\n")
+        (goto-char (point-min)))
+      (special-mode)
+      (pop-to-buffer (current-buffer)))))
+
+(autoload 'kiai-stats-text "kiai-stats")
+
+;;;###autoload
 (defun kiai-brain-search (query)
   "Search your own notes (the brain, :brain in config.eld) for QUERY.
 The notes that match are listed best first, as `grep' lists what it
@@ -2313,7 +2332,8 @@ project, as records of the kind lesson."
   "R" #'kiai-review-pull-request
   "B" #'kiai-brain-search
   "S" #'kiai-shell
-  "L" #'kiai-lesson)
+  "L" #'kiai-lesson
+  "M" #'kiai-stats)
 
 ;; The agent shell (kiai-shell.el) is loaded when it is first opened.
 (autoload 'kiai-shell "kiai-shell"

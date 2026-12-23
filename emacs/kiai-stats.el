@@ -40,7 +40,7 @@
 ;; that ran there.  They say what happened, not which agent is better:
 ;; the agents did different work.
 ;;
-;; `kiai-stats' and what it calls run in the kernel.  `kiai-stats-text'
+;; `kiai-stats-all' and what it calls run in the kernel.  `kiai-stats-text'
 ;; needs nothing of the kernel: a front end calls it with the answer.
 
 ;;; Code:
@@ -171,7 +171,7 @@ of the old tasks."
     (and (= (length last) kiai-stats-plan-b-tries)
          (not (memq t last)))))
 
-(defun kiai-stats ()
+(defun kiai-stats-all ()
   "What kiAI measured in this project: a plist, for the request `stats'."
   (let* ((tasks kiai-kernel--tasks)
          (runs kiai-autopilot--runs)

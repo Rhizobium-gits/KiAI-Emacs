@@ -2256,7 +2256,7 @@ stands.  Codex takes it as `model_reasoning_effort'."
             :rounds (plist-get p :rounds)
             (and (plist-get p :only) (list :only (kiai-kernel--strings (plist-get p :only))))))
     ("auto.list" (kiai-autopilot-runs))
-    ("stats" (kiai-stats))
+    ("stats" (kiai-stats-all))
     ("journal.write" (kiai-journal-write (eq (plist-get p :dry) t)))
     ("journal.list" (kiai-journal-list))
     ;; Lessons: `all' makes it one of the person's own, for every project.

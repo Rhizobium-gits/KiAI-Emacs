@@ -83,7 +83,7 @@ They come back with \\<comint-mode-map>\\[comint-previous-input] in the next she
 
 (defconst kiai-shell-commands
   '("status" "task" "plan" "compare" "send" "start" "cancel" "rm" "adopt" "log" "diff"
-    "mem" "lesson" "auto" "journal" "review" "brain" "claims" "claim" "release" "ext" "call"
+    "mem" "lesson" "auto" "stats" "journal" "review" "brain" "claims" "claim" "release" "ext" "call"
     "watch" "wait" "up" "stop" "edit" "doctor" "version")
   "The `kiai' commands a line of the agent shell may begin with.
 All of them but `serve', which runs the kernel in the foreground, and

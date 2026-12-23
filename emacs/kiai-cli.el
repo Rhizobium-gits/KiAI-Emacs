@@ -42,6 +42,7 @@
 (declare-function kiai-kernel-load-config "kiai-kernel")
 (declare-function json-pretty-print-buffer "json")
 (declare-function kiai-shell-execute "kiai-shell")
+(autoload 'kiai-stats-text "kiai-stats")
 (defvar kiai-shell-prompt)
 
 (defconst kiai-cli--help "kiai — hand your issues to AI agents; get back merged work that another AI checked
@@ -57,6 +58,8 @@ USAGE
   kiai auto '#12,#15' [--wait]        the same, for those open issues and no other (I3: an issue
                                        of the project memory); the quotes keep # from your shell
   kiai auto list | auto log ID | auto stop ID
+  kiai stats [--json]                 what kiAI measured in this project: each agent's time and
+                                       tokens by role, how the runs went, how often plan B was kept
   kiai sh [-t]                        the agent shell, in this terminal (MS-Windows needs -t): one
                                        short line per action (@codex TEXT a task, >ID TEXT more for
                                        it, #12 an issue for the autopilot, ?TEXT your notes, ??TEXT
@@ -513,6 +516,14 @@ memory (i3 is read as I3).  Anything else, a goal in words, is nil."
               (if (kiai-cli--flag "wait")
                   (kiai-cli--wait-runs up (mapcar (lambda (r) (plist-get r :id)) runs))
                 (kiai-cli--out "`kiai auto list' shows how they go, `kiai auto log ID' what one did.")))))))
+      ("stats"
+       (let ((s (funcall call "stats")))
+         (if (kiai-cli--flag "json")
+             ;; What was read as false is written as false again.
+             (let ((pb (plist-get s :plan_b)))
+               (kiai-cli--out "%s" (kiai-json-write
+                                    (plist-put s :plan_b (plist-put pb :off (if (eq (plist-get pb :off) t) t :false))))))
+           (kiai-cli--out "%s" (kiai-stats-text s)))))
       ("journal"
        (if (equal (kiai-cli--arg 1) "list")
            (let ((es (funcall call "journal.list")))
