@@ -1035,6 +1035,11 @@ where its worktree starts)."
                :base_label base-label
                (and notes (list :note (string-join (nreverse notes) "\n"))))))))
 
+(defconst kiai-kernel-answer-roles '("judge" "picker" "resolver")
+  "Roles whose task holds everything they need: the changes are in it.
+They get a short prompt, with no project memory or working agreement,
+and the model on this computer answers them at once, with no tools.")
+
 (defun kiai-kernel--compose-prompt (id)
   "The first prompt of task ID.
 Role, task, upstream work, project memory and the working agreement."
@@ -1053,12 +1058,13 @@ Role, task, upstream work, project memory and the working agreement."
                 ("verifier" (kiai-team-role-text review-base))
                 ("judge" (kiai-autopilot-judge-role-text review-base))
                 ("picker" (kiai-autopilot-picker-role-text review-base))
+                ("resolver" (kiai-autopilot-resolver-role-text))
                 ("pr-reviewer" (kiai-review-role-text))
                 ("reviewer" (format "You are the reviewer. Review the changes in this worktree against commit `%s` (run `git diff %s`). Look for bugs, missing tests and divergence from the design. Write the review to `REVIEW.md` and record each real problem with `memory_add` (kind=issue). Do not rewrite the implementation." review-base review-base))
                 (_ "You are a developer on this project.")))
              (s (format "# kiAI task %s: %s\n\nYou are working inside kiAI, a development environment where a human and several AI agents (Claude, Codex, Gemini) share one project. Role: **%s**. %s\n\n## Your task\n%s\n"
                         id (plist-get tk :title) (plist-get tk :role) role-text (plist-get tk :prompt))))
-        (when deps
+        (when (and deps (not (member (plist-get tk :role) kiai-kernel-answer-roles)))
           (setq s (concat s "\n## Inputs from upstream tasks\n"))
           (dolist (d deps)
             (setq s (concat s (format "\n### %s — %s (%s), branch `%s`\n%s\n"
@@ -1071,11 +1077,15 @@ Role, task, upstream work, project memory and the working agreement."
           (setq s (concat s "\nTheir committed changes are already in your worktree.\n"))
           (unless (string-empty-p (plist-get tk :note))
             (setq s (concat s (format "Note: %s\n" (plist-get tk :note))))))
+        (if (member (plist-get tk :role) kiai-kernel-answer-roles)
+            ;; What it needs is in the task: the rest would only cost tokens.
+            (concat s (format "\n## Working agreement\n- Your working directory is a git worktree with the work in it: `%s`. Change no file there, and record nothing: kiAI acts on your answer.\n- Answer from what is above; read files or run commands only if something you need is missing.\n"
+                              (plist-get tk :worktree)))
         (concat s
                 (format "\n## Project memory (kiAI)\n%s\n" (kiai-kernel-memory-brief))
                 (format "\n## Claimed now\n%s\n" (kiai-team-claims-text))
                 (format "\n## Working agreement\n- Your working directory is an isolated git worktree: `%s`. Stay inside it. kiAI commits your changes when your turn ends; do not commit or push yourself.\n- The `kiai` MCP server is connected. Check `memory_search` before deciding something that may already be decided. Record design decisions with rationale (kind=decision), unresolved problems (kind=issue), experiment or benchmark results (kind=experiment) and investigation findings (kind=research) with `memory_add`.\n- If part of the work belongs to another specialist, create a follow-up task with `task_create`.\n- Do not start work that is claimed (above, and in `project_brief`): it is someone else's. Before taking on more than your task, `claim` it; `release` it if you drop it. Your claims end with your task.\n- The human works in Emacs. If a reusable command or hook would help this project, you may propose an Emacs Lisp extension with `extension_write`; the human reviews it in Emacs before it loads.\n- End with a short final report: what you did, how to verify it, and what remains.\n"
-                        (plist-get tk :worktree)))))))
+                        (plist-get tk :worktree))))))))
 
 (defun kiai-kernel-send (id text)
   "Send TEXT to the agent of task ID (reopening its session if needed)."
@@ -1963,7 +1973,7 @@ Call CALLBACK with nil, or with the error."
             (plist-get tk :agent) (plist-get tk :role)
             (if deps (concat " after " (string-join deps ",")) ""))))
 
-(defconst kiai-kernel-checker-roles '("verifier" "judge" "picker" "pr-reviewer")
+(defconst kiai-kernel-checker-roles '("verifier" "judge" "picker" "pr-reviewer" "resolver")
   "Roles that look at work and change nothing: no files and no records.")
 
 (defconst kiai-kernel-recording-tools '("memory_add" "memory_update" "task_create" "claim" "notify_human")

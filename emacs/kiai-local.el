@@ -50,6 +50,7 @@
 (defvar kiai-kernel--config)
 (defvar kiai-kernel--tasks)
 (defvar kiai-kernel-checker-roles)
+(defvar kiai-kernel-answer-roles)
 (declare-function kiai-kernel--str "kiai-kernel")
 (declare-function kiai-kernel--num "kiai-kernel")
 (declare-function kiai-kernel--tail "kiai-kernel")
@@ -532,7 +533,16 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
              (cond ((and err (kiai-local--tests-instead-p task))
                     (kiai-local--tests-instead conn sid s err done))
                    (err (funcall done nil err))
+                   ((kiai-local--answer-only-p task)
+                    ;; Everything it needs is in the prompt: one answer, no tools.
+                    (plist-put s :wrapping t)
+                    (kiai-local--ask conn sid s task (kiai-local-settings) done))
                    (t (kiai-local--step conn sid s task done))))))))))
+
+(defun kiai-local--answer-only-p (task)
+  "Non-nil if TASK is to be answered at once, with no tools.
+See `kiai-kernel-answer-roles'."
+  (member (plist-get (kiai-kernel--task task) :role) kiai-kernel-answer-roles))
 
 (defun kiai-local--tests-instead-p (task)
   "Non-nil if TASK checks work and the project has a test command.

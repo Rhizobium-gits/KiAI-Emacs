@@ -39,8 +39,10 @@ read one with `brain_read`, by the name of an Obsidian link.
 "claim-check" makes it `claim` work before it writes; a verifier (the
 role kiAI gives it) tries `ls -la`, runs `echo tests-ok` and answers
 "VERDICT: FAIL".  "auto-check" plays an autopilot run: it writes
-hello.txt, and again when told of problems; its verifier passes it only
-once it says "fixed", and its judge says merge only once it says "judged".
+hello.txt, and again when told of problems; its verifier takes two seconds,
+and passes it only once it says "fixed"; its judge says merge only once
+it says "judged".  A judge asked for its answer with no tools judges the
+changes in its task.
 A pull request titled "long-review" gets a review of 450 points.
 "wander-check" writes hello.txt and leaves __pycache__/hello.pyc behind;
 its verifier tries `memory_update`, then looks things up by turns without
@@ -54,17 +56,22 @@ answers with a plan, and with its verdict only when asked again.
 "ramble-check" runs on until the request's max_tokens cuts it off, and
 answers "Done: in short." when asked to answer; "runaway-check" runs on
 every time.  Without max_tokens they answer "No limit was sent.".
-"remix-check" writes hello.txt, and "hello, fixed" when told of problems;
-a remix of it (its task says "This is a remix") writes "hello, remixed";
+"remix-check" writes hello.txt, and "hello, fixed" when told of problems,
+after four seconds; a remix of it (its task says "This is a remix")
+writes "hello, remixed";
 its verifier passes hello.txt once it says "fixed" or "remixed"; the
 agent that compares two attempts (role picker) picks B; its judge says
 merge.
 "remix-answer-check" is a remix-check whose implementer answers the
-problems without changing anything; its verifier passes the work once
-it is told that answer.
+problems without changing anything; its verifier takes four seconds, and
+passes the work once it is told that answer.
 "behind-check" writes hello.txt, and when told of conflicts, a version
-with the lines from main; its verifier and its judge take a second, and
-pass it when hello.txt has no conflict markers.
+with the lines from main; its verifier takes a second, and passes it
+when hello.txt has no conflict markers; the model asked to resolve the
+conflicts (role resolver) only talks about them.  "resolve-check" is the
+same, but its resolver keeps the lines of both sides of each conflict.
+"redtest-check" first writes hi.txt, which the test command does not
+read, and hello.txt when told that the tests fail.
 "dispute-check" writes hello.txt; its verifier fails it, until it is told
 that the implementer answered without changing anything; the implementer
 answers the problems without changing anything; its judge says merge.
@@ -79,6 +86,7 @@ The last request body is kept in FAKE_LLAMA_LOG, if that is set.
 
 import json
 import os
+import re
 import sys
 import time
 
@@ -156,6 +164,28 @@ def answer(messages, choice="auto"):
         home = os.path.expanduser("~")
         return text_answer(f"REVIEW: CHANGES SUGGESTED\n- hello.txt:1 says only \"{last['content'].strip()[-6:].strip()}\"; "
                            f"say who it greets.\nChecked in {home}/.kiai/workspaces/x/worktrees/t1.")
+    if "Role: **resolver**" in first:
+        if "resolve-check" in first:
+            return text_answer(both_sides(first))
+        return text_answer("Both sides added a line to hello.txt: keep both.")
+    if "Role: **judge**" in first:
+        if choice != "none" and last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        if any(k in first for k in ("dispute-check", "remix-check", "remix-answer-check", "behind-check",
+                                    "resolve-check", "redtest-check")):
+            return text_answer("MERGE: YES\nIt does what the issue asks.")
+        # With no tools it judges the changes in its task.
+        seen = first if choice == "none" else last["content"]
+        if "+hello, fixed, judged" in seen or (choice != "none" and "judged" in seen):
+            return text_answer("MERGE: YES\nIt does what the issue asks.")
+        return text_answer("MERGE: NO\nhello.txt does not say it was judged.")
+    if "redtest-check" in first and "Role: **verifier**" in first:
+        if last["role"] == "user":
+            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        return text_answer("VERDICT: PASS\nhello.txt is there.")
+    if "redtest-check" in first and last["role"] == "user":
+        path = "hello.txt" if "so that the tests pass" in last["content"] else "hi.txt"
+        return tool_call("write_file", json.dumps({"path": path, "content": "hello\n"}), len(messages))
     if "dispute-check" in first and "Role: **verifier**" in first:
         if last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
@@ -178,14 +208,14 @@ def answer(messages, choice="auto"):
     if "wander-check" in first and tools_done == 1:
         return tool_call("write_file", json.dumps({"path": "__pycache__/hello.pyc", "content": "built\n"}),
                          len(messages))
-    if "behind-check" in first and ("Role: **verifier**" in first or "Role: **judge**" in first):
+    if ("behind-check" in first or "resolve-check" in first) and "Role: **verifier**" in first:
         if last["role"] == "user":
             time.sleep(1.5)
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
         ok = "<<<<<<<" not in last["content"]
-        if "Role: **judge**" in first:
-            return text_answer("MERGE: YES\nhello.txt is right." if ok else "MERGE: NO\nConflict markers.")
         return text_answer("VERDICT: PASS\nNo conflict markers." if ok else "VERDICT: FAIL\nConflict markers.")
+    if "resolve-check" in first and last["role"] == "user":
+        return tool_call("write_file", json.dumps({"path": "hello.txt", "content": "hello\n"}), len(messages))
     if "behind-check" in first and last["role"] == "user":
         content = "hello\nhi from main\nbye from main\n" if "conflicts with yours" in last["content"] else "hello\n"
         return tool_call("write_file", json.dumps({"path": "hello.txt", "content": content}), len(messages))
@@ -194,6 +224,7 @@ def answer(messages, choice="auto"):
     if "remix-answer-check" in first and "Role: **verifier**" in first:
         if last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        time.sleep(4)
         good = "without changing anything" in first or "remixed" in last["content"]
         return text_answer("VERDICT: PASS\nhello.txt is right." if good else "VERDICT: FAIL\nhello.txt says too little.")
     if "remix-answer-check" in first and last["role"] == "user" and "Role: **judge**" not in first:
@@ -212,19 +243,15 @@ def answer(messages, choice="auto"):
         if "This is a remix" in first:
             content = "hello, remixed\n"
         elif "found problems" in last["content"]:
+            time.sleep(4)
             content = "hello, fixed\n"
         else:
             content = "hello\n"
         return tool_call("write_file", json.dumps({"path": "hello.txt", "content": content}), len(messages))
-    if "Role: **judge**" in first:
-        if last["role"] == "user":
-            return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
-        if "judged" in last["content"] or any(k in first for k in ("dispute-check", "remix-check", "remix-answer-check")):
-            return text_answer("MERGE: YES\nIt does what the issue asks.")
-        return text_answer("MERGE: NO\nhello.txt does not say it was judged.")
     if "auto-check" in first and "Role: **verifier**" in first:
         if last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))
+        time.sleep(2)
         verdict = "VERDICT: PASS\nhello.txt is fixed." if "fixed" in last["content"] else "VERDICT: FAIL\nhello.txt is not fixed yet."
         return text_answer(verdict)
     if "auto-check" in first and last["role"] == "user":
@@ -287,6 +314,16 @@ def answer(messages, choice="auto"):
     else:
         name, args = "write_file", json.dumps({"path": "hello.txt", "content": "hello from the local model\n"})
     return tool_call(name, args, len(messages))
+
+
+def both_sides(prompt):
+    """A resolver's answer to PROMPT: each conflict keeps the lines of both sides."""
+    out = []
+    for n, block in re.findall(r"## Conflict (\d+), in [^\n]*\n.*?The conflict:\n```\n(.*?)```", prompt, re.S):
+        lines = [l for l in block.splitlines(True)
+                 if not l.startswith(("<<<<<<<", "=======", ">>>>>>>", "|||||||"))]
+        out.append(f"=== RESOLVED {n}\n{''.join(lines)}=== END")
+    return "\n\n".join(out)
 
 
 def text_answer(text):

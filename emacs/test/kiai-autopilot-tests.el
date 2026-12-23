@@ -63,8 +63,10 @@
   (should-not (kiai-autopilot-decision "Looks good.")))
 
 (ert-deftest kiai-autopilot-picks-who-works ()
-  "Implementing goes to the agent :roles names, checking and judging to
-the model on this computer; busy, full and checked agents give way."
+  "Implementing goes to the agent :roles names, checking to an agent in
+the cloud, judging to the model on this computer; busy, full and checked
+agents give way.  Plan B, the remix, goes to the model on this computer
+from the first round, when it has room, and to the cloud from round 2."
   (let* ((home (make-temp-file "kiai-at-home-" t))
          (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
          (kiai-language 'en)
@@ -79,29 +81,45 @@ the model on this computer; busy, full and checked agents give way."
     (with-temp-file (expand-file-name "m.gguf" home))
     (should (equal (car (kiai-autopilot-pick "implement")) "cloud"))
     (should (string-search "named in :roles" (cdr (kiai-autopilot-pick "implement"))))
-    ;; Checking: a model on this computer, and not the one whose work it is.
-    (should (equal (car (kiai-autopilot-pick "check")) "local"))
-    (should (string-search "runs on this computer" (cdr (kiai-autopilot-pick "check"))))
-    (should (equal (car (kiai-autopilot-pick "check" "local")) "checker"))
+    ;; Checking: an agent in the cloud, and not the one whose work it is.
+    (should (equal (car (kiai-autopilot-pick "check")) "cloud"))
+    (should (kiai-autopilot--local-p (car (kiai-autopilot-pick "check" "cloud"))))
+    ;; Judging: a model on this computer, and not the one whose work it is.
+    (should (equal (car (kiai-autopilot-pick "judge")) "local"))
+    (should (string-search "runs on this computer" (cdr (kiai-autopilot-pick "judge"))))
+    (should (equal (car (kiai-autopilot-pick "judge" "local")) "checker"))
+    ;; Plan B: the model on this computer at once, the cloud from round 2.
+    (should (kiai-autopilot--local-p (kiai-autopilot-rival "cloud" 1)))
+    (should-not (kiai-autopilot-rival "local" 1))
+    (should (equal (kiai-autopilot-rival "local" 2) "cloud"))
+    (let ((kiai-kernel--tasks (list (list :id "t0" :agent "local" :status "running"))))
+      ;; One slot of the two is kept for answers.
+      (should (equal (kiai-autopilot-rival "cloud" 1) "checker"))
+      (let ((kiai-kernel--tasks (cons (list :id "t9" :agent "checker" :status "running") kiai-kernel--tasks)))
+        (should-not (kiai-autopilot-rival "cloud" 1))))
+    (let ((kiai-kernel--config (plist-put (copy-sequence kiai-kernel--config) :auto '(:remix "off"))))
+      (should-not (kiai-autopilot-rival "cloud" 5)))
     ;; Busy agents give way; a full model on this computer is passed over.
     (setq kiai-kernel--tasks (list (list :id "t1" :agent "cloud" :status "running")
                                    (list :id "t2" :agent "local" :status "running")
                                    (list :id "t3" :agent "local" :status "queued")))
     (should (equal (car (kiai-autopilot-pick "implement")) "cloud"))
-    (should (equal (car (kiai-autopilot-pick "check")) "checker"))
+    (should (equal (car (kiai-autopilot-pick "check")) "cloud"))
     (should (equal (car (kiai-autopilot-pick "judge" "checker")) "cloud"))
     (setq kiai-kernel--tasks (append kiai-kernel--tasks (list (list :id "t4" :agent "cloud" :status "running")
                                                               (list :id "t5" :agent "cloud" :status "running"))))
     (should (equal (car (kiai-autopilot-pick "implement")) "checker"))
     (should (string-search "cloud is busy" (cdr (kiai-autopilot-pick "implement"))))
+    (should (equal (car (kiai-autopilot-pick "check")) "checker"))
     (let ((kiai-kernel--config (plist-put (copy-sequence kiai-kernel--config) :auto '(:agents ("nobody")))))
       (should-not (kiai-autopilot-pick "check")))))
 
 (ert-deftest kiai-autopilot-runs-a-goal-to-a-merge ()
-  "One goal: issue, work, a failed check that becomes an issue, a fix, a
-passed check, one commit on feature/1-..., a pull request, a judge who
-says no (an issue, a fix, a check, a second commit), a judge who says
-yes, and a squash merge that deletes the branch."
+  "One goal: issue, work and tests; a check and a judge side by side, the
+judge saying no first and the check failing next, which together become
+one issue; a fix; the tests; a check that passes and a judge that says
+yes; one commit on feature/1-...; a pull request with both reviews; a
+squash merge that deletes the branch."
   (let* ((repo (kiai-autopilot-test--repo))
          (origin (make-temp-file "kiai-at-origin-" t))
          (home (make-temp-file "kiai-at-home-" t))
@@ -144,32 +162,44 @@ yes, and a squash merge that deletes the branch."
                   (seq-doseq (e (plist-get run :log)) (message "run log: %s" (plist-get e :text))))
                 (should (equal (plist-get run :status) "done"))
                 (should (equal (plist-get run :issue) "#1"))
-                (should (equal (append (plist-get run :issues) nil) '("#2" "#4")))
+                (should (equal (append (plist-get run :issues) nil) '("#2")))
                 (should (= (plist-get run :pr_number) 3))
                 (should (equal (plist-get run :branch) "feature/1-auto-check-add-hello"))
-                (should (= (length (plist-get run :checks)) 3))
-                ;; Who worked: the implementer, and another agent for checks and the judge.
+                (should (= (length (plist-get run :checks)) 2))
+                (should (member "The judge said do not merge; waiting for the check"
+                                (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log))))
+                ;; Who worked: the implementer, and another agent for the
+                ;; checks and the judges, each judge beside a check.
                 (let ((tasks (plist-get (kiai-rpc socket "state") :tasks)))
                   (should (equal (mapcar (lambda (x) (list (plist-get x :role) (plist-get x :agent))) tasks)
-                                 '(("implementer" "local") ("verifier" "checker") ("verifier" "checker")
-                                   ("judge" "checker") ("verifier" "checker") ("judge" "checker")))))
-                ;; GitHub: two issues, a pull request that closes both, a review
-                ;; for each check and judgment once it is open, a squash merge.
+                                 '(("implementer" "local") ("verifier" "checker") ("judge" "checker")
+                                   ("verifier" "checker") ("judge" "checker"))))
+                  ;; The judge is given the changes and kiAI's run of the tests.
+                  (let ((judge (plist-get (seq-elt tasks 4) :prompt)))
+                    (should (string-search "+hello, fixed, judged" judge))
+                    (should (string-search "kiAI ran the project's tests (`cat hello.txt`) on it: they pass." judge)))
+                  ;; The check is told the tests passed.
+                  (should (string-search "they pass. You need not run them again"
+                                         (plist-get (seq-elt tasks 3) :prompt))))
+                ;; GitHub: two issues, a pull request that closes both, the
+                ;; reviews of the check and the judge that let it through, a
+                ;; squash merge.
                 (setq calls (with-temp-buffer
                               (insert-file-contents gh-log)
                               (mapcar #'kiai-json-read (split-string (buffer-string) "\n" t))))
                 (should (equal (mapcar (lambda (c) (string-join (seq-take (append (plist-get c :args) nil) 2) " ")) calls)
-                               '("issue create" "issue create" "pr create" "pr review" "pr review" "issue create"
-                                 "pr review" "pr edit" "pr review" "api -X")))
+                               '("issue create" "issue create" "pr create" "pr review" "pr review" "api -X")))
+                ;; The second issue holds what the check found and what the judge said.
+                (let ((issue (plist-get (nth 1 calls) :body)))
+                  (should (string-search "hello.txt is not fixed yet" issue))
+                  (should (string-search "also said not to merge it" issue))
+                  (should (string-search "hello.txt does not say it was judged" issue)))
                 (let ((pr (nth 2 calls)))
                   (should (member "feat: auto-check: add hello" (append (plist-get pr :args) nil)))
                   (dolist (s '("## Summary" "## How to test" "cat hello.txt" "Closes #1" "Closes #2"
                                "posted below, as reviews"))
                     (should (string-search s (plist-get pr :body)))))
-                ;; The reviews: the check that let it ship, the judge's no, the
-                ;; check of the fix, the judge's yes; on pull request 3, as comments.
-                (cl-loop for (i heading) in '((3 "### Check: passed\n") (4 "### Judge: do not merge\n")
-                                              (6 "### Check: passed\n") (8 "### Judge: merge\n"))
+                (cl-loop for (i heading) in '((3 "### Check: passed\n") (4 "### Judge: merge\n"))
                          for c = (nth i calls)
                          do (should (equal (seq-take (append (plist-get c :args) nil) 4) '("pr" "review" "3" "--comment")))
                          do (should (string-prefix-p heading (plist-get c :body)))
@@ -177,25 +207,19 @@ yes, and a squash merge that deletes the branch."
                 ;; Nothing posted names this computer's home folder.
                 (dolist (c calls)
                   (should-not (string-search (expand-file-name "~") (or (plist-get c :body) ""))))
-                ;; The description gained the issue the judge's no became.
-                (should (string-search "Closes #4" (plist-get (nth 7 calls) :body)))
-                (let ((merge (append (plist-get (nth 9 calls) :args) nil)))
+                (let ((merge (append (plist-get (nth 5 calls) :args) nil)))
                   (should (member "repos/{owner}/{repo}/pulls/3/merge" merge))
                   (should (member "merge_method=squash" merge))
                   (should (member "commit_title=feat: auto-check: add hello (#3)" merge))
                   (should (cl-some (lambda (a) (and (string-prefix-p "commit_message=" a)
-                                                    (string-search "Closes #1\nCloses #2\nCloses #4" a)))
+                                                    (string-search "Closes #1\nCloses #2" a)))
                                    merge)))
-                ;; The commit on the pushed branch, and the branch gone afterwards.
-                ;; Two commits on the branch: the work (the check's problems were
-                ;; fixed before it was shipped), then the fix for the judge.
+                ;; One commit on the pushed branch, on main; the branch gone afterwards.
                 (let ((c (plist-get run :commit)))
-                  (should (string-prefix-p "fix: address the problems in #4\n"
-                                           (kiai-kernel--out (kiai-kernel--git origin "log" "-1" "--format=%B" c))))
-                  (let ((first (kiai-kernel--out (kiai-kernel--git origin "log" "-1" "--format=%B" (concat c "^")))))
+                  (let ((first (kiai-kernel--out (kiai-kernel--git origin "log" "-1" "--format=%B" c))))
                     (should (string-prefix-p "feat: auto-check: add hello\n" first))
                     (should (string-search "Closes #1\nCloses #2" first)))
-                  (should (equal (kiai-kernel--out (kiai-kernel--git origin "rev-parse" (concat c "^^")))
+                  (should (equal (kiai-kernel--out (kiai-kernel--git origin "rev-parse" (concat c "^")))
                                  (kiai-kernel--out (kiai-kernel--git repo "rev-parse" "main")))))
                 (should (string-empty-p (kiai-kernel--out (kiai-kernel--git origin "branch" "--list" "feature/*"))))
                 (should-not (file-exists-p (expand-file-name (concat "auto/" id) (kiai-run-directory repo))))
@@ -267,8 +291,9 @@ autopilot records the problems."
 
 (ert-deftest kiai-autopilot-remixes-work-that-fails ()
   "A check fails the work; another agent gets a copy of it and fixes the
-copy while the implementer fixes its own; both pass; an agent compares
-them and picks the remix, which is merged into main."
+copy while the implementer fixes its own, which takes longer; the copy
+passes its check first, so it is kept, the implementer stops, and the
+copy is judged and merged into main."
   (let* ((repo (kiai-autopilot-test--repo))
          (home (make-temp-file "kiai-at-home-" t))
          (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
@@ -303,17 +328,21 @@ them and picks the remix, which is merged into main."
                     (dolist (l log) (message "run log: %s" l)))
                   (should (equal (plist-get run :status) "done"))
                   (should (cl-some (lambda (l) (string-prefix-p "Remix: rival fixes a copy of the work of local" l)) log))
-                  (should (cl-some (lambda (l) (string-prefix-p "Both attempts passed the check; comparing them" l)) log))
-                  (should (cl-some (lambda (l) (string-prefix-p "Keeping the work of rival" l)) log))
+                  (should (cl-some (lambda (l) (and (string-prefix-p "Keeping the work of rival" l)
+                                                    (string-suffix-p "it passed the check first" l)))
+                                   log))
+                  (should-not (cl-some (lambda (l) (string-prefix-p "Both attempts passed" l)) log))
                   (should (string-prefix-p "Merged into main" (car (last log)))))
                 (let* ((tasks (append (plist-get (kiai-rpc socket "state") :tasks) nil))
                        (first (seq-find (lambda (x) (equal (plist-get x :agent) "local")) tasks))
                        (remix (kiai-rpc socket "task.get" (list :id (plist-get run :remix)))))
-                  ;; The work, a check, the remix, a check of each, the pick, the judge.
+                  ;; The work, its check and judge; the remix, its check; the judge of the remix.
                   (should (equal (mapcar (lambda (x) (plist-get x :role)) tasks)
-                                 '("implementer" "verifier" "implementer" "verifier" "verifier" "picker" "judge")))
-                  (should (equal (plist-get (nth 2 tasks) :agent) "rival"))
-                  ;; No agent checks its own work, and the remixer does not compare.
+                                 '("implementer" "verifier" "judge" "implementer" "verifier" "judge")))
+                  (should (equal (plist-get (nth 3 tasks) :agent) "rival"))
+                  ;; The implementer that lost the race was stopped.
+                  (should (equal (plist-get first :status) "stopped"))
+                  ;; No agent checks its own work, and the remixer does not judge it.
                   (dolist (x tasks)
                     (when (equal (plist-get x :role) "verifier")
                       (should-not (equal (plist-get x :agent)
@@ -324,6 +353,7 @@ them and picks the remix, which is merged into main."
                   (should (equal (plist-get remix :base) (plist-get first :base)))
                   (should (equal (plist-get run :task) (plist-get remix :id)))
                   (should (string-search "This is a remix" (plist-get remix :prompt)))
+                  (should (string-search "First see for yourself whether each problem is real" (plist-get remix :prompt)))
                   ;; Its check is given the issue, not what the check before found.
                   (let ((ck (seq-find (lambda (x) (and (equal (plist-get x :role) "verifier")
                                                        (equal (plist-get x :parent) (plist-get remix :id))))
@@ -382,11 +412,12 @@ passes it; then the two attempts are compared."
       (delete-process server))))
 
 (ert-deftest kiai-autopilot-catches-up-with-work-merged-meanwhile ()
-  "Other work reaches main twice while a run works: during its check, so
-that its work conflicts when it is committed, and during its judgment,
-so that it conflicts when it is merged.  Each time kiAI merges main into
-the work, the implementer resolves the conflict, and the work goes round
-again; the person's checkout is never left half merged."
+  "Other work reaches main twice while a run works: during its check, and
+during the check of the merge that follows, so that each time its work
+conflicts when it is committed.  Each time kiAI merges main into the
+work; the model on this computer cannot resolve the conflict, so the
+implementer does; the merge is tested and checked, and not judged again.
+The person's checkout is never left half merged."
   (let* ((repo (kiai-autopilot-test--repo))
          (home (make-temp-file "kiai-at-home-" t))
          (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
@@ -419,9 +450,9 @@ again; the person's checkout is never left half merged."
                      run moved)
                 (with-timeout (90 (error "run %s stopped at %s" id (plist-get (funcall get id) :step)))
                   (while (member (plist-get (setq run (funcall get id)) :status) '("running"))
-                    (pcase (list (plist-get run :step) moved)
-                      ('("check" nil) (funcall to-main "hi from main\n") (setq moved 1))
-                      ('("judging" 1) (funcall to-main "hi from main\nbye from main, changed\n") (setq moved 2)))
+                    (pcase (list (plist-get run :step) moved (plist-get run :behind))
+                      ('("check" nil 0) (funcall to-main "hi from main\n") (setq moved 1))
+                      ('("check" 1 1) (funcall to-main "hi from main\nbye from main, changed\n") (setq moved 2)))
                     (sleep-for 0.05)))
                 (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log))))
                   (unless (equal (plist-get run :status) "done")
@@ -429,8 +460,13 @@ again; the person's checkout is never left half merged."
                   (should (equal (plist-get run :status) "done"))
                   (should (= 2 (cl-count "The work conflicts with main, which moved on; local resolves it (hello.txt)"
                                          log :test #'equal)))
+                  (should (= 2 (cl-count-if (lambda (l) (string-suffix-p "could not resolve the conflicts" l)) log)))
                   (should (string-prefix-p "Merged into main" (car (last log)))))
                 (should (= moved 2))
+                ;; One judgment: what came after was checked, not judged again.
+                (should (= 1 (cl-count "judge" (mapcar (lambda (x) (plist-get x :role))
+                                                       (plist-get (kiai-rpc socket "state") :tasks))
+                                       :test #'equal)))
                 (should (= (plist-get run :behind) 2))
                 ;; After each catch-up, the check is of the merge, by the
                 ;; agent whose check passed the work.
@@ -452,6 +488,104 @@ again; the person's checkout is never left half merged."
             (kiai-rpc socket "shutdown")
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
+
+(defun kiai-autopilot-test--run (goal auto during check)
+  "Run GOAL to its end with :auto AUTO, in a new repository.
+DURING is called with the run, and the function that moves main on,
+while it runs; CHECK with the run, the kernel's socket and the
+repository, after it ends."
+  (let* ((repo (kiai-autopilot-test--repo))
+         (home (make-temp-file "kiai-at-home-" t))
+         (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
+         (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
+         (server nil))
+    (unless (and (executable-find "python3") (file-exists-p fake))
+      (ert-skip "python3 is needed for scripts/fake-llama.py"))
+    (setq server (kiai-test-fake-llama fake))
+    (with-temp-file (expand-file-name "m.gguf" home))
+    (make-directory (expand-file-name ".kiai" repo))
+    (with-temp-file (expand-file-name ".git/info/exclude" repo) (insert ".kiai/\n"))
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert (format "(:test \"cat hello.txt\"
+ :roles (:implementer \"local\")
+ :auto %S
+ :local (:port %d :model %S :server \"python3\" :idle 1)
+ :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
+                      auto (process-get server :port) (expand-file-name "m.gguf" home))))
+    (unwind-protect
+        (let* ((socket (cdr (kiai-ensure-kernel repo)))
+               (get (lambda (id) (seq-find (lambda (r) (equal (plist-get r :id) id))
+                                           (kiai-rpc socket "auto.list"))))
+               (to-main (lambda (text)
+                          (with-temp-file (expand-file-name "hello.txt" repo) (insert text))
+                          (kiai-kernel--git repo "add" "hello.txt")
+                          (kiai-kernel--git repo "commit" "-qm" "main moves on"))))
+          (unwind-protect
+              (let ((id (plist-get (kiai-rpc socket "auto.start" (list :goal goal)) :id))
+                    run)
+                (with-timeout (90 (error "run %s stopped at %s" id (plist-get (funcall get id) :step)))
+                  (while (member (plist-get (setq run (funcall get id)) :status) '("running"))
+                    (when during (funcall during run to-main))
+                    (sleep-for 0.05)))
+                (unless (equal (plist-get run :status) "done")
+                  (seq-doseq (e (plist-get run :log)) (message "run log: %s" (plist-get e :text))))
+                (funcall check run socket repo))
+            (kiai-rpc socket "shutdown")
+            (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
+      (delete-process server))))
+
+(ert-deftest kiai-autopilot-the-local-model-resolves-conflicts ()
+  "Other work reaches main during the check, and conflicts with the run's
+work.  The model on this computer resolves the conflict in one answer;
+kiAI writes it into the file, runs the tests, commits the merge and has
+it checked; the implementer is not asked, and the work is not judged
+again."
+  (let (moved)
+    (kiai-autopilot-test--run
+     "resolve-check: add hello" '(:agents ("local" "checker") :remix "off")
+     (lambda (run to-main)
+       (when (and (not moved) (equal (plist-get run :step) "check"))
+         (funcall to-main "hi from main\n")
+         (setq moved t)))
+     (lambda (run socket repo)
+       (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log)))
+             (tasks (append (plist-get (kiai-rpc socket "state") :tasks) nil)))
+         (should (equal (plist-get run :status) "done"))
+         (should moved)
+         (should (cl-some (lambda (l) (string-match-p "\\`The work conflicts with main, which moved on; [a-z]+, on this computer, resolves it (hello\\.txt)\\'" l)) log))
+         (should (cl-some (lambda (l) (string-match-p "\\`[a-z]+ resolved the conflicts in hello\\.txt\\'" l)) log))
+         (should-not (member "The work conflicts with main, which moved on; local resolves it (hello.txt)" log))
+         (should (string-prefix-p "Merged into main" (car (last log))))
+         ;; The implementer worked once; one resolver, one judge, two checks.
+         (should (= 1 (plist-get (seq-find (lambda (x) (equal (plist-get x :role) "implementer")) tasks) :turns)))
+         (should (equal (mapcar (lambda (x) (plist-get x :role)) tasks)
+                        '("implementer" "verifier" "judge" "resolver" "verifier")))
+         (let ((resolver (nth 3 tasks)))
+           (should (string-search "## Conflict 1, in hello.txt" (plist-get resolver :prompt)))
+           (should (string-search (format "%s resolved the conflicts in hello.txt" (plist-get resolver :agent))
+                                  (plist-get (nth 4 tasks) :prompt))))
+         (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello\nhi from main"))
+         (should (string-empty-p (kiai-kernel--out (kiai-kernel--git repo "status" "--porcelain")))))))))
+
+(ert-deftest kiai-autopilot-runs-the-tests-before-a-check ()
+  "The implementer's first work fails the project's tests: kiAI sends it
+straight back, with what the tests said, without a check and without an
+issue; the fix passes them, is checked and judged, and merged."
+  (kiai-autopilot-test--run
+   "redtest-check: add hello" '(:agents ("local" "checker"))
+   nil
+   (lambda (run socket repo)
+     (let ((log (mapcar (lambda (e) (plist-get e :text)) (plist-get run :log)))
+           (tasks (append (plist-get (kiai-rpc socket "state") :tasks) nil)))
+       (should (equal (plist-get run :status) "done"))
+       (should (member "The tests failed; fixing, round 1" log))
+       (should (= 1 (plist-get run :round)))
+       (should (equal (append (plist-get run :issues) nil) nil))
+       (should (equal (mapcar (lambda (x) (plist-get x :role)) tasks) '("implementer" "verifier" "judge")))
+       ;; The only issue is the goal's.
+       (should (equal (mapcar (lambda (r) (plist-get r :id)) (kiai-rpc socket "memory.list" (list :kind "issue")))
+                      '("I1")))
+       (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello"))))))
 
 (provide 'kiai-autopilot-tests)
 ;;; kiai-autopilot-tests.el ends here

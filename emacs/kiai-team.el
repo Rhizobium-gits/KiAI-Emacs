@@ -201,6 +201,8 @@ A claim made by a task ends with the task; this is where it is dropped."
                (member (plist-get tk :role) kiai-team--checked-roles)
                (> (kiai-kernel--num (plist-get tk :diffstat) :files) 0)
                (not (equal (plist-get tk :agent) agent))
+               ;; The autopilot checks its own work, after running the tests.
+               (not (run-hook-with-args-until-success 'kiai-team-own-check-functions id))
                ;; Once per state of the work: a later turn that changes
                ;; it is checked again.
                (not (cl-some (lambda (x) (and (equal (plist-get x :role) "verifier")
@@ -232,9 +234,10 @@ is what the work was asked to do, in place of the task's own prompt."
           base base))
 
 (defvar kiai-team-own-check-functions nil
-  "Functions of a task id; non-nil if they record what its checks find.
-When none does, a check that fails is recorded as an issue in the
-project memory.")
+  "Functions of a task id; non-nil if they check its work themselves.
+They start its checks and record what the checks find.  When none
+does, the work is checked when it is done (`:verify'), and a check that
+fails is recorded as an issue in the project memory.")
 
 (defun kiai-team-verdict (text)
   "\"pass\" or \"fail\" from the report TEXT of a check, or nil."

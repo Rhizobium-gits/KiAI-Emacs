@@ -91,22 +91,8 @@
   "How many characters of a pull request's diff its reviewer is shown.
 The changes to the files past it are named, for the reviewer to read.")
 
-(defun kiai-review--diff (dir since head limit)
-  "Return the diff in DIR from SINCE to HEAD: whole files, LIMIT characters.
-That is (TEXT . LEFT): the diff of the files that fit, and the names of
-the files left out."
-  (let ((shown "") (left nil))
-    ;; The prefixes are given, so that diff.noprefix cannot hide the names.
-    (dolist (part (split-string (kiai-autopilot--git-out dir "diff" "--src-prefix=a/" "--dst-prefix=b/" since head)
-                                "^diff --git " t))
-      (let* ((first (car (split-string part "\n")))
-             ;; git quotes a path with spaces in it: "b/x y".
-             (file (and (string-match " \"?b/\\(.*?\\)\"?\\'" first) (match-string 1 first)))
-             (text (concat "diff --git " part)))
-        (if (and (not left) (<= (+ (length shown) (length text)) limit))
-            (setq shown (concat shown text))
-          (push (or file "?") left))))
-    (cons (string-trim-right shown) (nreverse left))))
+(defalias 'kiai-review--diff #'kiai-autopilot-diff
+  "Return the diff in DIR from SINCE to HEAD: whole files, LIMIT characters.")
 
 (defun kiai-review-verdict (text)
   "Return the verdict of the review TEXT, or nil.
@@ -180,23 +166,8 @@ as kiAI saw them, not as the reviewer said."
   (let ((test (kiai-kernel--str kiai-kernel--config :test)))
     (if (or (string-empty-p test) (not (file-directory-p (or dir ""))))
         (funcall callback (kiai-t "No test command is set (`:test` in .kiai/config.eld), so kiAI ran no tests."))
-      (let ((t0 (float-time))
-            (buf (generate-new-buffer " *kiai-review-test*"))
-            (default-directory (file-name-as-directory dir)))
-        (make-process
-         :name "kiai-review-test" :buffer buf :command (kiai-shell-args test t)
-         :connection-type 'pipe :noquery t
-         :sentinel (lambda (p _e)
-                     (unless (process-live-p p)
-                       (let ((code (process-exit-status p))
-                             (secs (- (float-time) t0))
-                             (out (with-current-buffer buf (buffer-string))))
-                         (kill-buffer buf)
-                         (funcall callback
-                                  (if (eq code 0)
-                                      (kiai-t "Tests run by kiAI (`%s`): passed in %.1f s." test secs)
-                                    (concat (kiai-t "Tests run by kiAI (`%s`): failed (exit %d) in %.1f s." test code secs)
-                                            "\n\n```\n" (kiai-kernel--tail (string-trim out) 1500) "\n```")))))))))))
+      (kiai-autopilot-run-tests dir (lambda (code out secs)
+                                      (funcall callback (kiai-autopilot-tests-text test code out secs)))))))
 
 (defun kiai-review-task-ended (id)
   "If task ID reviewed a pull request, post what it found there.
