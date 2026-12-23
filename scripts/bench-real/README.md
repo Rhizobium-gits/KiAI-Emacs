@@ -250,6 +250,13 @@ and the names of each identifier.
   - In `ALTER TABLE..... ;`, at the end of a test of two `CREATE
     FUNCTION`, the parent name of `TABLE.....` is `.` instead of
     `TABLE` in one tree of VS Code.
+  Three more runs of the kiAI side were made after those twelve (runs
+  13, 14 and 15 of the main README, under "After the comparison: three
+  more runs of kiAI"), with implementers told to change only what the
+  issue asks for. No input is counted here in any of the three: 0, 0
+  and 0, against 4, 4 and 2 in the kiAI side of runs 10, 11 and 12.
+  That includes the two `REPEAT` inputs above, which these trees split
+  as the base does. The VS Code side was not run again.
 - **New crash:** the side raises an exception or hangs (5 s) where the
   oracle does not.
 - **Other:** the oracle changed the result, and the side's differs from

@@ -94,6 +94,14 @@ section of the README, &quot;Against VS Code, on 7 real issues&quot;, gives what
 was measured, and &quot;What is new&quot; now begins with it.  [#105]
 
 +++
+*** The README gives three more runs of kiAI on the 7 real issues.
+&quot;After the comparison: three more runs of kiAI&quot; sets runs 13, 14 and
+15, with implementers told to change only what the issue asks for,
+beside the kiAI side of runs 10, 11 and 12.  VS Code was not run
+again.  A section, &quot;What kiAI measured&quot;, shows 'kiai stats' and says
+what the autopilot takes from the record.  [#115]
+
++++
 *** The README begins with who kiAI is for, and what it gives back.
 Three lines: who it is for, what you hand over ('kiai auto' and your
 open issues, or a goal), and what you get back (merged pull requests,
@@ -206,6 +214,18 @@ writes nothing when ':grow' is not set.  The agents still only read
 your notes.  When DIR is inside one of ':paths', 'kiai brain' and
 'brain_search' find these notes from every project.  [#113]
 
++++
+*** 'kiai stats' and 'M-x kiai-stats': what kiAI measured in a project.
+Each agent's finished tasks by role, with the medians of their time
+and of the tokens they reported, and how often a check failed the
+work; how many runs of the autopilot are done, how many of those took
+no round of fixes, and their median time; and how often plan B was
+kept.  It is read from kiAI's own record of the tasks and the runs: no
+agent is asked, and it costs no tokens.  In Emacs it is 'C-c k M', in
+the agent shell 'stats'; 'kiai stats --json' prints it as JSON.  The
+numbers are those of one project on one computer, where the agents
+did different work: they do not say which agent is better.  [#115]
+
 ---
 *** After '--', the arguments of 'kiai' are positional.
 A text that begins with a hyphen is given that way:
@@ -245,6 +265,15 @@ effort (the median of each of three runs), and the last merge came as
 soon as in VS Code; the checks at the highest effort sent work back 5
 times, and those at medium once.  [#107]
 
++++
+*** A check runs Codex at medium reasoning effort by default.
+Without ':effort', Codex ran at its own setting in every role.  A check
+(the role 'verifier') now runs it at medium unless ':effort' names that
+role: ':effort (:verifier &quot;high&quot;)' sets another level, and
+':effort (:verifier &quot;&quot;)' leaves Codex's own setting.  The other roles
+are as before.  The level comes from the runs of the entry above;
+runs with this default itself were not made.  [#115]
+
 ---
 *** The last kernel to end stops the model server.
 Kernels stop the server of the model on this computer when it has been
@@ -271,6 +300,59 @@ the turn ends.  [#81]
 
 
 ** Autopilot
+
++++
+*** An implementer is told to change only what the issue asks for.
+Work that passed every test still changed results that no one asked to
+change: on 7 real issues of sqlparse, checks sent work back for them 6
+times in 6 runs, and such results were still in 3 of the 6 merged
+trees.  The implementer of a run is now told that what the code gives
+for an input the issue does not name must stay as it was, and to say
+which and why in its report when it changes such a result on purpose.
+In three runs of kiAI with it, checks at medium effort, no input of
+1,020 gave another result where the base and the maintainers' fixes
+agree, against 4, 4 and 2 in the three runs before, and none of the 6
+results that checks had named was changed, against 2 of 3 trees.  The
+hidden tests passed 21 of 21 in all six.  The runs were not faster:
+the last merge came after 45.8, 23.1 and 22.0 minutes, against 30.0,
+19.7 and 13.4, and Claude Code changed between runs 13 and 14, so the
+times and tokens of the last two cannot be set beside the others.
+VS Code was not run again.  [#115]
+
++++
+*** A check is told which program ran the tests.
+When kiAI's own run of ':test' passes, the check is told so; it is now
+also told the program kiAI ran, when ':test' begins with the plain
+name of one that is in the PATH the kernel started with.  The shell of
+an agent may find another: in three runs on 7 real issues, the
+transcripts of 19 of 22 checks by Codex have &quot;No module named pytest&quot;,
+and in the three runs with this, 1 of 25.  [#115]
+
++++
+*** No plan B on this computer once the last 5 were not kept.
+With ':auto (:remix &quot;auto&quot;)', kiAI gives the model on this computer no
+copy of the work in a project where the last 5 plan Bs that such a
+model made were decided and none was kept: the log of the run says so,
+and 'kiai stats' shows the count.  An agent in the cloud may still
+remix from round ':remix-after', and so does the model when
+':remix &quot;local&quot;' names it, whatever the record says.  In the records of 15 runs on 7 real issues,
+the model started 11 remixes and 1 was kept; 6 checks of them took
+5.3 M tokens of agents in the cloud.  Runs with this were not made.
+[#115]
+
++++
+*** A remix that changed nothing in its copy is left out, with no check.
+A remix that ended its turn with its copy as it was given went to a
+check, which found what the first check had found: in one run, such a
+check took 332,000 of Claude's tokens.  [#115]
+
++++
+*** A tie between agents goes to the one not measured as slower.
+An agent with 3 or more finished tasks in a role in the project, whose
+median time is over 1.5 times that of the fastest agent so measured,
+comes after the others when all else is equal: who can run, ':roles',
+':verify', independence and how busy an agent is come first.  An agent
+not yet measured, or measured alone, is never called slower.  [#115]
 
 +++
 *** A check fails work only for what should stop its merge.

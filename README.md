@@ -173,12 +173,17 @@ Code with the Claude Code extension, six times side by side (see
   to 1.2 M tokens at medium effort and 2.3 to 3.1 M at the highest,
   nearly all for the checks, and 42 of the 48 judgments were made by
   the model on this computer, with no tokens in the cloud.
-+ **The same on every test, and no better.** Every run of both sides
-  passed the 21 hidden tests taken from the maintainers' fixes, and the
-  project's own. The checks sent work back 6 times, 5 of them at the
-  highest effort, for results that no test tried, and each was fixed.
-  A check that passes is no proof: such cases were still in 3 of
-  kiAI's 6 merged trees.
++ **The same on every test; fewer unasked changes since.** Every run
+  of both sides passed the 21 hidden tests taken from the maintainers'
+  fixes, and the project's own. The checks sent work back 6 times, 5 of
+  them at the highest effort, for results that no test tried, and each
+  was fixed. A check that passes is no proof: such cases were still in
+  3 of kiAI's 6 merged trees. Since then the implementer is told to
+  change only what the issue asks ([#115]). In three more runs of kiAI
+  alone, no such case was left, and none of 1,020 inputs gave another
+  result where the base and the maintainers' fixes agree (4, 4 and 2
+  in the three runs before). The runs were not faster, and VS Code was
+  not run again.
 
 On six issues of a small project, with earlier versions, the developer
 acted 6 to 10 times instead of 28
@@ -231,9 +236,10 @@ How it does it:
   a remix, as in Scratch. The attempt that passes its check first is kept
   and the other stops; when both pass together, an agent picks the better.
   From the second round, another agent in the cloud can take the copy
-  instead. The same model answers the judge's question and compares two
-  attempts, each in one answer from the changes kiAI gives it, with no
-  tokens spent.
+  instead. Once the last 5 such attempts of the model in a project were
+  not kept, kiAI starts no more of them there. The same model answers
+  the judge's question and compares two attempts, each in one answer
+  from the changes kiAI gives it, with no tokens spent.
 + **Memory in the repository.** Decisions with their reasons, issues,
   experiments and research are Markdown files in `.kiai/memory/`, which you
   commit with the code. Every agent starts from a brief of them, and agents
@@ -250,6 +256,14 @@ How it does it:
   judges are not, and agents cannot write them. With `:brain (:grow "DIR")`,
   kiAI appends the lessons and its journal to notes of its own in that
   folder.
++ **Its own record, in numbers.** `kiai stats` prints what kiAI measured
+  in a project: each agent's finished tasks by role, with the medians of
+  their time and tokens, how often a check failed the work, how the runs
+  of the autopilot went, and how often plan B was kept. It is read from
+  kiAI's own record of the tasks: no agent is asked, and it costs no
+  tokens. The autopilot takes two things from it: when to stop starting
+  plan B, and, between two agents it would otherwise choose alike, the
+  one not measured as slower at that kind of work here.
 + **Light.** kiAI Emacs takes 42 MB, as GNU Emacs takes 41 MB, and Visual
   Studio Code 1.1 GB (see [Compared with other editors](#compared-with-other-editors)).
   On 22 December, with 0.5.0, a project's kernel took 18 MB, and kiAI's own
@@ -449,6 +463,7 @@ background. Everything else starts from `C-c k`:
 | `C-c k B` | `kiai-brain-search` | Search your own notes |
 | `C-c k S` | `kiai-shell` | The agent shell: one short line per action |
 | `C-c k L` | `kiai-lesson` | Teach the agents of this project a lesson |
+| `C-c k M` | `kiai-stats` | What kiAI measured in this project |
 | `C-c k b` | `kiai-sidebar-toggle` | Every project and task, most urgent first |
 | `C-c k j` | `kiai-next-attention` | Go to what needs you next (repeat with `j`) |
 | `C-c k i` | `kiai-quick` | Ask about where you are |
@@ -522,12 +537,19 @@ the defaults, key by key:
  :max-parallel 4                     ; tasks running at once
  :roles (:architect "claude" :implementer "codex"
          :researcher "gemini" :reviewer "claude")
- :effort (:verifier "medium")        ; Codex's reasoning effort, by role (else its own)
+ :effort (:verifier "medium")        ; Codex's reasoning effort, by role
  :agents (:claude (:permissions "ask"        ; ask: you decide / allow: always
                    :mode "acceptEdits")      ; ACP session mode (optional)
           :myagent (:command "/path/to/agent"  ; any agent that speaks ACP
                     :args ("--acp"))))
 ```
+
+A check (the role `verifier`) runs Codex at medium reasoning effort when
+`:effort` does not name that role, whatever Codex's own settings say:
+`:effort (:verifier "high")` sets another level, and
+`:effort (:verifier "")` leaves Codex's own setting. In any other role
+Codex runs at its own setting unless `:effort` names the role. Other
+agents do not take `:effort`.
 
 ### Local model
 The `local` agent works offline. kiAI runs the agent loop itself, against a
@@ -652,11 +674,11 @@ goal to a merged pull request without you:
 | Step | What happens |
 |---|---|
 | Issue | An issue for the goal: on GitHub when `origin` is there and `gh` is logged in, otherwise in the project memory |
-| Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run |
-| Tests | kiAI runs the project's tests (`:test`) on the work itself. When they fail, the work goes back with what they said, as a round of fixes, without a check and without an issue. When they pass, the check is told so |
+| Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run. It is told to change only what the issue asks for: what the code gives for an input the issue does not name must stay as it was, and a result it changes on purpose is to be named in its report, with the reason |
+| Tests | kiAI runs the project's tests (`:test`) on the work itself. When they fail, the work goes back with what they said, as a round of fixes, without a check and without an issue. When they pass, the check is told so, and with which program kiAI ran them (when `:test` begins with the plain name of a program that is in the `PATH` the kernel started with): the shell of an agent may find another `python3`, one that lacks what the tests need |
 | Check | A `verifier` task by another agent, one that is not a model on this computer first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
 | Judge | At the same time as the check, a `judge` task, the model on this computer first, is given the issue, the changes and how the tests went, and answers `MERGE: YES` or `MERGE: NO`. kiAI goes on only when the check passes and the judge says yes. A no becomes an issue and another round of fixes, together with what the check found |
-| Remix (plan B) | When the work fails its tests or a check, the model on this computer, when it has room (one of its slots is kept for answers), gets a copy of the work and the problems; from round `:remix-after` (2), another agent that is not a model on this computer can, too. It first sees whether the problems are real, then fixes its copy its own way while the implementer fixes its own, as in a Scratch remix. kiAI runs the tests on each attempt, and each is checked against the issue. The attempt that passes its check first is kept and the other stops; when the other is being checked at that moment, kiAI waits for that check only: if it fails, the attempt that passed is kept, and if it passes, a `picker` task compares them and answers `PICK: A` or `PICK: B`. Each attempt has `:rounds` fixes of its own. Then the kept attempt is judged |
+| Remix (plan B) | When the work fails its tests or a check, the model on this computer, when it has room (one of its slots is kept for answers), gets a copy of the work and the problems; from round `:remix-after` (2), another agent that is not a model on this computer can, too. It first sees whether the problems are real, then fixes its copy its own way while the implementer fixes its own, as in a Scratch remix. kiAI runs the tests on each attempt, and each is checked against the issue. The attempt that passes its check first is kept and the other stops; when the other is being checked at that moment, kiAI waits for that check only: if it fails, the attempt that passed is kept, and if it passes, a `picker` task compares them and answers `PICK: A` or `PICK: B`. Each attempt has `:rounds` fixes of its own. Then the kept attempt is judged. A remix that ends without having changed its copy is left out, with no check. With `:remix "auto"`, the model on this computer is not given a copy once the last 5 plan Bs it made in this project were not kept: the log of the run says so, `kiai stats` shows the count, and an agent in the cloud can still remix from round `:remix-after`. `:remix "local"` names the model, which then remixes from round `:remix-after` whatever the record says |
 | Commit | One Conventional Commit (`feat: …`, `fix: …`) on a branch named after the issue (`feature/12-…`, `fix/12-…`), from the default branch |
 | Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check and the judge that let it through are posted on it as review comments |
 | Merge | A squash merge; the branch is deleted |
@@ -703,7 +725,10 @@ that is not a model on this computer, as a check reads and runs things for
 minutes; for judging and comparing (and resolving conflicts, with
 `:resolve "local"`), the model on this computer, which answers at once from
 what kiAI gives it and spends no tokens;
-and, when there is another, not the agent whose work is judged. `kiai auto log ID` says who
+and, when there is another, not the agent whose work is judged. Between
+agents that all this leaves equal, the one measured as slower at that kind
+of work in this project comes after
+(see [What kiAI measured](#what-kiai-measured)). `kiai auto log ID` says who
 did what and why. When a step cannot go on (no agent can run, the work does
 not merge cleanly, the rounds are used up, a check gives no verdict), the run
 waits for you and says why.
@@ -718,6 +743,46 @@ kiai auto stop a1
 Commits and pull requests are made with your git identity and your `gh`
 login. GitHub does not let you approve your own pull request, so the checks and
 the judge post plain review comments (or, where a review is refused, comments).
+
+### What kiAI measured
+`kiai stats` (in Emacs `C-c k M`, or `M-x kiai-stats`; `stats` in the agent
+shell) prints what kiAI measured in the project, from its own record of
+the tasks and of the runs of the autopilot. No agent is asked, so it costs
+no tokens. Part of what it printed after the 7 issues of the last run
+below ([After the comparison](#after-the-comparison-three-more-runs-of-kiai)):
+
+```
+Runs of the autopilot: 7.  Done (merged, or ready for you to merge): 7.
+  Done with no round of fixes: 6 of 7.  From start to end: 3.4 min (median).
+  Plan B (the remix): kept 0 of 1.
+
+Agent      Role         Tasks  Median time  Median tokens
+claude     implementer      7      1.9 min           259k
+codex      verifier         8      1.0 min           102k  failed the work 1 of 8 times
+codex      judge            1      0.9 min           101k
+local      judge            7      0.4 min             2k
+```
+
+Only tasks that are done are counted, and the tokens are what each agent
+reported. The numbers are those of one project on one computer, and the
+agents did different work: they say what happened, not which agent is
+better. A task removed with `kiai rm` is no longer counted.
+`kiai stats --json` prints the same as JSON.
+
+The autopilot takes two things from this record:
+
+- **When to stop plan B.** With `:remix "auto"`, once the last 5 plan Bs
+  that a model on this computer made in the project were decided and none
+  was kept, kiAI gives that model no more copies: checking an attempt that
+  is not kept spends an agent's tokens for nothing. `kiai stats` then says
+  so beside the count.
+- **A tie between agents.** An agent with 3 or more finished tasks in a
+  role (the work, a check, or a judgment) whose median time is over 1.5
+  times that of the fastest agent so measured counts as slower in that
+  role. It weighs half a point, where one task an agent is busy with
+  weighs 10: it decides only between agents the autopilot would otherwise
+  choose alike. An agent not yet measured, or measured alone, is never
+  called slower.
 
 ### Reviews of pull requests
 `kiai review N` (in Emacs `C-c k R`, or `M-x kiai-review-pull-request`) has an
@@ -1051,6 +1116,10 @@ with the maintainers' 7 fixes.
   them, and in 1 of VS Code's 6. The cases come from checks of kiAI's
   work, so this says little about VS Code's trees. What it shows is
   that a check finds some of what the tests do not try, not all of it.
+  Since these runs the implementer is told to change only what the
+  issue asks for: in the three runs made with that, none of the 6
+  results was changed
+  ([three more runs of kiAI](#after-the-comparison-three-more-runs-of-kiai)).
 - **Conflicts.** Every conflict in these runs was of one kind: both
   sides had added lines at the same place, in the changelog or near the
   end of a file of tests. kiAI joined them itself (23 times in the six
@@ -1082,9 +1151,10 @@ with the maintainers' 7 fixes.
   last to be merged, after its fix (Claude, 3.6 to 28.3 minutes) and a
   second check. In runs 11 and 12 no check sent work back. A check took 247
   to 414 s at the highest effort and 133 to 313 s at medium (the median
-  of each run), on a Mac this busy. By default Codex runs at the effort
-  of its own settings: `:effort (:verifier "medium")` sets it for the
-  checks ([#107]).
+  of each run), on a Mac this busy. In these runs Codex ran at the
+  effort of its own settings unless `:effort (:verifier "medium")` set
+  it for the checks ([#107]). Since then a check runs Codex at medium
+  unless `:effort` says otherwise ([#115]).
 - **Earlier versions.** kiAI ran 6 more times while this version was
   made, and what a run showed was fixed before the next version ran
   (runs 1 and 2 are of one version). The last merge is given with VS
@@ -1125,10 +1195,68 @@ python3 run.py report /tmp/real
 python3 regress.py report /tmp/real
 ```
 
+### After the comparison: three more runs of kiAI
+Measured on the same Mac on 24 December 2026, the kiAI side only. VS
+Code was not run again, so nothing here sets kiAI beside it. Runs 13, 14
+and 15 are the kiAI of runs 10, 11 and 12 with one change ([#115]): the
+implementer is told to change only what the issue asks for, and a check
+is told which program ran the tests. The checks ran at medium effort,
+set by hand as in runs 10 to 12. The Mac was as busy (a load average
+with a median of 42 to 75 in each run, and peaks of 322 to 830).
+
+| kiAI only | Runs 10, 11, 12 | Runs 13, 14, 15, implementers told to change only what was asked |
+|---|---|---|
+| Hidden tests passed, of 21 | 21, 21, 21 | 21, 21, 21 |
+| The project's own tests that fail on the merged code | 0, 0, 0 | 0, 0, 0 |
+| New crashes, of 1,020 inputs | 0, 0, 0 | 0, 0, 0 |
+| Inputs, of 1,020, whose result differs where the base and the maintainers' fixes agree | 4, 4, 2 | 0, 0, 0 |
+| Merged trees, of 3, that changed one of the 6 results that checks had named | 2 | 0 |
+| Times a check sent work back | 1, 0, 0 | 1, 2, 1 |
+| Time until 6 of 7 issues were merged, minutes | 20.8, 15.0, 10.0 | 20.0, 22.4, 10.0 |
+| Time until the last issue was merged, minutes | 30.0, 19.7, 13.4 | 45.8, 23.1, 22.0 |
+| Claude's tokens | 8.4 M, 6.8 M, 7.1 M | 9.7 M, 2.5 M, 2.0 M |
+| Codex's tokens | 1.2 M, 0.8 M, 0.9 M | 1.0 M, 1.1 M, 1.0 M |
+| Claude Code | 2.1.353 | 2.1.353, 2.1.357, 2.1.357 |
+
+- **Fewer results changed that no one asked to change.** In the three
+  runs, no input of the 1,020 gave another result where the base and
+  the maintainers' fixes agree, against 4, 4 and 2 in the three runs
+  before; and the 6 results that checks had named in earlier runs were
+  as in the base in all three trees, where 2 of the 3 trees before had
+  changed some. A count of 0 also means that the two
+  `REPEAT … END REPEAT` blocks, which every tree of the six runs above
+  kept whole, are split again as the base splits them. The hidden tests,
+  the project's tests and the crashes are as before.
+- **Not faster.** The last merge came after 45.8, 23.1 and 22.0
+  minutes, against 30.0, 19.7 and 13.4. The checks sent work back 1, 2
+  and 1 times, against 1, 0 and 0, and the issues sent back were the
+  last to be merged in each run.
+- **The times and tokens of runs 14 and 15 cannot be set beside the
+  others.** Claude Code went from 2.1.353 to 2.1.357 between runs 13
+  and 14, and Claude's tokens fell from 9.7 M in run 13 to 2.5 M and
+  2.0 M, with no change in kiAI. What the change in Claude Code does
+  to the results was not measured.
+- **The checks found the tests' program.** In runs 10 to 12, the
+  transcripts of 19 of the 22 checks by Codex have the error
+  `No module named pytest`, from a `python3` that is not the one of
+  the tests' virtual environment. In runs 13 to 15, 1 of 25 has it.
+- **Plan B, over all 15 runs.** In the records of the 15 runs, the
+  model on this computer started 11 remixes, and 1 was kept, in run 1. Six checks of them, by agents in
+  the cloud, took 5.3 M tokens; in run 13, Claude checked a remix that
+  had changed nothing in its copy, for 332,000 tokens. So kiAI now
+  leaves such a remix out, and starts no plan B on this computer once
+  the last 5 of a project were not kept. Neither was in these runs.
+- **Limits.** Three runs each way, one project, one Mac, run by the
+  makers of kiAI. The two texts were added together, so the runs do
+  not say what each does alone. `kiai stats`, the end of plan B after
+  5 not kept, the tie between agents and the default of medium for
+  checks were not in these runs: nothing was measured of them.
+
 [#103]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/103
 [#104]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/104
 [#107]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/107
 [#108]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/108
+[#115]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/115
 
 
 # Against VS Code, on six issues
@@ -1380,6 +1508,7 @@ kiai auto [--wait]                  take on every open issue
 kiai auto "GOAL" [--agent A] [--merge ai|human] [--rounds N] [--wait]
 kiai auto '#12,#15' [--wait]        the same, for those open issues and no other
 kiai auto list | auto log ID | auto stop ID
+kiai stats [--json]                 what kiAI measured in this project, from its own record
 kiai sh [-t]                        the agent shell: one short line per action
 kiai sh -c "LINE" | sh < FILE       run one such line, or each line of a file
 kiai review N [--agent A] | review list
