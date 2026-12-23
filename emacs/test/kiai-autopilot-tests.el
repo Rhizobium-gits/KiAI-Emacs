@@ -672,7 +672,7 @@ merges it only once the tests pass with both."
 ;; Conflicts where both sides only added lines
 
 (defun kiai-autopilot-test--conflict (ours theirs &optional new)
-  "A repository merging THEIRS into OURS, the texts of f.txt, with zdiff3.
+  "A repository merging THEIRS into OURS, the texts of f.txt, with diff3.
 The base has f.txt as \"a\\nb\\n\", or with NEW, no f.txt.  Return its root."
   (let ((dir (kiai-autopilot-test--repo)))
     (unless new
@@ -687,12 +687,12 @@ The base has f.txt as \"a\\nb\\n\", or with NEW, no f.txt.  Return its root."
     (with-temp-file (expand-file-name "f.txt" dir) (insert ours))
     (kiai-kernel--git dir "add" "f.txt")
     (kiai-kernel--git dir "commit" "-qm" "ours")
-    (should-not (kiai-kernel--ok (kiai-kernel--git dir "-c" "merge.conflictStyle=zdiff3" "merge" "--no-edit" "other")))
+    (should-not (kiai-kernel--ok (kiai-kernel--git dir "-c" "merge.conflictStyle=diff3" "merge" "--no-edit" "other")))
     dir))
 
 (ert-deftest kiai-autopilot-joins-lines-that-both-sides-added ()
   "Both sides added lines at the same place: both are kept, this side's
-first.  Where a side changed a line,
+first, and a heading both added once.  Where a side changed a line,
 or both created the file, nothing is joined and the file is left as
 git wrote it."
   (let* ((read (lambda (dir) (with-temp-buffer (insert-file-contents (expand-file-name "f.txt" dir))
@@ -700,10 +700,16 @@ git wrote it."
          (dir (kiai-autopilot-test--conflict "a\nmine\nb\n" "a\ntheirs\nmore\nb\n")))
     (should (kiai-autopilot-join-additions dir '("f.txt")))
     (should (equal (funcall read dir) "a\nmine\ntheirs\nmore\nb\n"))
-    ;; At the end of the file, as tests are added, after a line both added.
-    (setq dir (kiai-autopilot-test--conflict "a\nb\nc\nmine\n" "a\nb\nc\ntheirs\n"))
+    ;; Tests added at the end of the file, which begin alike: each is kept whole.
+    (setq dir (kiai-autopilot-test--conflict "a\nb\n@case([\n  1])\ndef f():\n  pass\n"
+                                             "a\nb\n@case([\n  2])\ndef g():\n  pass\n"))
     (should (kiai-autopilot-join-additions dir '("f.txt")))
-    (should (equal (funcall read dir) "a\nb\nc\nmine\ntheirs\n"))
+    (should (equal (funcall read dir)
+                   "a\nb\n@case([\n  1])\ndef f():\n  pass\n@case([\n  2])\ndef g():\n  pass\n"))
+    ;; The same heading, and an entry under it, on each side: one heading.
+    (setq dir (kiai-autopilot-test--conflict "News\n----\n\n* mine\n\na\nb\n" "News\n----\n\n* theirs\n\na\nb\n"))
+    (should (kiai-autopilot-join-additions dir '("f.txt")))
+    (should (equal (funcall read dir) "News\n----\n\n* mine\n\n* theirs\n\na\nb\n"))
     ;; A line changed on both sides.
     (setq dir (kiai-autopilot-test--conflict "a\nmine\n" "a\ntheirs\n"))
     (let ((before (funcall read dir)))

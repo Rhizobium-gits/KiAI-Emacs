@@ -63,7 +63,8 @@
 ;; kiAI merges the base into a run's work before shipping it, and runs
 ;; the tests on the two together, conflict or not.  Where both only
 ;; added lines at the same place (a changelog, tests at the end of a
-;; file), kiAI keeps both, and the merge is as a clean one.  Other
+;; file), kiAI keeps both, and the merge is as a clean one: tested, and
+;; not checked again.  Other
 ;; conflicts the implementer resolves, or, with :resolve "local" or
 ;; when the implementer is that model, the model on this computer in
 ;; one answer first (kiAI tests it); the merge of such a conflict is
@@ -1344,7 +1345,7 @@ work is committed and merged: what the judge said of it stands."
                        :check (or (plist-get passed :id) "") :checker (or (plist-get passed :agent) "")
                        :files "" :resolved_by "")))
     (let ((r (kiai-kernel--git wt "-c" "user.name=kiAI" "-c" "user.email=kiai@localhost"
-                               "-c" "merge.conflictStyle=zdiff3" "merge" "--no-edit" ref)))
+                               "-c" "merge.conflictStyle=diff3" "merge" "--no-edit" ref)))
       (if (or (> n 8) (and (> n 3) (not (kiai-kernel--ok r))))
           (progn
             (unless (kiai-kernel--ok r) (kiai-kernel--git wt "merge" "--abort"))
@@ -1381,16 +1382,35 @@ work is committed and merged: what the judge said of it stands."
           ">>>>>>>\\(?: .*\\)?\\(?:\n\\|\\'\\)")
   "A conflict with diff3 markers: this side, the base, the other side.")
 
+(defun kiai-autopilot--join (ours theirs)
+  "The lines OURS and then THEIRS, which both sides added at one place.
+Their first lines in common are written once, up to and with the last
+blank line among them; others may start two things alike (two tests
+with the same decorator), and are kept in each."
+  (if (equal ours theirs)
+      ours
+    (let* ((a (split-string ours "\n")) (b (split-string theirs "\n"))
+           ;; Both end in a newline: the last element is "".
+           (n (cl-loop for x in (butlast a) for y in (butlast b)
+                       for i from 0 while (equal x y) finally return i))
+           (k (cl-loop for i downfrom (1- n) to 0
+                       when (string-blank-p (nth i a)) return (1+ i)
+                       finally return 0)))
+      (concat (string-join (seq-take a k) "\n") (if (> k 0) "\n" "")
+              (string-join (nthcdr k a) "\n")
+              (string-join (nthcdr k b) "\n")))))
+
 (defun kiai-autopilot-join-additions (wt files)
   "Join the conflicts in FILES of the worktree WT that only add lines.
-The merge must have written zdiff3 markers, which leave out of a
-conflict the lines that both sides have.  When in every conflict of
-every file of FILES the base is empty, both sides added lines at the
-same place: each conflict becomes the lines of this side and then those
-of the other, or one copy of them when they are the same, and the
-result is non-nil.  Otherwise no file is changed, and it is nil.  A
-file that both sides created is not joined: two versions of it are no
-lines added to one."
+The merge must have written diff3 markers, which put in a conflict
+the whole of what each side added.  When in every conflict of every
+file of FILES the base is empty, both sides added lines at the same
+place: each conflict becomes the lines of this side and then those of
+the other, or one copy of them when they are the same, and the result
+is non-nil.  Lines that both begin with, up to a blank line (the
+heading of a changelog that both added, say), are written once.
+Otherwise no file is changed, and it is nil.  A file that both sides
+created is not joined: two versions of it are no lines added to one."
   (let ((staged (split-string (kiai-kernel--out (apply #'kiai-kernel--git wt "ls-files" "-u" "-z" "--" files))
                               "\0" t))
         texts)
@@ -1412,11 +1432,12 @@ lines added to one."
                        (text (buffer-string)) (start 0) (parts nil) (n 0))
                    (while (string-match kiai-autopilot--diff3-re text start)
                      (let ((ours (match-string 1 text)) (base (match-string 2 text))
-                           (theirs (match-string 3 text)))
+                           (theirs (match-string 3 text))
+                           (from (match-beginning 0)) (to (match-end 0)))
                        (unless (string-empty-p base) (throw 'no nil))
-                       (push (substring text start (match-beginning 0)) parts)
-                       (push (if (equal ours theirs) ours (concat ours theirs)) parts)
-                       (setq start (match-end 0) n (1+ n))))
+                       (push (substring text start from) parts)
+                       (push (kiai-autopilot--join ours theirs) parts)
+                       (setq start to n (1+ n))))
                    (push (substring text start) parts)
                    (let ((joined (apply #'concat (nreverse parts))))
                      (when (or (= n 0)
