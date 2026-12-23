@@ -529,7 +529,9 @@ with `kiai-shell-command-line': a batch Emacs cannot tell whether its
 input is a terminal."
   (require 'kiai-shell)
   (when (or (kiai-cli--flag "t") (kiai-cli--flag "terminal"))
-    (kiai-cli--die "`kiai sh -t' needs the launcher (bin/kiai), which opens Emacs in the terminal"))
+    (kiai-cli--die (if (kiai-cli--flag "c")
+                       "`kiai sh' takes -t (the shell, in this terminal) or -c \"LINE\" (one line), not both"
+                     "`kiai sh -t' needs the launcher (bin/kiai), which opens Emacs in the terminal")))
   (when (cdr kiai-cli--pos)
     (kiai-cli--die "usage: kiai sh [-c \"LINE\"]  (without -c: the lines of the standard input)"))
   (let* ((dir (file-name-as-directory (kiai-cli--dir)))

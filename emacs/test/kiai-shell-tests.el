@@ -163,7 +163,9 @@ splits them."
   (should (equal (kiai-shell-parse "mem brief") '("mem" "brief")))
   (should (equal (kiai-shell-parse "journal --dry-run") '("journal" "--dry-run")))
   (should (equal (kiai-shell-parse "kiai diff t12") '("diff" "t12")))
-  (should (equal (kiai-shell-parse "kiai") '("journal")))
+  ;; `kiai' alone writes the journal in a terminal; here it starts nothing.
+  (should (equal (kiai-shell-parse "kiai") '(:help)))
+  (should (equal (kiai-shell-parse "kiai journal") '("journal")))
   ;; Quotes, as in a shell: double, single, and next to other text.
   (should (equal (kiai-shell-parse "mem add note \"Tabs in the parser\" \"It reads a tab as 8 spaces.\"")
                  '("mem" "add" "note" "Tabs in the parser" "It reads a tab as 8 spaces.")))
@@ -486,6 +488,11 @@ ran, 1 after an error or a shell command that failed."
     (should (equal (kiai-shell-test--kiai dir "!echo a\nexit\n!echo b\n" "sh")
                    '(0 . "kiai> !echo a\na\nkiai> exit\n")))
     (should (equal (kiai-shell-test--kiai dir "" "sh") '(0 . "")))
+    ;; -t is the shell in the terminal, which the launcher opens.
+    (let ((r (kiai-shell-test--kiai dir "" "sh" "-t" "-c" "!echo hi")))
+      (should (equal (car r) 1))
+      (should (string-search "not both" (cdr r))))
+    (should (string-search "needs the launcher" (cdr (kiai-shell-test--kiai dir "" "sh" "-t"))))
     ;; Words after sh are a mistake, not lines.
     (let ((r (kiai-shell-test--kiai dir "" "sh" "ls")))
       (should (equal (car r) 1))

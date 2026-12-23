@@ -267,8 +267,9 @@ HINT says what is missing when REST is empty."
   (let* ((words (kiai-shell--words line))
          (option-p (lambda (w) (string-prefix-p "-" w)))
          (issues (kiai-shell--issues (seq-take-while (lambda (w) (not (funcall option-p w))) words)))
+         ;; `kiai diff t12', typed from habit, is `diff t12'.
          (explicit (equal (car words) "kiai"))
-         (words (if explicit (or (cdr words) (list "journal")) words))
+         (words (if explicit (cdr words) words))
          (word (car words)))
     (cond
      ;; `#12,#15 --wait': the options of `kiai auto' may follow.
@@ -277,6 +278,9 @@ HINT says what is missing when REST is empty."
                       (seq-drop-while (lambda (w) (not (funcall option-p w))) words))))
      ((memq (aref line 0) '(?# #xFF03))
       (kiai-shell--error "`%s' names no issue (#12, or #12,#15, or I3)" (kiai-shell--one-line line)))
+     ;; In a terminal `kiai' alone writes the journal.  Here it starts
+     ;; nothing: the line journal does that.
+     ((null words) (list :help))
      ((equal word "help") (if explicit (list "help") (list :help)))
      ((member word '("exit" "quit"))
       (when (cdr words) (kiai-shell--error "%s takes no argument" word))
@@ -309,7 +313,8 @@ nothing, an empty one or a comment.
 The text after @agent, >ID, ?, ?? and ! is taken whole, to the end of
 the line; one that begins with a hyphen comes last, after \"--\".  The
 other lines are split into words as `kiai-shell--words' does it.  A
-mark may be typed full width.
+mark may be typed full width.  The word kiai before a command is left
+out: kiai diff t12 is diff t12.  Alone it is help, and starts nothing.
 
 A line that means nothing is a `user-error': above all one whose first
 word is no command, since a mistyped word must not start an agent.  So
