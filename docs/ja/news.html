@@ -134,6 +134,36 @@ taken on.  When every run of the batch has ended, kiAI writes the
 journal, unless ':journal (:after-auto :false)'.  'kiai auto --wait'
 waits until the runs have ended, and exits 0 when all were merged.  [#105]
 
++++
+*** 'kiai sh' and 'M-x kiai-shell': the agent shell.
+One short line per action, the same in a terminal and in Emacs
+('C-c k S'): '@codex TEXT' is a task for that agent ('@' alone: the
+default agent), '@claude,codex TEXT' the same task for each of them,
+compared, '&gt;ID TEXT' more for a task, '#12,#15' those issues for the
+autopilot, '?TEXT' a search of your notes, '??TEXT' one of the project
+memory, '!COMMAND' a shell command in the repository, 'ls' the tasks;
+any other line is a 'kiai' command, as it is.  The text after a mark
+runs to the end of the line, with no quotes, and the marks may be typed
+full width.  A first word that is no command is an error and starts
+nothing.  In Emacs the shell is a comint buffer: a task that finishes,
+fails, stops or waits for you says so on a line above the prompt, and
+so does a run of the autopilot that ends; TAB completes commands,
+agents and the ids of tasks.  In a terminal 'kiai sh' opens that buffer
+there ('kiai sh -t' on MS-Windows); 'kiai sh -c &quot;LINE&quot;' runs one line
+and 'kiai sh &lt; FILE' each line of a file.  [#111]
+
++++
+*** 'kiai auto '#12,#15'' takes on the issues named, and no other.
+In that order, as one batch; 'I3' names an issue of the project memory.
+One that is not open, that a run has taken on already, or that has a
+label in ':skip-labels' is an error that names it, and then no run
+starts.  [#111]
+
+---
+*** After '--', the arguments of 'kiai' are positional.
+A text that begins with a hyphen is given that way:
+'kiai task -- &quot;-v prints nothing&quot;'.  [#111]
+
 ---
 *** The settings template says what ':test' is for.
 'kiai up' writes it as the project's tests, run by comparisons, checks,
