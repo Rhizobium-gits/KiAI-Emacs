@@ -1134,7 +1134,13 @@
  "%s hit its usage limit and rests until %s; judging again"
  "%s hat sein Nutzungslimit erreicht und pausiert bis %s; erneutes Urteil"
  "The judge %s did not finish (%s); judging again"
- "Das Urteil %s wurde nicht beendet (%s); erneutes Urteil")
+ "Das Urteil %s wurde nicht beendet (%s); erneutes Urteil"
+ "The agent shell of %s.  One line, one action: help lists the lines."
+ "Die Agenten-Shell von %s.  Eine Zeile, eine Aktion: help zeigt die Zeilen."
+ "Agent shell"
+ "Agenten-Shell"
+ "One short line per action: a task for an agent, an issue for the autopilot, a search"
+ "Eine kurze Zeile pro Aktion: eine Aufgabe für einen Agenten, ein Issue für den Autopiloten, eine Suche")
 
 (provide 'kiai-i18n-de)
 ;;; kiai-i18n-de.el ends here

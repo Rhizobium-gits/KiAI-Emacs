@@ -66,6 +66,7 @@ Only projects that already have a .kiai folder; nothing is asked."
     ("Go to a task..." kiai-goto)
     "---"
     ("Board" kiai "The tasks and questions of this project")
+    ("Agent shell" kiai-shell "One short line per action: a task for an agent, an issue for the autopilot, a search")
     ("New task..." kiai-new-task)
     ("Ask about the selection..." kiai-ask)
     ("Plan..." kiai-plan)

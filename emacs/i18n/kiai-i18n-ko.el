@@ -1133,7 +1133,13 @@
  "%s hit its usage limit and rests until %s; judging again"
  "%s가 사용량 한도에 도달해 %s까지 쉬게 하고 다시 판정합니다"
  "The judge %s did not finish (%s); judging again"
- "판정 %s이(가) 끝나지 않았습니다 (%s). 다시 판정합니다")
+ "판정 %s이(가) 끝나지 않았습니다 (%s). 다시 판정합니다"
+ "The agent shell of %s.  One line, one action: help lists the lines."
+ "%s의 에이전트 셸. 한 줄에 동작 하나: help 를 입력하면 쓸 수 있는 줄이 나옵니다."
+ "Agent shell"
+ "에이전트 셸"
+ "One short line per action: a task for an agent, an issue for the autopilot, a search"
+ "한 줄에 동작 하나: 에이전트에게 줄 작업, 오토파일럿에 넘길 이슈, 검색")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

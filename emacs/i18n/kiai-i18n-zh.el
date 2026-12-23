@@ -1133,7 +1133,13 @@
  "%s hit its usage limit and rests until %s; judging again"
  "%s 已达到用量上限，休息到 %s；重新判定"
  "The judge %s did not finish (%s); judging again"
- "判定 %s 未完成（%s）；重新判定")
+ "判定 %s 未完成（%s）；重新判定"
+ "The agent shell of %s.  One line, one action: help lists the lines."
+ "%s 的智能体 Shell。一行一个操作：输入 help 列出可用的行。"
+ "Agent shell"
+ "智能体 Shell"
+ "One short line per action: a task for an agent, an issue for the autopilot, a search"
+ "一行一个操作：给智能体的任务、交给自动驾驶的 issue、搜索")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here
