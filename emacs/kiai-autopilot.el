@@ -911,7 +911,8 @@ finds instead may lack what the tests need."
              (kiai-kernel--str kiai-kernel--config :test))
      (if program
          (format " kiAI ran them with `%s`: use that one if the `%s` your shell finds lacks what you need."
-                 program (file-name-nondirectory program))
+                 ;; The name as the command gives it: on MS-Windows the file has a suffix.
+                 program (car (split-string (kiai-kernel--str kiai-kernel--config :test))))
        ""))))
 
 (defun kiai-autopilot--screen (run tk &optional joined)
