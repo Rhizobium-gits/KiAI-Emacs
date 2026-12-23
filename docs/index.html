@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>kiAI Emacs — A new Emacs for the age of AI</title>
 <link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="alternate" hreflang="ja" href="ja/index.html">
 </head>
 <body>
@@ -12,7 +13,7 @@
 <div class="header">
 <nav class="main"><a href="index.html">Home</a><a href="index.html#what-is-new">What is new</a><a href="index.html#releases">Releases</a><a href="download.html">Download</a><a href="commands.html">Commands</a><a href="kiai-emacs-cheatsheet.pdf">Cheatsheet</a><a href="https://github.com/Rhizobium-gits/KiAI-Emacs">Source</a><a class="lang" href="ja/index.html" hreflang="ja">日本語</a></nav>
 <div class="container">
-<div class="logo"><h1>kiAI Emacs</h1></div>
+<div class="logo"><img class="app-icon" src="kiai-icon.png" alt="" width="128" height="128"><h1>kiAI Emacs</h1></div>
 <h2>A new Emacs for the age of AI.</h2>
 <p>Give it many tasks: it runs the agents, checks their work, and merges it.</p>
 <div class="download-btns"><a href="download.html#macos">&darr; macOS</a><a href="download.html#gnu-linux">&darr; GNU/Linux</a><a href="download.html#ms-windows">&darr; MS-Windows</a></div>
@@ -97,7 +98,7 @@ python3 run.py report /tmp/bench</code></pre>
 <div class="releases" id="releases"><div class="container">
 <h2>kiAI Emacs 0.6</h2>
 <p>kiAI Emacs 0.6 has these new features, among others:</p>
-<ul><li>kiAI runs on GNU/Linux and MS-Windows</li><li>Where Emacs has no Unix-domain sockets, kernels listen on TCP</li><li>Commands run in the shell of the system</li><li>On MS-Windows, kiAI reads and writes UTF-8</li><li>The local model's edits keep a file's line ends</li><li><code>KIAI_GH</code> may be a command with arguments</li><li>Kernels start without <code>nohup</code></li><li>New script <code>scripts/bench-editors.swift</code> measures editors</li></ul>
+<ul><li>kiAI Emacs.app has an icon of its own</li><li>kiAI runs on GNU/Linux and MS-Windows</li><li>Where Emacs has no Unix-domain sockets, kernels listen on TCP</li><li>Commands run in the shell of the system</li><li>On MS-Windows, kiAI reads and writes UTF-8</li><li>The local model's edits keep a file's line ends</li><li><code>KIAI_GH</code> may be a command with arguments</li><li>Kernels start without <code>nohup</code></li></ul>
 <h2>kiAI Emacs 0.5</h2>
 <p>kiAI Emacs 0.5 has these new features, among others:</p>
 <ul><li>The interface is in English by default</li><li>New agent <code>local</code>: a GGUF model run by llama.cpp, with no network</li><li>A local model is asked for its answer when it runs out of room</li><li>Thinking that ends late is shown as thinking</li><li>Finished work is checked by the model on this Mac</li><li>Claims say who is doing what</li><li>Commits leave out what tests and builds leave behind</li><li>New command 'kiai auto &quot;GOAL&quot;', and 'C-c k A' in Emacs</li></ul>

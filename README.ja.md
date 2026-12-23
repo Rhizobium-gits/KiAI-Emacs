@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/kiai-icon.png" width="128" height="128" alt=""></p>
+
 # kiAI Emacs
 
 [English](README.md) | 日本語

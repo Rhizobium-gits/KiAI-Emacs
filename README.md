@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/kiai-icon.png" width="128" height="128" alt="">
+
 # kiAI Emacs
 
 **A new Emacs for the age of AI.** Give it many tasks: it runs the agents, checks their work, and merges it.

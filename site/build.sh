@@ -19,6 +19,15 @@ CHROME=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 
 "$EMACS" -Q --batch -L emacs -L emacs/lisp -l site/build.el 2>&1 | grep -v '^Loading'
 
+# kiAI's icon (macos/kiai-icon.png, the one of the app) for the pages: the
+# icon itself, and the favicon, which is its square without the margin.
+if command -v sips >/dev/null 2>&1; then
+  sips -z 256 256 macos/kiai-icon.png --out docs/kiai-icon.png >/dev/null
+  sips -c 824 824 macos/kiai-icon.png --out docs/favicon.png >/dev/null
+  sips -z 64 64 docs/favicon.png >/dev/null
+  echo "wrote docs/kiai-icon.png, docs/favicon.png"
+fi
+
 print_pdf () {
   "$CHROME" --headless=new --disable-gpu --no-pdf-header-footer \
     --print-to-pdf="$PWD/docs/$2" "file://$PWD/docs/$1" 2>/dev/null
