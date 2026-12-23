@@ -49,6 +49,18 @@
   (should (equal (kiai-autopilot-type "refactor(cli): split the parser") "refactor"))
   (should (equal (kiai-autopilot-type "README の誤りを直す") "docs"))
   (should (equal (kiai-autopilot-type "集計のバグを直す") "fix"))
+  ;; Real issues (sqlparse): the title says the type, though the body of
+  ;; a bug report names the docs or the tests.
+  (should (equal (kiai-autopilot-type "parse/split methods break BEGIN...END blocks\n\nThe docs state that ...")
+                 "fix"))
+  (should (equal (kiai-autopilot-type "get_real_name can't get name of column\n\nSee the tests in ...") "fix"))
+  (should (equal (kiai-autopilot-type "reindent_aligned=True raises ValueError on CASE") "fix"))
+  (should (equal (kiai-autopilot-type "Keywords in views\n\n**Describe the bug**\nThe docs say ...") "fix"))
+  (should (equal (kiai-autopilot-type "Export to CSV\n\nThe docs should mention it.") "feat"))
+  ;; Labels come before the words of the title.
+  (should (equal (kiai-autopilot-type "Explain the CSV export" '("documentation")) "docs"))
+  (should (equal (kiai-autopilot-type "Explain the CSV export" '("Bug")) "fix"))
+  (should (equal (kiai-autopilot-type "docs: explain claims" '("bug")) "docs"))
   (should (equal (kiai-autopilot-subject "feat" "Add a stopword filter.") "feat: add a stopword filter"))
   (should (equal (kiai-autopilot-subject "fix" "fix: API keys leak") "fix: API keys leak"))
   (let ((s (kiai-autopilot-subject "feat" "Add a filter that drops the most common English words before counting them")))

@@ -196,16 +196,41 @@ They are closed with the run's work: they are not work of their own.")
     ("feat" . "feature") ("perf" . "feature") ("chore" . "feature"))
   "Conventional Commit types, and the prefix of their branches.")
 
-(defun kiai-autopilot-type (goal)
-  "The Conventional Commit type of GOAL."
-  (let ((case-fold-search t))
+(defconst kiai-autopilot--type-words
+  '(("docs" . "\\b\\(docs?\\|readme\\|documentation\\)\\b\\|ドキュメント\\|説明書\\|README")
+    ("fix" . "\\b\\(fix\\|bugs?\\|broken\\|breaks?\\|crash\\(es\\)?\\|fails?\\|wrong\\|errors?\\|raises?\\|exceptions?\\|traceback\\|unable\\|can't\\|cannot\\|incorrect\\(ly\\)?\\)\\b\\|直\\|修正\\|バグ\\|不具合\\|エラー")
+    ("refactor" . "\\brefactor\\|リファクタ\\|整理")
+    ("test" . "\\btests?\\b\\|テスト\\|試験")
+    ("feat" . "\\`\\(add\\|support\\|allow\\|show\\|let\\|implement\\|introduce\\|new\\)\\b\\|追加\\|対応"))
+  "The words of a title that say its Conventional Commit type, in the order tried.")
+
+(defconst kiai-autopilot--bug-report
+  "describe the bug\\|to reproduce\\|steps to reproduce\\|traceback (most recent call last)\\|expected behaviou?r\\|actual \\(behaviou?r\\|output\\|result\\)\\|再現\\|バグ\\|不具合"
+  "Words that make the body of an issue a bug report.")
+
+(defconst kiai-autopilot--type-labels
+  '(("bug" . "fix") ("fix" . "fix") ("regression" . "fix") ("crash" . "fix")
+    ("documentation" . "docs") ("docs" . "docs")
+    ("enhancement" . "feat") ("feature" . "feat")
+    ("refactor" . "refactor") ("refactoring" . "refactor") ("test" . "test") ("tests" . "test"))
+  "Issue labels that say the type of the work.")
+
+(defun kiai-autopilot-type (goal &optional labels)
+  "The Conventional Commit type of GOAL, an issue's title and body.
+A type written before the title wins, then the issue's LABELS, then the
+words of the title.  The body counts only when it is a bug report: a bug
+report names the docs or the tests as often as a change to them does."
+  (let* ((case-fold-search t)
+         (title (car (split-string (string-trim goal) "\n")))
+         (by-words (lambda (text)
+                     (car (seq-find (lambda (w) (string-match-p (cdr w) text))
+                                    kiai-autopilot--type-words)))))
     (cond
-     ((string-match "\\`\\(feat\\|fix\\|docs\\|refactor\\|test\\|perf\\|chore\\)\\((.*)\\)?!?:" goal)
-      (downcase (match-string 1 goal)))
-     ((string-match-p "\\b\\(docs?\\|readme\\|documentation\\)\\b\\|ドキュメント\\|説明書\\|README" goal) "docs")
-     ((string-match-p "\\b\\(fix\\|bug\\|broken\\|crash\\|fails?\\|wrong\\)\\b\\|直\\|修正\\|バグ\\|不具合" goal) "fix")
-     ((string-match-p "\\brefactor\\|リファクタ\\|整理" goal) "refactor")
-     ((string-match-p "\\btests?\\b\\|テスト\\|試験" goal) "test")
+     ((string-match "\\`\\(feat\\|fix\\|docs\\|refactor\\|test\\|perf\\|chore\\)\\((.*)\\)?!?:" title)
+      (downcase (match-string 1 title)))
+     ((seq-some (lambda (l) (cdr (assoc (downcase l) kiai-autopilot--type-labels))) labels))
+     ((funcall by-words title))
+     ((string-match-p kiai-autopilot--bug-report goal) "fix")
      (t "feat"))))
 
 (defun kiai-autopilot-subject (type goal)
@@ -516,7 +541,7 @@ opens none of its own; with :queued, it waits for room among the runs
          (n (1+ (apply #'max 0 (mapcar (lambda (r) (string-to-number (substring (plist-get r :id) 1)))
                                        kiai-autopilot--runs))))
          (title (kiai-kernel--head (string-trim (car (split-string (string-trim goal) "\n"))) 72))
-         (type (kiai-autopilot-type goal))
+         (type (kiai-autopilot-type goal (plist-get opts :labels)))
          (agent (kiai-kernel--str opts :agent))
          (merge (let ((m (kiai-kernel--str opts :merge))) (if (string-empty-p m) (plist-get s :merge) m)))
          (run (list :id (format "a%d" n) :goal (string-trim goal) :title title :type type
@@ -599,7 +624,8 @@ are passed to each run, as to `kiai-autopilot-start'."
                                 (let ((body (string-trim (plist-get i :body))))
                                   (if (string-empty-p body) (plist-get i :title)
                                     (format "%s\n\n%s" (plist-get i :title) (kiai-kernel--head body 6000))))
-                                :issue (plist-get i :ref) :queued t :batch batch opts))
+                                :issue (plist-get i :ref) :labels (plist-get i :labels)
+                                :queued t :batch batch opts))
                        todo)))
     (kiai-autopilot--start-queued)
     (vconcat runs)))
