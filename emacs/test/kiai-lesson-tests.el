@@ -83,8 +83,10 @@
       (should (string-prefix-p "# Lessons for kiAI's agents" text))
       (should (string-suffix-p "\n\n- Write tests first.\n- Never push to main.\n" text)))
     ;; A person edits the file by hand: anything is tolerated.
-    (with-temp-file (expand-file-name "lessons.md" home)
-      (insert "My rules\r\n\n* Write tests first.\r\nsome prose\n  - Never push to main.\n-\n- \n+ Third"))
+    ;; Written as it is here, whatever line ends the system would give it.
+    (let ((coding-system-for-write 'utf-8-unix))
+      (with-temp-file (expand-file-name "lessons.md" home)
+        (insert "My rules\r\n\n* Write tests first.\r\nsome prose\n  - Never push to main.\n-\n- \n+ Third")))
     (should (equal (kiai-lesson-own) '(("Y1" . "Write tests first.") ("Y2" . "Never push to main.") ("Y3" . "Third"))))
     (should (equal (kiai-lesson-add-own "Fourth") '("Y4" . "Fourth")))
     (should (string-suffix-p "+ Third\n- Fourth\n" (kiai-lesson-test--read (expand-file-name "lessons.md" home))))
@@ -278,7 +280,8 @@
                        (format "# kiAI lessons, project\n\n- %s [L1] Run make check before you finish.\n- %s [L2] top() crashes on an empty list.\n"
                                day day)))
         ;; A person may edit the note: kiAI only appends.
-        (with-temp-file file (insert "# Mine\n\n- kept"))
+        (let ((coding-system-for-write 'utf-8-unix))
+          (with-temp-file file (insert "# Mine\n\n- kept")))
         (kiai-lesson-add "Third.")
         (should (equal (kiai-lesson-test--read file) (format "# Mine\n\n- kept\n- %s [L3] Third.\n" day)))
         ;; `kiai brain' finds it, as the folder is inside :paths.
