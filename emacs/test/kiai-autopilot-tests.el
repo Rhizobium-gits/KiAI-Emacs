@@ -644,7 +644,8 @@ merges it only once the tests pass with both."
          (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:hello.txt")) "hello\njoined"))
          (should (equal (kiai-kernel--out (kiai-kernel--git repo "show" "main:rule.txt"))
                         "hello.txt must say joined"))))
-     "cat hello.txt && { test ! -e rule.txt || grep -q joined hello.txt; }")))
+     ;; Python, not a shell: the test command runs in cmd.exe on MS-Windows.
+     "python3 -c \"import os, sys; t = open('hello.txt').read(); sys.exit(0 if 'joined' in t or not os.path.exists('rule.txt') else 1)\"")))
 
 (ert-deftest kiai-autopilot-leaves-the-merge-to-a-person ()
   "With :merge \"human\" there is no judge: the work that passes its check
