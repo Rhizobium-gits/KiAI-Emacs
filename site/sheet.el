@@ -500,7 +500,19 @@ Read from the template that `kiai up' writes, so the two cannot differ."
                      :doc ("Say what you are doing. Agents claim their work too, in .kiai/claims.md, so the same work is not started twice by mistake."
                            . "自分がしていることを宣言します。エージェントも .kiai/claims.md で宣言するので、同じ作業を重ねて始めずにすみます。")
                      :ex "kiai claim \"the login page\" --who me")))
-      (:title ("Settings: .kiai/config.eld" . "設定：.kiai/config.eld") :settings t))
+      (:title ("Memory and your notes" . "記憶と自分のノート")
+       :items ((:pic memory :key kiai-memory-record :cli "kiai mem add KIND \"TITLE\" [\"BODY\"]"
+                     :doc ("A decision, issue, experiment, research or note: one Markdown file each, in your checkout, to commit with the code. Agents record them too."
+                           . "決定・課題・実験・調べもの・メモを、1 つずつ Markdown のファイルとして手元に置き、コードと一緒にコミットできます。エージェントも記録します。")
+                     :ex "kiai mem add decision \"Use SQLite\" \"One file, no server\"")
+               (:pic search :key kiai-memory-search :cli "kiai mem search \"Q\""
+                     :doc ("Search it, in English or Japanese. kiai mem brief is what every agent reads first."
+                           . "記憶を探します（英語でも日本語でも）。kiai mem brief は、どのエージェントも最初に読むまとめです。")
+                     :ex "kiai mem search \"cache\"")
+               (:pic brain :key kiai-brain-search :cli "kiai brain \"QUERY\" [--limit N]"
+                     :doc ("Your own notes (an Obsidian vault, any folder of Markdown), read only. By default, only the model on this computer gets the tools to read them."
+                           . "自分のノート（Obsidian の保管庫や Markdown のフォルダ）を、読むだけで使います。既定では、読む道具を渡すのはこのコンピュータのモデルだけです。")
+                     :set "(:brain (:paths (\"~/Notes\")))"))))
      ((:title ("Autopilot: your issues to merged pull requests" . "自動運転：issue からマージまで") :pic autopilot
        :items ((:key kiai-autopilot :cli "kiai auto [--wait]"
                      :doc ("Take on every open issue, 4 at a time: the work, kiAI's test run, a check and a judge side by side, one Conventional Commit, a pull request, a squash merge. Only what should stop the merge sends the work back; smaller points become an issue for later."
@@ -515,36 +527,24 @@ Read from the template that `kiai up' writes, so the two cannot differ."
                            . "記録を書きます：マージしたもの・あなた待ちのもの・エージェントごとのトークン。このコンピュータのモデルが書き、issue「kiAI journal」か記憶に残します。"))
                (:cli "kiai auto list | auto log ID | auto stop ID"
                      :doc ("List the runs, read one, or stop it." . "自動運転を一覧する・記録を読む・止める。"))))
-      (:title ("Extensions in Emacs Lisp" . "Emacs Lisp の拡張")
-       :items ((:pic ext :key kiai-extensions
-                     :doc ("Commands and hooks in .kiai/ext/*.el. An agent may propose one: read it, then C-c C-c loads it and C-c C-k throws it away."
-                           . ".kiai/ext/*.el にコマンドやフックを書きます。エージェントも提案します。読んでから、C-c C-c で読み込み、C-c C-k で捨てます。")))))
-     ((:title ("Memory and your notes" . "記憶と自分のノート")
-       :items ((:pic memory :key kiai-memory-record :cli "kiai mem add KIND \"TITLE\" [\"BODY\"]"
-                     :doc ("A decision, issue, experiment, research or note: one Markdown file each, in your checkout, to commit with the code. Agents record them too."
-                           . "決定・課題・実験・調べもの・メモを、1 つずつ Markdown のファイルとして手元に置き、コードと一緒にコミットできます。エージェントも記録します。")
-                     :ex "kiai mem add decision \"Use SQLite\" \"One file, no server\"")
-               (:pic search :key kiai-memory-search :cli "kiai mem search \"Q\""
-                     :doc ("Search it, in English or Japanese. kiai mem brief is what every agent reads first."
-                           . "記憶を探します（英語でも日本語でも）。kiai mem brief は、どのエージェントも最初に読むまとめです。")
-                     :ex "kiai mem search \"cache\"")
-               (:pic brain :key kiai-brain-search :cli "kiai brain \"QUERY\" [--limit N]"
-                     :doc ("Your own notes (an Obsidian vault, any folder of Markdown), read only. By default, only the model on this computer gets the tools to read them."
-                           . "自分のノート（Obsidian の保管庫や Markdown のフォルダ）を、読むだけで使います。既定では、読む道具を渡すのはこのコンピュータのモデルだけです。")
-                     :set "(:brain (:paths (\"~/Notes\")))")))
-      (:title ("The model on this computer" . "このコンピュータのモデル")
-       :items ((:pic local :cli "kiai task \"PROMPT\" --agent local"
-                     :doc ("A GGUF model in ~/.kiai/models/, run by llama.cpp. kiAI starts it when a task needs it and stops it after :idle minutes; M-x kiai-local-stop stops it now."
-                           . "~/.kiai/models/ の GGUF のモデルを llama.cpp で動かします。必要なときに起こし、:idle 分使われなければ止めます。M-x kiai-local-stop ですぐ止まります。")
-                     :ex "kiai task \"explain this module\" --agent local"
-                     :needs kiai-local-stop)))
       (:title ("Choose the agents" . "エージェントを選ぶ")
        :items ((:pic roles :set "(:roles (:implementer \"codex\" :reviewer \"claude\"))"
                      :doc ("Who takes each role in plans; the autopilot prefers the implementer. Who checks is :verify. Claude, Codex, Gemini, the local model, or any agent that speaks ACP."
                            . "計画で、どの役を誰にするか（自動運転は実装役を優先）。確かめる役は :verify で決めます。Claude・Codex・Gemini・ローカルモデル、または ACP で話すどのエージェントでも。"))
                (:pic allow :set "(:agents (:claude (:permissions \"allow\")))"
                      :doc ("Let an agent act without asking. It starts in its own worktree and is told to stay there, but kiAI does not hold it there."
-                     . "エージェントが聞かずに動けるようにします。自分の worktree で始まり、そこにいるよう言われますが、閉じ込めるわけではありません。")))))))
+                     . "エージェントが聞かずに動けるようにします。自分の worktree で始まり、そこにいるよう言われますが、閉じ込めるわけではありません。")))))
+     ((:title ("Settings: .kiai/config.eld" . "設定：.kiai/config.eld") :settings t)
+      (:title ("Extensions in Emacs Lisp" . "Emacs Lisp の拡張")
+       :items ((:pic ext :key kiai-extensions
+                     :doc ("Commands and hooks in .kiai/ext/*.el. An agent may propose one: read it, then C-c C-c loads it and C-c C-k throws it away."
+                           . ".kiai/ext/*.el にコマンドやフックを書きます。エージェントも提案します。読んでから、C-c C-c で読み込み、C-c C-k で捨てます。"))))
+      (:title ("The model on this computer" . "このコンピュータのモデル")
+       :items ((:pic local :cli "kiai task \"PROMPT\" --agent local"
+                     :doc ("A GGUF model in ~/.kiai/models/, run by llama.cpp. kiAI starts it when a task needs it and stops it after :idle minutes; M-x kiai-local-stop stops it now."
+                           . "~/.kiai/models/ の GGUF のモデルを llama.cpp で動かします。必要なときに起こし、:idle 分使われなければ止めます。M-x kiai-local-stop ですぐ止まります。")
+                     :ex "kiai task \"explain this module\" --agent local"
+                     :needs kiai-local-stop))))))
   "The pages of the cheatsheet: each a list of columns, each a list of sections.")
 
 ;;;; Checks

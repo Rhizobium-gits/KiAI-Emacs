@@ -159,6 +159,53 @@ the project memory.  One that is not open, that a run has taken on
 already, that has a label in ':skip-labels', or that is a record kiAI
 keeps is an error that names it, and then no run starts.  [#111]
 
++++
+*** 'kiai lesson &quot;TEXT&quot;' teaches the agents of a project a lesson.
+A lesson is one sentence that whoever works on the project next should
+follow.  It is a record of the project memory, of the kind lesson
+('.kiai/memory/lesson/L1.md'), so it travels with the code.  With
+'--all' it is one of your own lessons instead, for all your projects: a
+line of 'lessons.md' in kiAI's home folder ('~/.kiai'), which you may
+edit by hand; these are Y1, Y2, ... by their order in the file.  'kiai
+lesson list' lists both, and 'kiai lesson drop ID' retires a lesson of
+the project (its record stays, and it is given to no one) or removes
+the line of one of your own.  In Emacs, 'M-x kiai-lesson' ('C-c k L';
+with a prefix argument, for all your projects); in the agent shell,
+'+TEXT'.  A lesson that is there already is not added again.  [#113]
+
++++
+*** The autopilot learns a lesson from what a check sent back.
+When a check or a judge sent the work of a run back, and the work was
+then merged, kiAI records the first line of what was sent back that
+names a problem as a lesson, with the report and the changed files in
+its record.  The model on this computer, when it is ready, then words
+it as a rule in one sentence, with no cloud tokens; the check's words
+stay in the record.  Tests that failed are not a lesson, and nothing is
+learned when the implementer answered that nothing needs to change and
+the check then passed.  ':lessons (:learn :false)' stops the learning,
+and ':lessons (:writer &quot;off&quot;)' keeps the check's words.  [#113]
+
++++
+*** Lessons go to the implementer, and not to checks or judges.
+The implementer of an autopilot run, and an agent that remixes its
+work, is told in its prompt your own lessons (the newest five), those
+taught to the project (the newest five) and those kiAI learned that
+share words with the issue, ':lessons (:give N)' (3) at most.  The
+brief of the project memory begins with the lessons, eight at most.  A
+task that checks or judges other work gets the brief without them.
+Agents read lessons with 'memory_search' and 'memory_get'; 'memory_add'
+and 'memory_update' refuse a record of the kind lesson.  [#113]
+
++++
+*** ':brain (:grow &quot;DIR&quot;)': kiAI appends what it learned to your notes.
+In DIR, each project gets a folder of its own with two notes:
+'lessons.md', a line for each lesson taught to the project or learned
+in it, and 'journal.md', each entry of the journal that was recorded.
+kiAI only appends to them: it never deletes or rewrites a note, and it
+writes nothing when ':grow' is not set.  The agents still only read
+your notes.  When DIR is inside one of ':paths', 'kiai brain' and
+'brain_search' find these notes from every project.  [#113]
+
 ---
 *** After '--', the arguments of 'kiai' are positional.
 A text that begins with a hyphen is given that way:
