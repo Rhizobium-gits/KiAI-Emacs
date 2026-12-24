@@ -165,9 +165,12 @@ another AI check it, and merges.
   last of the 7 issues was merged after 13.4 to 30.0 minutes, against
   14.9 to 29.7: it joins conflicts itself, and the model on your
   computer makes most of the judgments (42 of the 48 in the six runs).
-+ **Another AI checks each change before the merge.** In the six runs
-  the checks sent work back 6 times for results that no test tried, and
-  each was fixed.
++ **Another AI checks each change before the merge.** In the two runs
+  with the model on your computer checking, each of the 7 changes was
+  checked and judged by a model that had not written it, and every
+  merged result passed the 21 hidden tests. Those checks sent nothing
+  back; Codex's checks, in the six runs with them, sent work back 6
+  times for results that no test tried, and each was fixed.
 + **Light, with no editor to open.** The `kiai` command works in any
   terminal; kiAI Emacs runs in the background. As an editor with one
   file open, kiAI Emacs takes 42 MB of memory; Visual Studio Code,
