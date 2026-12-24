@@ -732,7 +732,11 @@ keeps it out.  A branch an earlier run left is not taken again."
     (should-error (kiai-autopilot--issues-named '("#12") (list issue)))
     (dolist (status '("running" "queued" "done"))
       (setq kiai-autopilot--runs (list (list :id "a3" :issue "#12" :status status)))
-      (should (string-match-p "taken on by the run a3 already" (kiai-autopilot--left-out issue t)))))
+      (should (string-match-p "taken on by the run a3 already" (kiai-autopilot--left-out issue t))))
+    ;; Stopping a run that is done changes nothing (#117).
+    (setq kiai-autopilot--runs (list (list :id "a4" :issue "#12" :status "done")))
+    (kiai-autopilot-stop "a4")
+    (should (equal (plist-get (car kiai-autopilot--runs) :status) "done")))
   (let* ((repo (directory-file-name (file-truename (make-temp-file "kiai-at-br-" t))))
          (kiai-kernel-root repo))
     (unwind-protect

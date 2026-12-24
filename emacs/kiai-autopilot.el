@@ -704,17 +704,19 @@ Then, when every run of a batch has ended, say so to
         (run-at-time 0 nil (lambda () (run-hook-with-args 'kiai-autopilot-batch-ended-functions b)))))))
 
 (defun kiai-autopilot-stop (id)
-  "Stop the run ID and the task it is waiting for."
+  "Stop the run ID and the task it is waiting for.
+A run that is done stays as it is."
   (let ((run (or (kiai-autopilot--run id) (error "No run %s" id))))
-    (dolist (tid (append (list (plist-get run :task) (plist-get run :judge) (plist-get run :remix)
-                               (plist-get run :picker) (plist-get run :resolver))
-                         (plist-get run :checks) nil))
-      (let ((tk (and (stringp tid) (not (string-empty-p tid)) (kiai-kernel--task tid))))
-        (when (and tk (member (plist-get tk :status) kiai-team--busy))
-          (ignore-errors (kiai-kernel-cancel tid)))))
-    (plist-put run :status "stopped")
-    (kiai-autopilot--log run (kiai-t "Stopped by a person"))
-    (kiai-autopilot--start-queued)))
+    (unless (equal (plist-get run :status) "done")
+      (dolist (tid (append (list (plist-get run :task) (plist-get run :judge) (plist-get run :remix)
+                                 (plist-get run :picker) (plist-get run :resolver))
+                           (plist-get run :checks) nil))
+        (let ((tk (and (stringp tid) (not (string-empty-p tid)) (kiai-kernel--task tid))))
+          (when (and tk (member (plist-get tk :status) kiai-team--busy))
+            (ignore-errors (kiai-kernel-cancel tid)))))
+      (plist-put run :status "stopped")
+      (kiai-autopilot--log run (kiai-t "Stopped by a person"))
+      (kiai-autopilot--start-queued))))
 
 (defun kiai-autopilot--wait-for-you (run text)
   "Make RUN wait for a person, and say TEXT."
