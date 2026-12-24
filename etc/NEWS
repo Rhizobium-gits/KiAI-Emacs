@@ -18,6 +18,13 @@ The numbers in brackets are pull requests on GitHub.
 
 ** Documentation
 
+---
+*** The site's first page says what kiAI is good at, in five points.
+Each with one measured number, and under them how it was measured and
+what kiAI did not win.  The longer text moved to two pages of its own,
+"How it works" and "Measurements"; "What is new" of the README is the
+same short text.
+
 +++
 *** A cheatsheet of two pages, with pictures.
 'docs/kiai-emacs-cheatsheet.pdf' (and '-ja.pdf') shows the keys and
