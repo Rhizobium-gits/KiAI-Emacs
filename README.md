@@ -183,8 +183,10 @@ and used more tokens; and three later runs of kiAI alone took 22.0 to
 (Codex, 48 of the 49). Since then the model on your computer checks by
 default, so a check spends no tokens in the cloud, and it is slower:
 a median of 7 minutes a check in the earlier comparison, against 1 for
-Codex. How long 7 issues take that way is not measured yet;
-`:verify "codex"` gives what was measured. Every number is in
+Codex. One run that way took 58.4 minutes for the 7 issues and 1.7 M
+tokens in the cloud, against 22.0 and 23.1 minutes and 3.0 and 3.6 M
+with Codex checking and the same Claude Code;
+`:verify "codex"` has Codex check. Every number is in
 [Against VS Code, on 7 real issues](#against-vs-code-on-7-real-issues),
 and an earlier comparison, where kiAI was slower, in
 [Against VS Code, on six issues](#against-vs-code-on-six-issues).
@@ -1270,7 +1272,47 @@ with a median of 42 to 75 in each run, and peaks of 322 to 830).
 [#107]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/107
 [#108]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/108
 [#115]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/115
+[#121]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/121
 
+
+### With the model on this computer checking: one run
+Measured on the same Mac on 24 December 2026, the kiAI side only, with
+the division of work that is now the default ([#121]): Claude
+implements, and the model on this computer checks and judges. Codex was
+not among the agents. Beside it are runs 14 and 15 above, the two runs
+with the same Claude Code (2.1.357), where Codex checked at medium
+effort. VS Code was not run again.
+
+| kiAI only | Runs 14, 15: Codex checks | Run 16: the model on this computer checks |
+|---|---|---|
+| The developer's actions | 1, 1 | 1 |
+| Times the developer was needed after starting the work | 0, 0 | 0 |
+| Hidden tests passed, of 21 | 21, 21 | 21 |
+| The project's own tests that fail on the merged code | 0, 0 | 0 |
+| New crashes, of 1,020 inputs | 0, 0 | 0 |
+| Inputs, of 1,020, whose result differs where the base and the maintainers' fixes agree | 0, 0 | 0 |
+| Times a check sent work back | 2, 1 | 0 |
+| Time until the last issue was merged, minutes | 23.1, 22.0 | 58.4 |
+| Claude's tokens | 2.5 M, 2.0 M | 1.7 M |
+| Codex's tokens | 1.1 M, 1.0 M | none |
+| Tokens in the cloud, together | 3.6 M, 3.0 M | 1.7 M |
+| The local model's tokens, on this computer | not in the table above | 4.1 M |
+
+- **About half the tokens in the cloud, and 2.5 times the time.** The
+  7 implementers were done and tested after 4.5 minutes. The 7 checks
+  then ran together on a model that answers 2 at a time: each took
+  47.5 to 56.0 minutes, and the first issue was merged after 49.4
+  minutes. The 7 judgments took 93 to 231 s each.
+- **As good on every test, and the checks sent nothing back.** All 7
+  checks passed the work, and left smaller points in 6 issues for
+  later. In runs 14 and 15, Codex's checks sent work back 2 and 1
+  times. One run cannot say whether the model finds less.
+- **Memory.** The agents took 2.1 GB at most, and the local model
+  10.5 GB.
+- **Limits.** One run, on one project, on one Mac, by the makers of
+  kiAI. While it ran, the person measuring started an eighth run by
+  mistake and stopped it after 71 s; the 116,310 tokens Claude used
+  for it are left out of the table.
 
 # Against VS Code, on six issues
 Measured on the Mac below on 23 December 2026, with
