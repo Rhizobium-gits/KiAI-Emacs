@@ -470,7 +470,7 @@ Without CODING, those the file has, or LF for a new file."
                                                    (format "exit %s" code))
                                                  (kiai-kernel--tail (string-trim out) 6000)))))))))
     (run-at-time kiai-local-run-timeout nil
-                 (lambda () (when (process-live-p proc) (setq timed-out t) (delete-process proc))))
+                 (lambda () (when (process-live-p proc) (setq timed-out t) (kiai-delete-process proc))))
     proc))
 
 ;;;; The agent: ACP answered in the kernel
@@ -505,7 +505,7 @@ CALLBACK gets (RESULT ERROR)."
     (when-let* ((s (gethash (plist-get params :sessionId) (kiai-kernel--conn-sessions conn))))
       (plist-put s :cancelled t)
       (when-let* ((p (plist-get s :process)))
-        (when (process-live-p p) (delete-process p))))))
+        (when (process-live-p p) (kiai-delete-process p))))))
 
 (defconst kiai-local--answer-system-prompt
   "You answer one request about code, in one reply. Everything you need is in the request: there are no tools, and you cannot read files or run commands. Answer exactly in the form the request asks for."
