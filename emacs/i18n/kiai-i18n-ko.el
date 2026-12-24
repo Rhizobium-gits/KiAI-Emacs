@@ -723,6 +723,9 @@
  "named in :roles"
  ":roles에 지정됨"
 
+ "named in :verify"
+ ":verify 에서 지정"
+
  "runs on this computer"
  "이 컴퓨터에서 실행됨"
 

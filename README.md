@@ -67,7 +67,7 @@ What happens to each issue, with no one watching:
 |---|---|---|
 | Work | an agent (`--agent`, or `:roles`) | changes the code in a git worktree of its own |
 | Tests | kiAI | runs your tests (`:test`); work that fails them goes straight back |
-| Check | another AI | reads the changes and runs things; only what should stop the merge sends the work back, and smaller points become an issue for later |
+| Check | the model on your computer, by default; never the agent that did the work | reads the changes and runs things; only what should stop the merge sends the work back, and smaller points become an issue for later |
 | Judge | the model on your computer, by default | reads the issue and the changes, and says merge or not |
 | Merge | kiAI | one Conventional Commit, a pull request with the check and the judgment on it, a squash merge |
 | Journal | the model on your computer | when the batch has ended: what was merged, what waits for you, the tokens each agent used, on the issue "kiAI journal" |
@@ -179,7 +179,12 @@ kiAI did not win: the results were as good, not better (every run of
 both sides passed the 21 hidden tests, and a check does not find
 everything); with the checks at Codex's highest effort kiAI was slower
 and used more tokens; and three later runs of kiAI alone took 22.0 to
-45.8 minutes. Every number is in
+45.8 minutes. In all of these an agent in the cloud did the checks
+(Codex, 48 of the 49). Since then the model on your computer checks by
+default, so a check spends no tokens in the cloud, and it is slower:
+a median of 7 minutes a check in the earlier comparison, against 1 for
+Codex. How long 7 issues take that way is not measured yet;
+`:verify "codex"` gives what was measured. Every number is in
 [Against VS Code, on 7 real issues](#against-vs-code-on-7-real-issues),
 and an earlier comparison, where kiAI was slower, in
 [Against VS Code, on six issues](#against-vs-code-on-six-issues).
@@ -198,13 +203,18 @@ and an earlier comparison, where kiAI was slower, in
   search of your notes, `!make test` a shell command. Apart from
   that last, each is another way to write a `kiai` command, and a first
   word that is none starts nothing.
-+ **A second AI checks each change.** When an implementing task ends with
-  changes, an agent checks it in a task of its own, as a rule not the one
-  that did the work: it runs your tests,
-  reads the diff and puts PASS or FAIL on the task. A model on your computer
-  (a GGUF file run by llama.cpp) can do it without cloud tokens, more slowly:
-  7 minutes a check on the six issues below (the median), against 1 for Codex. With `:review (:watch
-  t)`, kiAI also reviews new pull requests on GitHub every 10 minutes.
++ **Claude and Codex in front, the model on your computer behind them.**
+  The agents in the cloud do the work. The model on your computer (a GGUF
+  file run by llama.cpp) checks it, judges it and reviews pull requests,
+  and spends no cloud tokens. When an implementing task ends with
+  changes, the model checks it in a task of its own: it runs your tests,
+  reads the diff and puts PASS or FAIL on the task. When the model is
+  busy, a check waits for its turn there. It is slower than an agent in
+  the cloud: 7 minutes a check on the six issues below (the median),
+  against 1 for Codex; `:verify "codex"` has Codex check instead.
+  Without such a model, another agent in the cloud checks. With
+  `:review (:watch t)`, kiAI also reviews new pull requests on GitHub
+  every 10 minutes.
 + **Git keeps the work apart.** Each task has its own git worktree and branch
   (`kiai/<id>-…`), so agents edit separate copies, not each other's files or
   yours. Each turn that changes files is a commit, so each step can be read
@@ -230,8 +240,7 @@ and an earlier comparison, where kiAI was slower, in
   real, and fixes its copy its own way while the implementer fixes its own:
   a remix, as in Scratch. The attempt that passes its check first is kept
   and the other stops; when both pass together, an agent picks the better.
-  From the second round, another agent in the cloud can take the copy
-  instead. Once the last 5 such attempts of the model in a project were
+  No agent in the cloud takes the copy unless `:remix` names it. Once the last 5 such attempts of the model in a project were
   not kept, kiAI starts no more of them there. The same model answers
   the judge's question and compares two attempts, each in one answer
   from the changes kiAI gives it, with no tokens spent.
@@ -669,11 +678,11 @@ goal to a merged pull request without you:
 | Step | What happens |
 |---|---|
 | Issue | An issue for the goal: on GitHub when `origin` is there and `gh` is logged in, otherwise in the project memory |
-| Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run. It is told to change only what the issue asks for: what the code gives for an input the issue does not name must stay as it was, and a result it changes on purpose is to be named in its report, with the reason. With the command of `:test` it is told the program kiAI runs the tests with, on the same condition as a check (next row) |
+| Work | An `implementer` task, by an agent in the cloud: the one `:roles` names, or the least busy that can run. A model on this computer implements only when no agent in the cloud can. It is told to change only what the issue asks for: what the code gives for an input the issue does not name must stay as it was, and a result it changes on purpose is to be named in its report, with the reason. With the command of `:test` it is told the program kiAI runs the tests with, on the same condition as a check (next row) |
 | Tests | kiAI runs the project's tests (`:test`) on the work itself. When they fail, the work goes back with what they said, as a round of fixes, without a check and without an issue. When they pass, the check is told so, and with which program kiAI ran them (when `:test` begins with the plain name of a program that is in a folder of the `PATH` the kernel started with, the system's own `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin` left out): the shell of an agent may find another `python3`, one that lacks what the tests need |
-| Check | A `verifier` task by another agent, one that is not a model on this computer first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
+| Check | A `verifier` task by the agent `:verify` names: by default the model on this computer, where the check waits for its turn when the model is busy. Without such a model, an agent in the cloud checks. It is never the agent that did the work where another can run. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
 | Judge | At the same time as the check, a `judge` task, the model on this computer first, is given the issue, the changes and how the tests went, and answers `MERGE: YES` or `MERGE: NO`. kiAI goes on only when the check passes and the judge says yes. A no becomes an issue and another round of fixes, together with what the check found |
-| Remix (plan B) | When the work fails its tests or a check, the model on this computer, when it has room (one of its slots is kept for answers), gets a copy of the work and the problems; from round `:remix-after` (2), another agent that is not a model on this computer can, too. It first sees whether the problems are real, then fixes its copy its own way while the implementer fixes its own, as in a Scratch remix. kiAI runs the tests on each attempt, and each is checked against the issue. The attempt that passes its check first is kept and the other stops; when the other is being checked at that moment, kiAI waits for that check only: if it fails, the attempt that passed is kept, and if it passes, a `picker` task compares them and answers `PICK: A` or `PICK: B`. Each attempt has `:rounds` fixes of its own. Then the kept attempt is judged. A remix that ends without having changed its copy is left out, with no check. With `:remix "auto"`, the model on this computer is not given a copy once the last 5 plan Bs it made in this project were not kept: the log of the run says so, `kiai stats` shows the count, and an agent in the cloud can still remix from round `:remix-after`. `:remix "local"` names the model, which then remixes from round `:remix-after` whatever the record says |
+| Remix (plan B) | When the work fails its tests or a check, the model on this computer, when it has room (one of its slots is kept for answers), gets a copy of the work and the problems. An agent in the cloud gets one only when `:remix` names it, from round `:remix-after` (2). It first sees whether the problems are real, then fixes its copy its own way while the implementer fixes its own, as in a Scratch remix. kiAI runs the tests on each attempt, and each is checked against the issue. The attempt that passes its check first is kept and the other stops; when the other is being checked at that moment, kiAI waits for that check only: if it fails, the attempt that passed is kept, and if it passes, a `picker` task compares them and answers `PICK: A` or `PICK: B`. Each attempt has `:rounds` fixes of its own. Then the kept attempt is judged. A remix that ends without having changed its copy is left out, with no check. With `:remix "auto"`, the model on this computer is not given a copy once the last 5 plan Bs it made in this project were not kept: the log of the run says so, and `kiai stats` shows the count. `:remix "local"` names the model, which then remixes from round `:remix-after` whatever the record says |
 | Commit | One Conventional Commit (`feat: …`, `fix: …`) on a branch named after the issue (`feature/12-…`, `fix/12-…`), from the default branch |
 | Pull request | Pushed and opened, with Summary, Background, Changes, How to test, and Related issues that close the issue and every problem found. The check and the judge that let it through are posted on it as review comments |
 | Merge | A squash merge; the branch is deleted |
@@ -688,7 +697,7 @@ goal to a merged pull request without you:
         :lean t          ; the agents of a run: a short agreement, the tools that read
         :rounds 3        ; rounds of fixes before it waits for you
         :remix "auto"    ; who tries plan B: "auto", an agent, or "off"
-        :remix-after 2   ; from this round, an agent in the cloud may remix too
+        :remix-after 2   ; from this round, the agent :remix names remixes
         :resolve "implementer" ; or "local": the local model tries conflicts first
         :github "auto"   ; t; or nil: issues in the memory, a local squash merge
         :agents nil)     ; the agents it may use; nil: every one that can run
@@ -797,7 +806,7 @@ three suggestions to make the code easier to read. The review starts with
 has no verdict (a plan, say) is asked once more; a review that still ends
 without one is not posted, and you are told. What came before the verdict is
 not posted. Who reviews is chosen as for a check: the model on this computer when
-it is free.
+it can run.
 
 ```elisp
 (:review (:watch nil     ; t: review new and updated pull requests by themselves

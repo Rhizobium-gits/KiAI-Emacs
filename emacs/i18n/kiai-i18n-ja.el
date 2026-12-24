@@ -723,6 +723,9 @@
  "named in :roles"
  ":roles で指定"
 
+ "named in :verify"
+ ":verify で指定"
+
  "runs on this computer"
  "このコンピュータで動く"
 

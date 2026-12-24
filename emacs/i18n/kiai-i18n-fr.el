@@ -724,6 +724,9 @@
  "named in :roles"
  "désigné dans :roles"
 
+ "named in :verify"
+ "nommé dans :verify"
+
  "runs on this computer"
  "s'exécute sur cet ordinateur"
 
