@@ -102,6 +102,27 @@
     (should-not (kiai-local--no-asking-p ""))
     (should (kiai-local--no-asking-p "git diff"))))
 
+(ert-deftest kiai-local-a-check-that-goes-round-must-answer ()
+  "A check that had 8 commands refused, or made one call 6 times, is
+asked for its answer with no tools; other calls do not count together."
+  (let ((s (list :cwd "/tmp" :refusals 0)))
+    (dotimes (i 7)
+      (plist-put s :refusals (1+ i))
+      (should-not (kiai-local--note-call s "python3 -c 1" t)))
+    (plist-put s :refusals 8)
+    (should (kiai-local--note-call s "python3 -c 1" t)))
+  (let ((s (list :cwd "/tmp")))
+    (dotimes (_ 5)
+      (should-not (kiai-local--note-call s "read CHANGELOG" nil))
+      (should-not (kiai-local--note-call s "git diff" nil)))
+    (should-not (kiai-local--note-call s "read setup.py" nil))
+    (should (kiai-local--note-call s "read CHANGELOG" nil))
+    (should (plist-get s :stuck)))
+  (cl-letf (((symbol-function 'kiai-local--verdict-lines) (lambda (_task) "`VERDICT: PASS` or `VERDICT: FAIL`")))
+    (should (string-search "brought nothing new" (kiai-local--wrap-up-text "t1" 30 'stuck)))
+    (should (string-search "VERDICT: PASS" (kiai-local--wrap-up-text "t1" 30 'stuck)))
+    (should (string-search "30 steps" (kiai-local--wrap-up-text "t1" 30 nil)))))
+
 (ert-deftest kiai-local-runs-a-task-end-to-end ()
   "A kernel runs local tasks against a pretend llama-server: the model's
 edits land in the worktree, and its commands wait for permission."
