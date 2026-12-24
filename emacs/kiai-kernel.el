@@ -1908,8 +1908,7 @@ stands.  Codex takes it as `model_reasoning_effort'."
         (when proc
           (plist-put s :process proc)
           (plist-put s :cancelled nil)
-          (process-send-string proc text)
-          (process-send-eof proc)))))))
+          (kiai-kernel--send-all proc text)))))))
 
 ;;;; Plans and comparisons
 
@@ -2392,6 +2391,29 @@ read the socket file knows the secret."
   (dolist (p (process-list))
     (ignore-errors (delete-process p))))
 
+;;;; Going on after an error
+
+(defun kiai-kernel--send-all (process text)
+  "Send TEXT to PROCESS and close its input; non-nil when all of it went.
+A long TEXT is sent in parts, and between them Emacs acts on what
+arrives: a request to stop the task can delete PROCESS then, and the
+rest of the sending signals an error.  That error is caught here.
+PROCESS is deleted when it still runs, so its sentinel ends the turn."
+  (condition-case nil
+      (progn (process-send-string process text)
+             (process-send-eof process)
+             t)
+    (error (when (process-live-p process) (delete-process process))
+           nil)))
+
+(defun kiai-kernel--command-error (data context _caller)
+  "Write the error DATA, met in CONTEXT, to the log, and go on.
+The kernel's value of `command-error-function'.  An Emacs that runs
+with --batch ends at an error in a sentinel or in a filter of a
+process, with nothing but that error's line in its log; the kernel
+serves every task of the project and has to go on."
+  (message "kiai: %s%s" (or context "") (error-message-string data)))
+
 (defun kiai-kernel-serve (root)
   "Run the kernel of the project at ROOT until it is told to stop."
   (setq root (directory-file-name (file-truename (expand-file-name root))))
@@ -2416,6 +2438,7 @@ read the socket file knows the secret."
   (kiai-kernel--write-file (kiai-kernel--run-file "pid") (number-to-string (emacs-pid)))
   ;; Stopped by `shutdown' or a signal (logout, kill): kill-emacs-hook runs.
   (add-hook 'kill-emacs-hook #'kiai-kernel--cleanup)
+  (setq command-error-function #'kiai-kernel--command-error)
   (message "kiai: serving %s on %s (Emacs %s, pid %d)" root kiai-kernel--socket emacs-version (emacs-pid))
   (kiai-kernel--tick)
   (run-at-time 60 60 #'kiai-local-stop-idle-server)

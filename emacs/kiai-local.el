@@ -997,8 +997,7 @@ with (MESSAGE ERROR)."
                                                          (sort calls (lambda (a b) (< (car a) (car b)))))))))
                              nil))))))))))
     (plist-put s :process proc)
-    (process-send-string proc body)
-    (process-send-eof proc)))
+    (kiai-kernel--send-all proc body)))
 
 (defun kiai-local--title (cwd name a)
   "A short line for the transcript: what the tool NAME does with A in CWD."
