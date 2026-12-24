@@ -18,9 +18,19 @@
 <p>開いている issue を渡すと、kiAI が試験し、別の AI が確かめてから、マージしたプルリクエストが返ってきます。</p>
 <div class="download-btns"><a href="../ja/download.html#macos">&darr; macOS</a><a href="../ja/download.html#gnu-linux">&darr; GNU/Linux</a><a href="../ja/download.html#ms-windows">&darr; MS-Windows</a></div>
 <p class="needs">版 0.6.0 · GNU Emacs 30 と Git が要ります。</p>
+<p class="watch"><a href="#demo">動いているところを見る（88 秒）</a></p>
 <img class="teaser" src="../screenshot.png" alt="kiAI Emacs：プロジェクトのボードと、同じ依頼に対する Claude と Codex の比較">
 </div>
 </div>
+<div class="demo" id="demo"><div class="container">
+<h2>動いているところ</h2>
+<p>端末の録画です。試験が 3 つ、開いている issue が 2 つの小さな Python のプログラムに、<code>kiai auto</code> を 1 回打ちます。2 件ともマージされて返ってきます。コマンドは台本どおりにスクリプトが打ち、端末に出たものには何も足さず、何も削っていません。</p>
+<video controls muted playsinline preload="metadata" width="1348" height="936" poster="../demo.png" aria-label="端末の録画：kiai auto が開いている issue 2 件を引き受け、2 件ともマージする"><source src="../demo.mp4" type="video/mp4"></video>
+<p class="clock">待ち時間は縮めてあります。右下の時計が実際の時間です。録画は 20 分 55 秒、動画は 88 秒です。</p>
+<h3>何が映っているか</h3>
+<ol><li><strong>プロジェクト。</strong> 試験 3 つが通り、issue が 2 件開いています。</li><li><strong><code>kiai auto --wait</code>。</strong> Codex が 2 件を同時に作業します。kiAI が試験を走らせ、このコンピュータのモデルが確かめて判定します。2 件目の issue は、コマンドから 6 分 19 秒でマージされます。</li><li><strong>人が見なくてよかった失敗。</strong> 先にマージされた分と合わせると、1 件目の試験が落ちます。kiAI が直させ、1 回の直しで試験が通り、確認にもう一度通って、コマンドから 19 分 5 秒でマージされます。同時に、このコンピュータのモデルが写しを直しました（プラン B）が、こちらは採られませんでした。</li><li><strong><code>kiai auto log a1</code>。</strong> その実行の全部の段を、時刻つきで。</li><li><strong>結果。</strong> main に新しいコミットが 2 つ、試験は 11 個が通ります。</li><li><strong><code>kiai stats</code>。</strong> エージェントと役割ごとの時間とトークン。確認と判定は、このコンピュータの中で動きました。</li><li><strong><code>kiai sh</code>。</strong> エージェント用のシェル。<code>+文</code> で教訓を教え、<code>@claude 文</code> でタスクを始め、<code>ls</code> でタスクを一覧します。</li></ol>
+<p class="note">この実行は、小さな issue 2 件に 19 分かかり、直しが 1 回ありました。録画の直前に同じ 2 件を通したときは 5 分で、直しはありませんでした。録画に使ったファイルは <a href="https://github.com/Rhizobium-gits/KiAI-Emacs/tree/main/scripts/demo">scripts/demo</a> にあります。</p>
+</div></div>
 <div class="features" id="what-is-new"><div class="container">
 <h2>kiAI の強み</h2>
 <p>開いている issue を渡すと、マージ済みのプルリクエストが返ってきます。kiAI が複数の AI エージェントを同時に動かし、変更ごとに試験を走らせ、別の AI に確かめさせてからマージします。</p>

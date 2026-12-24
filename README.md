@@ -18,6 +18,8 @@
 
 ![kiAI Emacs: the board of a project, and Claude and Codex compared on the same task](docs/screenshot.png)
 
+**[Watch it run](https://rhizobium-gits.github.io/KiAI-Emacs/#demo)**: a recording of a terminal, 88 seconds. `kiai auto` takes on two open issues of a small project, and both come back merged.
+
 </div>
 
 ---
@@ -1021,6 +1023,7 @@ declines it. Nothing runs until you accept.
 | `scripts/fake-agent.py` | A test agent that speaks ACP without any AI |
 | `scripts/fake-llama.py` | A test stand-in for llama-server, without any model |
 | `scripts/fake-gh.py` | A test stand-in for the GitHub CLI |
+| `scripts/demo/` | The demo video of the site: the project, the session typed, the recording and the program that draws it |
 
 Running the tests:
 

@@ -10,6 +10,8 @@
 
 ![kiAI Emacs：プロジェクトのボードと、同じ依頼に対する Claude と Codex の比較](docs/screenshot.png)
 
+**[動いているところを見る](https://rhizobium-gits.github.io/KiAI-Emacs/ja/#demo)**：端末の録画、88 秒。`kiai auto` が小さなプロジェクトの開いている issue 2 件を引き受け、2 件ともマージされて返ってきます。
+
 ## kiai コマンド
 
 kiAI を使うのに Emacs を開く必要はありません。`kiai` コマンドが、どの端末でも、どの git リポジトリでも kiAI を動かします。そのあいだ kiAI Emacs が、窓なしで裏で動きます。PATH の通った場所に置き（[入れ方](#入れ方macos)）、リポジトリの中で：
@@ -867,6 +869,7 @@ kiai watch
 | `scripts/fake-agent.py` | AI を使わずに ACP を話す、試験用のエージェント |
 | `scripts/fake-llama.py` | モデルを使わない、試験用の llama-server の代わり |
 | `scripts/fake-gh.py` | 試験用の GitHub CLI の代わり |
+| `scripts/demo/` | サイトのデモ動画：プロジェクト、打ったコマンド、録画、それを絵にするプログラム |
 
 試験:
 
