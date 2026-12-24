@@ -303,6 +303,11 @@ the turn ends.  [#81]
 
 ** Autopilot
 
+---
+*** Stopping a run that is done changes nothing.
+'kiai auto stop' on a run whose work was merged marked it "stopped",
+as if its issue could be named again.  [#117]
+
 +++
 *** An implementer is told to change only what the issue asks for.
 Work that passed every test still changed results that no one asked to
