@@ -725,7 +725,8 @@ prompt cache stays whole."
 
 (defconst kiai-local-check-refusals 8
   "How many commands a check may have refused before it must answer.
-More than the 6 after which a check still went on to run the tests.")
+More than 6: a review may have that many refused and still run the
+tests, as a test of kiAI has it do.")
 
 (defconst kiai-local-check-repeats 6
   "How many times a check may make one call before it must answer.
@@ -734,9 +735,9 @@ A call is a tool and what it is about: a command, or a file.")
 (defun kiai-local--note-call (s title refused)
   "Count the call TITLE of the check of session S; REFUSED if it was.
 A check changes nothing, so a call it repeats brings it nothing new.
-Measured on 7 checks of real work, the model made one refused command
-up to 28 times, or read one file 30 times, three lines a time, until
-its steps ran out, 48 to 56 minutes later.  So a check that had
+Measured on 7 checks of real work, the model had up to 28 commands
+refused, 27 of them the same one, or read one file 30 times, until its
+steps ran out, 48 to 56 minutes later.  So a check that had
 `kiai-local-check-refusals' commands refused, or made one call
 `kiai-local-check-repeats' times, is stuck: its next request is for
 its answer, with no tools.  Return non-nil when it is."

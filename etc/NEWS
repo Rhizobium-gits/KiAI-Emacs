@@ -19,11 +19,12 @@ The numbers in brackets are pull requests on GitHub.
 ** Documentation
 
 +++
-*** One run of the 7 real issues with the model on this computer checking.
-The last issue was merged after 58.4 minutes, with 1.7 M tokens in the
-cloud, against 22.0 and 23.1 minutes and 3.0 and 3.6 M with Codex
-checking and the same Claude Code.  The hidden tests and the 1,020
-inputs came out the same.  [#122]
+*** Two runs of the 7 real issues with the model on this computer checking.
+In the second, the last issue was merged after 39.1 minutes, with 1.8 M
+tokens in the cloud, against 22.0 and 23.1 minutes and 3.0 and 3.6 M
+with Codex checking and the same Claude Code.  All 21 hidden tests
+passed, with no new crash and no changed result where the base and
+the maintainers' fixes agree, as before.  [#123]
 
 ---
 *** The site's first page says what kiAI is good at, in five points.
@@ -305,6 +306,17 @@ and the kernel did not start.  It now listens on a TCP port of
 
 
 ** The model on this computer
+
++++
+*** A check that goes round in circles is asked for its answer.
+A check changes nothing, so a call it repeats brings it nothing new.
+In a run of 7 real issues, each of the 7 checks by the model ran to
+the limit of its steps, 48 to 56 minutes later: one had 28 commands
+refused, 27 of them the same one, and one read the same file 30 times.
+A check that had 8 commands refused, or made one call 6 times, is now
+asked for its verdict with no tools.  In the next run the checks ended
+after 6 to 24 steps, and the last issue was merged after 39.1 minutes
+instead of 58.4.  [#123]
 
 ---
 *** A reply of the local model stops at ':local (:max-tokens N)', 8192.
