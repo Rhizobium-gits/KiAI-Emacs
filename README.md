@@ -46,10 +46,9 @@
 
 # The kiai command
 
-You need not use Emacs to use kiAI: the `kiai` command runs it in any
-terminal, in any git repository. It needs GNU Emacs 30 to be installed,
-which it runs in the background without a window
-([Prerequisites](#prerequisites)). Put it on your PATH
+You need not open an editor to use kiAI: the `kiai` command runs it in
+any terminal, in any git repository. kiAI Emacs then runs in the
+background, without a window ([Prerequisites](#prerequisites)). Put it on your PATH
 ([Install](#install)), and in your repository:
 
 ```sh
@@ -167,7 +166,7 @@ another AI check it, and merges.
   the checks sent work back 6 times for results that no test tried, and
   each was fixed.
 + **Light, with no editor to open.** The `kiai` command works in any
-  terminal; GNU Emacs runs in the background. As an editor with one
+  terminal; kiAI Emacs runs in the background. As an editor with one
   file open, kiAI Emacs takes 42 MB of memory; Visual Studio Code,
   1.1 GB.
 
