@@ -155,13 +155,16 @@ another AI check it, and merges.
 + **One command, then your time is your own.** One `kiai auto`, against
   31 to 34 actions of the developer in VS Code. After the start, the
   developer was needed 0 times, against 18 to 21.
-+ **As fast.** With the checks at medium effort, the last of the 7
-  issues was merged after 13.4 to 30.0 minutes, against 14.9 to 29.7 in
-  VS Code.
-+ **Fewer tokens.** In those runs kiAI used 7.7 to 9.6 M tokens in the
-  cloud, Claude's and Codex's together, against 8.8 to 12.6 M: it joins
-  conflicts itself, and the model on your computer makes most of the
-  judgments (42 of the 48 in the six runs).
++ **About half the tokens in the cloud.** The model on your computer
+  does the checks and the judgments, so they spend no tokens in the
+  cloud: the 7 issues took 1.8 M, against 3.0 and 3.6 M with Codex
+  checking. It took longer: 39.1 minutes, against 22.0 and 23.1.
++ **Fewer tokens than VS Code, and as fast, with Codex checking.** With
+  Codex checking at medium effort, kiAI used 7.7 to 9.6 M tokens in the
+  cloud, Claude's and Codex's together, against 8.8 to 12.6 M, and the
+  last of the 7 issues was merged after 13.4 to 30.0 minutes, against
+  14.9 to 29.7: it joins conflicts itself, and the model on your
+  computer makes most of the judgments (42 of the 48 in the six runs).
 + **Another AI checks each change before the merge.** In the six runs
   the checks sent work back 6 times for results that no test tried, and
   each was fixed.
