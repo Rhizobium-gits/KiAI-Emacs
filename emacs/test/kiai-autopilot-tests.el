@@ -711,6 +711,39 @@ shell may find another one, without what the tests need."
               (should (string-suffix-p "run anything else you need." (kiai-autopilot--tests-note))))))
       (delete-directory bin t))))
 
+;; Hand an issue over again (#112)
+(ert-deftest kiai-autopilot-takes-on-again-an-issue-named-whose-run-stopped ()
+  "An issue a run took on is left out of `kiai auto'.  Named by a person,
+it is taken on again when its last run was stopped; when that run waits
+for a person, the error says how to stop it; a run at work or done
+keeps it out.  A branch an earlier run left is not taken again."
+  (let* ((issue '(:ref "#12" :title "Fix it" :body "" :labels nil))
+         (kiai-kernel--config (kiai-kernel-default-config))
+         (kiai-autopilot--runs (list (list :id "a1" :issue "#12" :status "stopped"))))
+    (should (string-match-p "taken on by the run a1 already (stopped)" (kiai-autopilot--left-out issue)))
+    (should-not (kiai-autopilot--left-out issue t))
+    (should (equal (kiai-autopilot--issues-named '("#12") (list issue)) (list issue)))
+    (should-not (kiai-autopilot-issues-to-take (list issue)))
+    ;; The last run for the issue is the one that counts.
+    (setq kiai-autopilot--runs (list (list :id "a1" :issue "#12" :status "stopped")
+                                     (list :id "a2" :issue "#12" :status "needs_you")))
+    (should (equal (kiai-autopilot--left-out issue t)
+                   "waits for you in the run a2: stop that run (`kiai auto stop a2`), then name the issue again"))
+    (should-error (kiai-autopilot--issues-named '("#12") (list issue)))
+    (dolist (status '("running" "queued" "done"))
+      (setq kiai-autopilot--runs (list (list :id "a3" :issue "#12" :status status)))
+      (should (string-match-p "taken on by the run a3 already" (kiai-autopilot--left-out issue t)))))
+  (let* ((repo (directory-file-name (file-truename (make-temp-file "kiai-at-br-" t))))
+         (kiai-kernel-root repo))
+    (unwind-protect
+        (progn
+          (dolist (args '(("init" "-q" "-b" "main") ("config" "user.name" "t") ("config" "user.email" "t@t")
+                          ("commit" "-q" "--allow-empty" "-m" "init") ("branch" "fix/12-fix-it")))
+            (apply #'kiai-kernel--git repo args))
+          (should (equal (kiai-autopilot--free-branch "fix/12-fix-it" "a2") "fix/12-fix-it-a2"))
+          (should (equal (kiai-autopilot--free-branch "fix/13-other" "a2") "fix/13-other")))
+      (delete-directory repo t))))
+
 (ert-deftest kiai-autopilot-runs-the-tests-before-a-check ()
   "The implementer's first work fails the project's tests: kiAI sends it
 straight back, with what the tests said, without a check and without an

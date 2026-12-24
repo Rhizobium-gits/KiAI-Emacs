@@ -206,6 +206,37 @@ for a Unix-domain socket: the kernel listens on TCP, and answers."
         (kiai-rpc socket "shutdown")
         (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))))
 
+;; An Emacs that runs with --batch ends at an error in a sentinel or a
+;; filter.  On MS-Windows the kernel ended so when a task of the local
+;; model was stopped while its request was being sent (#114).
+
+(ert-deftest kiai-kernel-sending-to-a-deleted-process-is-no-error ()
+  "Sending to a process that was deleted meanwhile gives nil, not an error."
+  (let ((p (make-pipe-process :name "kiai-kt-gone" :noquery t)))
+    (delete-process p)
+    (should-not (kiai-kernel--send-all p "text")))
+  (let ((p (make-pipe-process :name "kiai-kt-there" :noquery t :filter #'ignore)))
+    (unwind-protect
+        (should (kiai-kernel--send-all p "text"))
+      (delete-process p))))
+
+(ert-deftest kiai-kernel-goes-on-after-an-error-in-a-sentinel ()
+  "With the kernel's `command-error-function', a batch Emacs goes on
+after an error in a sentinel, and the error is in its log."
+  (with-temp-buffer
+    (let ((status
+           (call-process
+            (kiai-emacs-program) nil t nil "-Q" "--batch" "-L" kiai-lisp-directory "-l" "kiai-kernel" "--eval"
+            (prin1-to-string
+             '(progn
+                (setq command-error-function #'kiai-kernel--command-error)
+                (delete-process (make-pipe-process :name "x" :sentinel (lambda (&rest _) (error "boom"))))
+                (accept-process-output nil 0.3)
+                (princ "went on\n"))))))
+      (should (equal status 0))
+      (should (string-match-p "kiai: error in process sentinel: boom" (buffer-string)))
+      (should (string-match-p "went on" (buffer-string))))))
+
 (ert-deftest kiai-kernel-serves-a-task-end-to-end ()
   "A kernel in its own Emacs runs a task with a pretend agent, survives
 clients that hang up, asks for permission, and stops its agents."

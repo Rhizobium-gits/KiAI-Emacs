@@ -54,6 +54,7 @@
 (declare-function kiai-kernel--str "kiai-kernel")
 (declare-function kiai-kernel--num "kiai-kernel")
 (declare-function kiai-kernel--tail "kiai-kernel")
+(declare-function kiai-kernel--send-all "kiai-kernel")
 (declare-function kiai-kernel--head "kiai-kernel")
 (declare-function kiai-kernel--expand "kiai-kernel")
 (declare-function kiai-kernel--which "kiai-kernel")
@@ -997,8 +998,7 @@ with (MESSAGE ERROR)."
                                                          (sort calls (lambda (a b) (< (car a) (car b)))))))))
                              nil))))))))))
     (plist-put s :process proc)
-    (process-send-string proc body)
-    (process-send-eof proc)))
+    (kiai-kernel--send-all proc body)))
 
 (defun kiai-local--title (cwd name a)
   "A short line for the transcript: what the tool NAME does with A in CWD."
