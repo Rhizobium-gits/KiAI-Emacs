@@ -1,0 +1,25 @@
+sleep 1
+$ ls
+$ python3 -m unittest -q
+sleep 1.5
+$ kiai mem list issue
+sleep 3
+$ kiai auto --wait
+sleep 3
+$ kiai auto log a1
+sleep 6
+$ git log --oneline
+sleep 2
+$ python3 -m unittest -q
+sleep 2
+$ kiai stats
+sleep 7
+$~ kiai sh
+sleep 1.5
+> +Keep the output of tally.py as it is
+sleep 2
+> @claude Add an example of the output to README.md
+sleep 2.5
+> ls
+sleep 5
+>! exit

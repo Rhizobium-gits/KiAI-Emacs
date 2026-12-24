@@ -18,9 +18,19 @@
 <p>Hand it your open issues: you get back merged pull requests, each tested by kiAI and checked by another AI first.</p>
 <div class="download-btns"><a href="download.html#macos">&darr; macOS</a><a href="download.html#gnu-linux">&darr; GNU/Linux</a><a href="download.html#ms-windows">&darr; MS-Windows</a></div>
 <p class="needs">Version 0.6.0 · With GNU Emacs 30 and Git.</p>
+<p class="watch"><a href="#demo">Watch it run (88 seconds)</a></p>
 <img class="teaser" src="screenshot.png" alt="kiAI Emacs: the board of a project, and Claude and Codex compared on the same task">
 </div>
 </div>
+<div class="demo" id="demo"><div class="container">
+<h2>See it run</h2>
+<p>A recording of a terminal. A small Python program has three tests and two open issues; one command, <code>kiai auto</code>, takes both issues on, and both come back merged. A script typed the commands; what the terminal shows is as it came, with nothing added and nothing cut.</p>
+<video controls muted playsinline preload="metadata" width="1348" height="936" poster="demo.png" aria-label="A recording of a terminal: kiai auto takes on two open issues, and both are merged"><source src="demo.mp4" type="video/mp4"></video>
+<p class="clock">The waits are shortened: the clock at the lower right shows the real time. The recording is 20 min 55 s long, and the video 88 s.</p>
+<h3>What you see</h3>
+<ol><li><strong>The project.</strong> Three tests pass, and two issues are open.</li><li><strong><code>kiai auto --wait</code>.</strong> Codex works on the two issues at the same time. kiAI runs the tests, and the model on this computer checks the work and judges it. The second issue is merged 6 min 19 s after the command.</li><li><strong>A failure nobody had to see.</strong> Joined with what was just merged, the tests of the first issue fail. kiAI has it fixed: the tests pass after one round of fixes, the check passes again, and the issue is merged 19 min 5 s after the command. The model on this computer fixed a copy at the same time (plan B); it was not kept.</li><li><strong><code>kiai auto log a1</code>.</strong> Every step of that run, with its time.</li><li><strong>The result.</strong> Two new commits on main, and 11 tests pass.</li><li><strong><code>kiai stats</code>.</strong> The time and the tokens of each agent, by role. The checks and the judging ran on this computer.</li><li><strong><code>kiai sh</code>.</strong> The agent shell: <code>+TEXT</code> teaches a lesson, <code>@claude TEXT</code> starts a task, <code>ls</code> lists the tasks.</li></ol>
+<p class="note">This run took 19 min for two small issues, with one round of fixes. A run of the same two issues just before the recording took 5 min, with none. The files that made the recording are in <a href="https://github.com/Rhizobium-gits/KiAI-Emacs/tree/main/scripts/demo">scripts/demo</a>.</p>
+</div></div>
 <div class="features" id="what-is-new"><div class="container">
 <h2>Why kiAI</h2>
 <p>Hand kiAI your open issues and you get back merged pull requests: it runs several AI agents at once, runs your tests on each change, has another AI check it, and merges.</p>

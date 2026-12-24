@@ -79,6 +79,31 @@
     ("Hand it your open issues: you get back merged pull requests, each tested by kiAI and checked by another AI first."
      . "開いている issue を渡すと、kiAI が試験し、別の AI が確かめてから、マージしたプルリクエストが返ってきます。")
     ("With GNU Emacs 30 and Git." . "GNU Emacs 30 と Git が要ります。")
+    ("See it run" . "動いているところ")
+    ("Watch it run (88 seconds)" . "動いているところを見る（88 秒）")
+    ("A recording of a terminal. A small Python program has three tests and two open issues; one command, <code>kiai auto</code>, takes both issues on, and both come back merged. A script typed the commands; what the terminal shows is as it came, with nothing added and nothing cut."
+     . "端末の録画です。試験が 3 つ、開いている issue が 2 つの小さな Python のプログラムに、<code>kiai auto</code> を 1 回打ちます。2 件ともマージされて返ってきます。コマンドは台本どおりにスクリプトが打ち、端末に出たものには何も足さず、何も削っていません。")
+    ("A recording of a terminal: kiai auto takes on two open issues, and both are merged"
+     . "端末の録画：kiai auto が開いている issue 2 件を引き受け、2 件ともマージする")
+    ("The waits are shortened: the clock at the lower right shows the real time. The recording is 20 min 55 s long, and the video 88 s."
+     . "待ち時間は縮めてあります。右下の時計が実際の時間です。録画は 20 分 55 秒、動画は 88 秒です。")
+    ("What you see" . "何が映っているか")
+    ("<strong>The project.</strong> Three tests pass, and two issues are open."
+     . "<strong>プロジェクト。</strong> 試験 3 つが通り、issue が 2 件開いています。")
+    ("<strong><code>kiai auto --wait</code>.</strong> Codex works on the two issues at the same time. kiAI runs the tests, and the model on this computer checks the work and judges it. The second issue is merged 6 min 19 s after the command."
+     . "<strong><code>kiai auto --wait</code>。</strong> Codex が 2 件を同時に作業します。kiAI が試験を走らせ、このコンピュータのモデルが確かめて判定します。2 件目の issue は、コマンドから 6 分 19 秒でマージされます。")
+    ("<strong>A failure nobody had to see.</strong> Joined with what was just merged, the tests of the first issue fail. kiAI has it fixed: the tests pass after one round of fixes, the check passes again, and the issue is merged 19 min 5 s after the command. The model on this computer fixed a copy at the same time (plan B); it was not kept."
+     . "<strong>人が見なくてよかった失敗。</strong> 先にマージされた分と合わせると、1 件目の試験が落ちます。kiAI が直させ、1 回の直しで試験が通り、確認にもう一度通って、コマンドから 19 分 5 秒でマージされます。同時に、このコンピュータのモデルが写しを直しました（プラン B）が、こちらは採られませんでした。")
+    ("<strong><code>kiai auto log a1</code>.</strong> Every step of that run, with its time."
+     . "<strong><code>kiai auto log a1</code>。</strong> その実行の全部の段を、時刻つきで。")
+    ("<strong>The result.</strong> Two new commits on main, and 11 tests pass."
+     . "<strong>結果。</strong> main に新しいコミットが 2 つ、試験は 11 個が通ります。")
+    ("<strong><code>kiai stats</code>.</strong> The time and the tokens of each agent, by role. The checks and the judging ran on this computer."
+     . "<strong><code>kiai stats</code>。</strong> エージェントと役割ごとの時間とトークン。確認と判定は、このコンピュータの中で動きました。")
+    ("<strong><code>kiai sh</code>.</strong> The agent shell: <code>+TEXT</code> teaches a lesson, <code>@claude TEXT</code> starts a task, <code>ls</code> lists the tasks."
+     . "<strong><code>kiai sh</code>。</strong> エージェント用のシェル。<code>+文</code> で教訓を教え、<code>@claude 文</code> でタスクを始め、<code>ls</code> でタスクを一覧します。")
+    ("This run took 19 min for two small issues, with one round of fixes. A run of the same two issues just before the recording took 5 min, with none. The files that made the recording are in <a href=\"%s\">scripts/demo</a>."
+     . "この実行は、小さな issue 2 件に 19 分かかり、直しが 1 回ありました。録画の直前に同じ 2 件を通したときは 5 分で、直しはありませんでした。録画に使ったファイルは <a href=\"%s\">scripts/demo</a> にあります。")
     ("New to kiAI?" . "kiAI は初めて？")
     ("→ Read the cheatsheet!" . "→ チートシートを読む！")
     ("kiAI Emacs %s has these new features, among others:" . "kiAI Emacs %s のおもな新しい点（etc/NEWS の見出し、英語）：")
@@ -555,6 +580,7 @@ version, the links, a header, the body in bands, and a dark footer."
      "</div>\n"
      (format "<p class=\"needs\">%s · %s</p>\n" (kiai-site--t "Version %s" kiai-version)
              (kiai-site--t "With GNU Emacs 30 and Git."))
+     (format "<p class=\"watch\"><a href=\"#demo\">%s</a></p>\n" (kiai-site--t "Watch it run (88 seconds)"))
      (format "<img class=\"teaser\" src=\"%sscreenshot.png\" alt=\"%s\">\n" up
              (kiai-site--esc (kiai-site--t "kiAI Emacs: the board of a project, and Claude and Codex compared on the same task"))))))
 
@@ -590,6 +616,33 @@ version, the links, a header, the body in bands, and a dark footer."
                        '(1 2) "")
             "</div>")))
 
+;; The recording is scripts/demo/demo.cast, and docs/demo.mp4 is drawn
+;; from it by scripts/demo/render.py: the times below are read from it.
+(defun kiai-site--demo (up)
+  "The band of the demo video, with what it shows; UP leads to docs/."
+  (concat
+   "<div class=\"demo\" id=\"demo\"><div class=\"container\">\n"
+   (format "<h2>%s</h2>\n<p>%s</p>\n" (kiai-site--t "See it run")
+           (kiai-site--t "A recording of a terminal. A small Python program has three tests and two open issues; one command, <code>kiai auto</code>, takes both issues on, and both come back merged. A script typed the commands; what the terminal shows is as it came, with nothing added and nothing cut."))
+   (format "<video controls muted playsinline preload=\"metadata\" width=\"1348\" height=\"936\" poster=\"%sdemo.png\" aria-label=\"%s\"><source src=\"%sdemo.mp4\" type=\"video/mp4\"></video>\n"
+           up (kiai-site--esc (kiai-site--t "A recording of a terminal: kiai auto takes on two open issues, and both are merged")) up)
+   (format "<p class=\"clock\">%s</p>\n"
+           (kiai-site--t "The waits are shortened: the clock at the lower right shows the real time. The recording is 20 min 55 s long, and the video 88 s."))
+   (format "<h3>%s</h3>\n<ol>%s</ol>\n" (kiai-site--t "What you see")
+           (mapconcat (lambda (s) (format "<li>%s</li>" (kiai-site--t s)))
+                      '("<strong>The project.</strong> Three tests pass, and two issues are open."
+                        "<strong><code>kiai auto --wait</code>.</strong> Codex works on the two issues at the same time. kiAI runs the tests, and the model on this computer checks the work and judges it. The second issue is merged 6 min 19 s after the command."
+                        "<strong>A failure nobody had to see.</strong> Joined with what was just merged, the tests of the first issue fail. kiAI has it fixed: the tests pass after one round of fixes, the check passes again, and the issue is merged 19 min 5 s after the command. The model on this computer fixed a copy at the same time (plan B); it was not kept."
+                        "<strong><code>kiai auto log a1</code>.</strong> Every step of that run, with its time."
+                        "<strong>The result.</strong> Two new commits on main, and 11 tests pass."
+                        "<strong><code>kiai stats</code>.</strong> The time and the tokens of each agent, by role. The checks and the judging ran on this computer."
+                        "<strong><code>kiai sh</code>.</strong> The agent shell: <code>+TEXT</code> teaches a lesson, <code>@claude TEXT</code> starts a task, <code>ls</code> lists the tasks.")
+                      ""))
+   (format "<p class=\"note\">%s</p>\n"
+           (kiai-site--t "This run took 19 min for two small issues, with one round of fixes. A run of the same two issues just before the recording took 5 min, with none. The files that made the recording are in <a href=\"%s\">scripts/demo</a>."
+                         "https://github.com/Rhizobium-gits/KiAI-Emacs/tree/main/scripts/demo"))
+   "</div></div>\n"))
+
 (defun kiai-site--home ()
   "The body of the home page: what kiAI is good at, the cheatsheet, the
 command and the latest release.  The longer text is on pages of its own."
@@ -602,6 +655,7 @@ command and the latest release.  The longer text is on pages of its own."
          (command-id (if en "the-kiai-command" "kiai-コマンド"))
          (kiai-site--anchors (list command-id)))
     (concat
+     (kiai-site--demo up)
      (format "<div class=\"features\" id=\"what-is-new\"><div class=\"container\">\n<h2>%s</h2>\n%s\n</div></div>\n"
              (kiai-site--t "Why kiAI") (kiai-site--md new refs))
      (format "<div class=\"tour-banner\"><div class=\"container\">%s <a href=\"%skiai-emacs-cheatsheet%s.pdf\">%s</a></div></div>\n"

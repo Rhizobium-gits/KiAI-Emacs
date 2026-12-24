@@ -73,6 +73,20 @@ li { list-style: square; margin: 0 0 10px 1.6em; }
 .features code { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .28); color: #fff; }
 .features p { max-width: 860px; margin-left: auto; margin-right: auto; }
 
+/* The demo: a recording of a terminal, and what it shows. */
+.header p.watch { font-size: 1em; margin-top: 14px; }
+.demo { background: #2B2733; color: #f1eee8; }
+.demo h2 { text-align: center; color: #EEE2FF; }
+.demo h3 { color: #EEE2FF; margin-top: 26px; }
+.demo p { max-width: 860px; margin-left: auto; margin-right: auto; }
+.demo a { color: #FFDE8F; }
+.demo video { display: block; width: 100%; height: auto; margin: 22px 0 8px; border: 1px solid rgba(255, 255, 255, .18); background: #181A1F; }
+.demo p.clock, .demo p.note { font-size: .9em; color: #cfc8d8; }
+.demo ol { max-width: 860px; margin: 12px auto 18px; padding-left: 1.4em; }
+.demo ol li { list-style: decimal; margin: 8px 0; }
+.demo li strong { color: #fff; }
+.demo code { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); color: #fff; }
+
 /* New to kiAI? */
 .tour-banner { background: #4F3774; color: #fff; text-align: center; font-size: 1.2em; }
 .tour-banner .container { padding: 12px 20px; }
