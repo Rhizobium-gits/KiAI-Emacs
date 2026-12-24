@@ -27,7 +27,7 @@
 ;; in a worktree of its own, runs the tests, reads the diff against
 ;; where the branch left its base, and changes nothing.  Who reviews is
 ;; chosen as for a check (`kiai-autopilot-pick'): the model on this computer
-;; when it is free, so a review spends no cloud tokens.
+;; when it can run, so a review spends no cloud tokens.
 ;;
 ;; With :review (:watch t), the kernel looks at the open pull requests
 ;; every :every minutes and reviews each new head, one at a time.  Pull

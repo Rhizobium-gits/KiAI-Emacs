@@ -75,10 +75,10 @@
   (should-not (kiai-autopilot-decision "Looks good.")))
 
 (ert-deftest kiai-autopilot-picks-who-works ()
-  "Implementing goes to the agent :roles names, checking to an agent in
-the cloud, judging to the model on this computer; busy, full and checked
-agents give way.  Plan B, the remix, goes to the model on this computer
-from the first round, when it has room, and to the cloud from round 2."
+  "Implementing goes to the agents in the cloud, first the one :roles
+names; checking and judging to the model on this computer, which stays
+behind them, full or not.  Plan B, the remix, goes to the model on this
+computer when it has room, and to the cloud only when :remix names it."
   (let* ((home (make-temp-file "kiai-at-home-" t))
          (process-environment (cons (concat "KIAI_HOME=" home) process-environment))
          (kiai-language 'en)
@@ -93,17 +93,28 @@ from the first round, when it has room, and to the cloud from round 2."
     (with-temp-file (expand-file-name "m.gguf" home))
     (should (equal (car (kiai-autopilot-pick "implement")) "cloud"))
     (should (string-search "named in :roles" (cdr (kiai-autopilot-pick "implement"))))
-    ;; Checking: an agent in the cloud, and not the one whose work it is.
-    (should (equal (car (kiai-autopilot-pick "check")) "cloud"))
-    (should (kiai-autopilot--local-p (car (kiai-autopilot-pick "check" "cloud"))))
+    ;; Checking: the model on this computer that :verify means.
+    (should (equal (car (kiai-autopilot-pick "check")) "local"))
+    (should (equal (car (kiai-autopilot-pick "check" "cloud")) "local"))
+    (should (string-search "runs on this computer" (cdr (kiai-autopilot-pick "check"))))
+    ;; :verify may name an agent in the cloud; without a model on this
+    ;; computer, an agent in the cloud checks.
+    (let ((kiai-kernel--config (plist-put (copy-sequence kiai-kernel--config) :verify "cloud")))
+      (should (equal (car (kiai-autopilot-pick "check")) "cloud"))
+      (should (string-search "named in :verify" (cdr (kiai-autopilot-pick "check")))))
+    (let ((kiai-kernel--config (plist-put (copy-sequence kiai-kernel--config) :auto '(:agents ("cloud")))))
+      (should (equal (car (kiai-autopilot-pick "check" "cloud")) "cloud")))
     ;; Judging: a model on this computer, and not the one whose work it is.
     (should (equal (car (kiai-autopilot-pick "judge")) "local"))
     (should (string-search "runs on this computer" (cdr (kiai-autopilot-pick "judge"))))
     (should (equal (car (kiai-autopilot-pick "judge" "local")) "checker"))
-    ;; Plan B: the model on this computer at once, the cloud from round 2.
+    ;; Plan B: the model on this computer at once, and never the cloud
+    ;; unless :remix names it.
     (should (kiai-autopilot--local-p (kiai-autopilot-rival "cloud" 1)))
     (should-not (kiai-autopilot-rival "local" 1))
-    (should (equal (kiai-autopilot-rival "local" 2) "cloud"))
+    (should-not (kiai-autopilot-rival "local" 2))
+    (let ((kiai-kernel--config (plist-put (copy-sequence kiai-kernel--config) :auto '(:remix "cloud"))))
+      (should (equal (kiai-autopilot-rival "local" 2) "cloud")))
     (let ((kiai-kernel--tasks (list (list :id "t0" :agent "local" :status "running"))))
       ;; One slot of the two is kept for answers.
       (should (equal (kiai-autopilot-rival "cloud" 1) "checker"))
@@ -111,19 +122,20 @@ from the first round, when it has room, and to the cloud from round 2."
         (should-not (kiai-autopilot-rival "cloud" 1))))
     (let ((kiai-kernel--config (plist-put (copy-sequence kiai-kernel--config) :auto '(:remix "off"))))
       (should-not (kiai-autopilot-rival "cloud" 5)))
-    ;; Busy agents give way; a full model on this computer is passed over.
+    ;; A full model on this computer still checks and judges: the work
+    ;; waits for its turn there.
     (setq kiai-kernel--tasks (list (list :id "t1" :agent "cloud" :status "running")
                                    (list :id "t2" :agent "local" :status "running")
                                    (list :id "t3" :agent "local" :status "queued")))
     (should (equal (car (kiai-autopilot-pick "implement")) "cloud"))
-    (should (equal (car (kiai-autopilot-pick "check")) "cloud"))
-    (should (equal (car (kiai-autopilot-pick "judge" "checker")) "cloud"))
+    (should (equal (car (kiai-autopilot-pick "check")) "local"))
+    (should (equal (car (kiai-autopilot-pick "judge" "checker")) "local"))
     (setq kiai-kernel--tasks (append kiai-kernel--tasks (list (list :id "t4" :agent "cloud" :status "running")
                                                               (list :id "t5" :agent "cloud" :status "running"))))
-    (should (equal (car (kiai-autopilot-pick "implement")) "checker"))
-    (should (string-search "cloud is busy" (cdr (kiai-autopilot-pick "implement"))))
-    ;; A busy agent in the cloud still checks before a model on this computer.
-    (should (equal (car (kiai-autopilot-pick "check")) "cloud"))
+    ;; A busy agent in the cloud still implements before a model on this computer.
+    (should (equal (car (kiai-autopilot-pick "implement")) "cloud"))
+    (let ((kiai-kernel--config (plist-put (copy-sequence kiai-kernel--config) :auto '(:agents ("local" "checker")))))
+      (should (equal (car (kiai-autopilot-pick "implement")) "checker")))
     (let ((kiai-kernel--config (plist-put (copy-sequence kiai-kernel--config) :auto '(:agents ("nobody")))))
       (should-not (kiai-autopilot-pick "check")))))
 
@@ -593,8 +605,9 @@ round of fixes for the other."
 (ert-deftest kiai-autopilot-starts-no-plan-b-where-none-was-kept ()
   "With :remix \"auto\", the model on this computer remixes from the first
 round, unless the record of the project says its plan Bs are not kept
-\(`kiai-stats-plan-b-off-p'): then only an agent in the cloud does, from
-round :remix-after.  An agent that :remix names is not held back."
+\(`kiai-stats-plan-b-off-p'): then nobody does.  An agent that :remix
+names, on this computer or in the cloud, remixes from round
+:remix-after and is not held back."
   (let ((remix "auto") (off nil))
     (cl-letf (((symbol-function 'kiai-autopilot-settings) (lambda () (list :remix remix :remix-after 2)))
               ((symbol-function 'kiai-autopilot--ready) (lambda (&optional _any) (list "claude" "codex" "local")))
@@ -604,6 +617,9 @@ round :remix-after.  An agent that :remix names is not held back."
               ((symbol-function 'kiai-stats-plan-b-off-p) (lambda () off)))
       (should (equal (kiai-autopilot-rival "claude" 1) "local"))
       (setq off t)
+      (should-not (kiai-autopilot-rival "claude" 1))
+      (should-not (kiai-autopilot-rival "claude" 2))
+      (setq remix "codex")
       (should-not (kiai-autopilot-rival "claude" 1))
       (should (equal (kiai-autopilot-rival "claude" 2) "codex"))
       (setq remix "local")

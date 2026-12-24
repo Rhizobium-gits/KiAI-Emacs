@@ -310,6 +310,20 @@ the turn ends.  [#81]
 
 ** Autopilot
 
++++
+*** The agents in the cloud work, and the model on this computer stays behind them.
+Claude and Codex implement.  The model on this computer checks and
+judges their work and reviews pull requests, whether it is busy or
+not: a check waits for its turn there and spends no tokens in the
+cloud.  Before, an agent in the cloud checked first, which was mostly
+Codex.  A check by the model is slower (a median of 7 minutes against
+1 for Codex, in the comparison on six issues); ':verify "codex"' has
+Codex check as before.  Without such a model, an agent in the cloud
+checks.  No agent checks or judges its own work where another can run.
+A model on this computer implements only when no agent in the cloud
+can, and with ':remix "auto"' no agent in the cloud remixes: only one
+that ':remix' names does.  [#121]
+
 ---
 *** Stopping a run that is done changes nothing.
 'kiai auto stop' on a run whose work was merged marked it "stopped",

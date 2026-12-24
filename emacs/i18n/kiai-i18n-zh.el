@@ -723,6 +723,9 @@
  "named in :roles"
  "由 :roles 指定"
 
+ "named in :verify"
+ "由 :verify 指定"
+
  "runs on this computer"
  "在这台计算机上运行"
 

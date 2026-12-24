@@ -40,11 +40,13 @@
 ;; kiAI merges only when the check passes and the judge says merge.  The
 ;; judge is given the changes, so that it answers at once.
 ;;
-;; Who does each step is chosen when it starts (`kiai-autopilot-pick'): an
-;; agent that can run now, the least busy one, an agent in the cloud for
-;; checking (it reads and runs things for minutes), the model on this
-;; computer for judging when it is free (it spends no tokens), and,
-;; where there is a choice, not the agent whose work is judged.
+;; Who does each step is chosen when it starts (`kiai-autopilot-pick').
+;; The agents in the cloud implement: the one :roles names, or the least
+;; busy.  The model on this computer stays behind them: it checks and
+;; judges their work and reviews pull requests, and spends no tokens.
+;; Its work waits for its turn rather than going to the cloud.  Without
+;; such a model, or with :verify naming another agent, an agent in the
+;; cloud checks, and where there is a choice, not the one whose work it is.
 ;; Whether to merge is decided by a judge, an agent in a session of its
 ;; own, unless :auto (:merge "human") leaves it to a person.
 ;;
@@ -53,8 +55,8 @@
 ;; whether they are real, and fixes its copy its own way, in the
 ;; background, while the implementer fixes its own.  With :remix "auto"
 ;; that is the model on this computer from the first failure (it spends
-;; no tokens), or another agent from round :remix-after (2); :remix may
-;; name the agent, or be "off".  The attempt that passes its check first
+;; no tokens), and no agent in the cloud; :remix may name an agent, which
+;; remixes from round :remix-after (2), or be "off".  The attempt that passes its check first
 ;; is kept, and the other stops; when the other is being checked at that
 ;; moment, kiAI waits for that check only, and when both pass, an agent
 ;; compares them and picks the better.
@@ -338,12 +340,14 @@ Return the time it may run again, or nil."
 
 (defun kiai-autopilot-pick (job &optional avoid prefer)
   "Choose an agent for JOB: \"implement\", \"check\" or \"judge\".
-Prefer, in this order: an agent that can run now; one that is not
-full; PREFER, if given; for implementing, the one :roles names; for
-checking, an agent that is not a model on this computer, which reads
-and runs things for minutes; for judging (and picking), a model on
-this computer, which kiAI gives the changes, so that it answers at
-once and spends no tokens; not AVOID; the least busy.  Return
+Prefer, in this order: an agent that can run now; PREFER, if given;
+for implementing, an agent in the cloud, and of those the one :roles
+names; for checking, the agent :verify names, which is the model on
+this computer when it can run; for judging (and picking), a model on
+this computer; the least busy.  AVOID comes last of those that can run,
+whatever else speaks for it.  A model on this computer
+that is full is passed over for implementing only: a check or a
+judgment waits for its turn there, and spends no tokens.  Return
 \(AGENT . REASON), or nil when no agent can run."
   (let* ((allowed (plist-get (kiai-autopilot-settings) :agents))
          (ready (cl-remove-if-not
@@ -361,18 +365,22 @@ once and spends no tokens; not AVOID; the least busy.  Return
                                     (mapcar (lambda (a) (plist-get a :name)) ready)))
          (score (lambda (name)
                   (let ((busy (kiai-autopilot--busy name)) (local (kiai-autopilot--local-p name)))
-                    (+ (if (and local (>= busy slots)) 1000 0)
-                       (if (and prefer (equal name prefer)) -500 0)
+                    (+ (if (and prefer (equal name prefer)) -500 0)
                        (pcase job
-                         ("implement" (if (equal name preferred) 0 20))
-                         ;; The :verify agent first, among equals.  A model
-                         ;; on this computer checks several times slower
-                         ;; than one in the cloud with five tasks at work.
-                         ("check" (+ (if local 60 0) (if (equal name verifier) -1 0)))
-                         (_ (+ (if local 0 20) (if (equal name verifier) -1 0))))
-                       ;; Independence outweighs six busy tasks, not seven,
-                       ;; and a check on this computer.
-                       (if (equal name avoid) 70 0)
+                         ;; The agents in the cloud implement; a model on
+                         ;; this computer only when none of them can run.
+                         ("implement" (+ (if (equal name preferred) 0 20)
+                                         (if local (if (>= busy slots) 1000 300) 0)))
+                         ;; The :verify agent checks, however busy: by
+                         ;; default the model on this computer, where a
+                         ;; check waits for its turn and spends no tokens.
+                         ;; A model on this computer comes before the cloud
+                         ;; in any case.
+                         ("check" (+ (if local -300 0) (if (equal name verifier) -600 0)))
+                         (_ (+ (if local -300 0) (if (equal name verifier) -1 0))))
+                       ;; Independence outweighs all of that: no agent
+                       ;; checks or judges its own work where another can.
+                       (if (equal name avoid) 1000 0)
                        (if (member name slower) 0.5 0)
                        (* 10 busy)))))
          (names (sort (mapcar (lambda (a) (plist-get a :name)) ready)
@@ -382,8 +390,9 @@ once and spends no tokens; not AVOID; the least busy.  Return
              (busy (kiai-autopilot--busy name))
              (why (cond ((and prefer (equal name prefer)) (kiai-t "it passed this work before"))
                         ((and (equal job "implement") (equal name preferred)) (kiai-t "named in :roles"))
-                        ((and (equal job "judge") (kiai-autopilot--local-p name))
+                        ((and (member job '("judge" "check")) (kiai-autopilot--local-p name))
                          (kiai-t "runs on this computer"))
+                        ((and (equal job "check") (equal name verifier)) (kiai-t "named in :verify"))
                         (t (kiai-t "the least busy that can run")))))
         (when (and (equal job "implement") (not (equal name preferred)))
           (setq why (concat why ", " (if (member preferred (mapcar (lambda (a) (plist-get a :name)) ready))
@@ -1231,9 +1240,8 @@ One of its slots is kept for answers: judging, picking, resolving."
 :remix names it, from round :remix-after (2).  With \"auto\": a model on
 this computer from the first round, as it spends no tokens, when it can
 take the work and AVOID is not one, unless the last plan Bs of this
-project were not kept (`kiai-stats-plan-b-off-p'); else, from round
-:remix-after, the least busy agent that is not a model on this
-computer.  Never AVOID."
+project were not kept (`kiai-stats-plan-b-off-p'); an agent in the
+cloud remixes only when :remix names it.  Never AVOID."
   (let* ((s (kiai-autopilot-settings))
          (set (plist-get s :remix))
          (late (>= (or round most-positive-fixnum) (plist-get s :remix-after)))
@@ -1241,9 +1249,8 @@ computer.  Never AVOID."
     (cond
      ((equal set "off") nil)
      ((not (equal set "auto")) (and late (member set names) set))
-     (t (or (and (not (kiai-stats-plan-b-off-p))
-                 (kiai-autopilot--local-rival avoid names))
-            (and late (kiai-autopilot--least-busy (seq-remove #'kiai-autopilot--local-p names))))))))
+     (t (and (not (kiai-stats-plan-b-off-p))
+             (kiai-autopilot--local-rival avoid names))))))
 
 (defun kiai-autopilot--local-rival (avoid names)
   "The model on this computer, of NAMES, that can remix the work of AVOID now.
