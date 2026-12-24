@@ -296,19 +296,6 @@ hangs up while it writes, instead of getting an error it can handle."
                    (if pid-file (format " echo $! >%s" (shell-quote-argument pid-file)) ""))
            program args)))
 
-(defvar w32-start-process-share-console)
-
-(defun kiai-delete-process (process)
-  "Delete PROCESS, as `delete-process' does, without ending this Emacs.
-On MS-Windows, Emacs ends a program it started by closing the window
-of the program's console, when it finds one.  A kernel is started with
-no window, and the console that is found can be the kernel's own: the
-kernel then ended with the program it meant to stop, without a word in
-its log.  Bound to t, `w32-start-process-share-console' makes Emacs
-end the program itself instead."
-  (let ((w32-start-process-share-console t))
-    (delete-process process)))
-
 (defun kiai-prefer-utf-8 ()
   "On MS-Windows, read and write UTF-8 unless told otherwise.
 Elsewhere the system's language already says UTF-8."

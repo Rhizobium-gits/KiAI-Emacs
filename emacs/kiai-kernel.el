@@ -1397,7 +1397,7 @@ request METHOD PARAMS REPLY, or closed STDERR."
                     :sentinel (lambda (p _e)
                                 (unless (process-live-p p)
                                   (run-at-time 0.2 nil #'kiai-kernel--conn-closed conn))))
-                 (error (kiai-delete-process err) (signal (car e) (cdr e))))))
+                 (error (delete-process err) (signal (car e) (cdr e))))))
     (setf (kiai-kernel--conn-process conn) proc
           (kiai-kernel--conn-stderr-process conn) err)
     conn))
@@ -1474,10 +1474,10 @@ request METHOD PARAMS REPLY, or closed STDERR."
 (defun kiai-kernel--conn-kill (conn)
   "Stop the agent of CONN, with every process it started."
   (if (kiai-kernel--conn-builtin conn)
-      (maphash (lambda (_ s) (when-let* ((p (plist-get s :process))) (kiai-delete-process p)))
+      (maphash (lambda (_ s) (when-let* ((p (plist-get s :process))) (delete-process p)))
                (kiai-kernel--conn-sessions conn))
     (when-let* ((p (kiai-kernel--conn-process conn)))
-      (kiai-delete-process p))))
+      (delete-process p))))
 
 (defun kiai-kernel--conn-closed (conn)
   (let ((pending (kiai-kernel--conn-pending conn))
@@ -1486,7 +1486,7 @@ request METHOD PARAMS REPLY, or closed STDERR."
     (maphash (lambda (_ cb) (push cb cbs)) pending)
     (clrhash pending)
     (dolist (cb cbs) (funcall cb nil msg))
-    (when-let* ((e (kiai-kernel--conn-stderr-process conn))) (kiai-delete-process e))
+    (when-let* ((e (kiai-kernel--conn-stderr-process conn))) (delete-process e))
     (funcall (kiai-kernel--conn-handler conn) 'closed (kiai-kernel--conn-stderr conn))))
 
 (defun kiai-kernel--mcp-servers (id)
@@ -1721,9 +1721,7 @@ Call CALLBACK with nil, or with the error."
     (when-let* ((s (gethash (plist-get params :sessionId) (kiai-kernel--conn-sessions conn))))
       (plist-put s :cancelled t)
       (when-let* ((p (plist-get s :process)))
-        ;; As `kiai-delete-process': not by way of a console's window.
-        (when (process-live-p p)
-          (let ((w32-start-process-share-console t)) (signal-process p 'SIGTERM)))))))
+        (when (process-live-p p) (signal-process p 'SIGTERM))))))
 
 (defun kiai-kernel--codex-overrides (mcp)
   "`-c' settings that hand the session's MCP servers to Codex."
@@ -1888,7 +1886,7 @@ stands.  Codex takes it as `model_reasoning_effort'."
                        (run-at-time
                         0.2 nil
                         (lambda ()
-                          (kiai-delete-process err)
+                          (delete-process err)
                           (let ((cancelled (plist-get s :cancelled)))
                             (plist-put s :process nil)
                             (cond
@@ -1904,7 +1902,7 @@ stands.  Codex takes it as `model_reasoning_effort'."
                                                         :usage (list :totalTokens (+ in out)
                                                                      :inputTokens in :outputTokens out))
                                          nil))))))))))
-                (error (kiai-delete-process err)
+                (error (delete-process err)
                        (run-at-time 0 nil callback nil (error-message-string e))
                        nil))))
         (when proc
@@ -2360,7 +2358,7 @@ read the socket file knows the secret."
     (if (and (equal (kiai-kernel--str msg :method) "hello")
              (equal (kiai-kernel--str (plist-get msg :params) :secret) kiai-kernel--secret))
         (process-put proc 'kiai-ok t)
-      (kiai-delete-process proc))))
+      (delete-process proc))))
 
 (defun kiai-kernel--client-sentinel (proc _event)
   (unless (process-live-p proc)
@@ -2392,7 +2390,7 @@ read the socket file knows the secret."
   (when (and kiai-kernel--server kiai-kernel--socket)
     (ignore-errors (delete-file kiai-kernel--socket)))
   (dolist (p (process-list))
-    (ignore-errors (kiai-delete-process p))))
+    (ignore-errors (delete-process p))))
 
 (defun kiai-kernel-serve (root)
   "Run the kernel of the project at ROOT until it is told to stop."
