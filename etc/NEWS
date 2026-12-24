@@ -235,15 +235,6 @@ It used to print both as {}, and sent a false in its own parameters as
 ** Kernel
 
 ---
-*** On MS-Windows, stopping a task no longer ends the kernel.
-Emacs ends a program it started by closing the window of the program's
-console, and for a kernel, which has no window, that could be the
-kernel's own console: when a task of the model on this computer was
-stopped, the kernel sometimes ended with it, with nothing in its log,
-and the next command found no kernel.  kiAI now has Emacs end the
-program itself.  [#114]
-
----
 *** Tests run in a login shell keep the PATH the kernel started with first.
 A login shell sets PATH again, and left out a virtual environment
 activated in the terminal that started the kernel: kiAI's own run of
