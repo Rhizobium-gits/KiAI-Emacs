@@ -54,6 +54,7 @@
 (declare-function kiai-kernel--str "kiai-kernel")
 (declare-function kiai-kernel--num "kiai-kernel")
 (declare-function kiai-kernel--tail "kiai-kernel")
+(declare-function kiai-kernel--send-all "kiai-kernel")
 (declare-function kiai-kernel--head "kiai-kernel")
 (declare-function kiai-kernel--expand "kiai-kernel")
 (declare-function kiai-kernel--which "kiai-kernel")

@@ -255,6 +255,19 @@ It used to print both as {}, and sent a false in its own parameters as
 ** Kernel
 
 ---
+*** The kernel goes on after an error in a sentinel or a filter.
+An Emacs that runs with --batch ends at such an error, with one line
+in its log.  The kernel ended so when a task of the model on this
+computer was stopped while its request was still being sent: the stop
+deleted the program, and the rest of the sending signalled &quot;Output
+file descriptor of kiai-local-chat is closed&quot;.  Sending to a program
+that a stop may delete is no error now, and any other error in a
+sentinel or a filter is written to the log.  Seen on MS-Windows only,
+in the tests of lessons: of 12 rounds of them a run, 7 of 36 rounds
+failed before (in 2 of 3 runs), and 0 of 72 with this (6 runs).
+[#114]
+
+---
 *** Tests run in a login shell keep the PATH the kernel started with first.
 A login shell sets PATH again, and left out a virtual environment
 activated in the terminal that started the kernel: kiAI's own run of
