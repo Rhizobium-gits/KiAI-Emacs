@@ -149,6 +149,14 @@ already, that has a label in ':skip-labels', or that is a record kiAI
 keeps is an error that names it, and then no run starts.  [#111]
 
 +++
+*** An issue whose run was stopped can be named again.
+'kiai auto '#12'' starts a new run for an issue whose last run was
+stopped; 'kiai auto' with no issue named still leaves it out.  When
+that run had committed, its branch stays, and the new run ships on a
+branch with its own id at the end.  An issue whose run waits for you is
+refused with the way to stop that run ('kiai auto stop ID').  [#112]
+
++++
 *** 'kiai lesson "TEXT"' teaches the agents of a project a lesson.
 A lesson is one sentence that whoever works on the project next should
 follow.  It is a record of the project memory, of the kind lesson
@@ -316,6 +324,15 @@ the transcripts of 19 of 22 checks by Codex have "No module named
 pytest", and in the three runs with this text and that of the entry
 above, 1 of 25; the last two of those had another Claude Code.
 [#115]
+
++++
+*** An implementer is told which program runs the tests, too.
+On the same condition as a check.  In the checks above, the 'python3'
+that Codex's commands found was not the first one of the PATH the
+kernel started with, which kiAI's own run of the tests used: the PATH
+an agent is started with does not decide what its commands find, so
+kiAI names the program in words.  Which setting of Codex would make
+its commands keep that PATH was not found.  [#109]
 
 +++
 *** No plan B on this computer once the last 5 were not kept.

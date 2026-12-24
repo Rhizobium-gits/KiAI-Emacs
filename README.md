@@ -679,7 +679,7 @@ goal to a merged pull request without you:
 | Step | What happens |
 |---|---|
 | Issue | An issue for the goal: on GitHub when `origin` is there and `gh` is logged in, otherwise in the project memory |
-| Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run. It is told to change only what the issue asks for: what the code gives for an input the issue does not name must stay as it was, and a result it changes on purpose is to be named in its report, with the reason |
+| Work | An `implementer` task, by the agent `:roles` names or the least busy one that can run. It is told to change only what the issue asks for: what the code gives for an input the issue does not name must stay as it was, and a result it changes on purpose is to be named in its report, with the reason. With the command of `:test` it is told the program kiAI runs the tests with, on the same condition as a check (next row) |
 | Tests | kiAI runs the project's tests (`:test`) on the work itself. When they fail, the work goes back with what they said, as a round of fixes, without a check and without an issue. When they pass, the check is told so, and with which program kiAI ran them (when `:test` begins with the plain name of a program that is in a folder of the `PATH` the kernel started with, the system's own `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin` left out): the shell of an agent may find another `python3`, one that lacks what the tests need |
 | Check | A `verifier` task by another agent, one that is not a model on this computer first. When it fails, what it found becomes an issue and the work goes back for a fix, up to `:rounds` times. When the implementer answers that nothing needs to change and changes nothing, the check (or the judge) is asked once more, with that answer |
 | Judge | At the same time as the check, a `judge` task, the model on this computer first, is given the issue, the changes and how the tests went, and answers `MERGE: YES` or `MERGE: NO`. kiAI goes on only when the check passes and the judge says yes. A no becomes an issue and another round of fixes, together with what the check found |
@@ -1537,7 +1537,12 @@ every run was merged, and 1 if not. In `kiai auto '#12,#15'` the quotes
 keep `#` from your shell, which reads it as the start of a comment; an
 issue named that is not open, that a run has taken on already, that has
 a label in `:skip-labels`, or that is a record kiAI keeps (its journal)
-is an error that names it, and then no run starts.
+is an error that names it, and then no run starts. An issue whose run
+was stopped is the exception: named, it is taken on again in a new run
+(`kiai auto` with no issue named still leaves it out). If that run had
+committed, its branch stays, and the new run ships on a branch with its
+own id at the end. An issue whose run waits for you is refused until you
+stop that run (`kiai auto stop ID`).
 
 Every key and command is also in a two-page sheet to print,
 [docs/kiai-emacs-commands.pdf](docs/kiai-emacs-commands.pdf) (in Japanese:

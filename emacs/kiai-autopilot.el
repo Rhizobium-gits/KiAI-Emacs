@@ -612,16 +612,24 @@ GitHub's, or without GitHub the project memory's.  Each is a plist:
                              (string-to-number (substring (plist-get b :id) 1)))
                         (string< ca cb))))))))
 
-(defun kiai-autopilot--left-out (issue)
+(defun kiai-autopilot--left-out (issue &optional named)
   "Why the autopilot leaves ISSUE out, or nil if it is one to take on.
 ISSUE is one of `kiai-autopilot-open-issues'.  The reason is a phrase
 to put after the reference of the issue; `kiai-autopilot-issues-to-take'
-says which issues are left out."
-  (let* ((run (seq-find (lambda (r) (equal (plist-get r :issue) (plist-get issue :ref)))
-                        kiai-autopilot--runs))
+says which issues are left out.
+
+With NAMED, a person named the issue: one whose last run was stopped
+is then taken on again, in a new run.  One whose last run waits for a
+person is not, until that run is stopped: it still holds its work."
+  (let* ((run (car (last (seq-filter (lambda (r) (equal (plist-get r :issue) (plist-get issue :ref)))
+                                     kiai-autopilot--runs))))
          (skip (mapcar #'downcase (plist-get (kiai-autopilot-settings) :skip-labels)))
          (label (seq-find (lambda (l) (member (downcase l) skip)) (plist-get issue :labels))))
-    (cond (run (format "was taken on by the run %s already (%s)" (plist-get run :id) (plist-get run :status)))
+    (cond ((and run named (equal (plist-get run :status) "stopped")) nil)
+          ((and run named (equal (plist-get run :status) "needs_you"))
+           (format "waits for you in the run %s: stop that run (`kiai auto stop %s`), then name the issue again"
+                   (plist-get run :id) (plist-get run :id)))
+          (run (format "was taken on by the run %s already (%s)" (plist-get run :id) (plist-get run :status)))
           (label (format "has the label %s, which the autopilot leaves out (:skip-labels)" label))
           ((string-match-p (regexp-opt (list kiai-autopilot-check-mark "<!-- kiai:journal -->"))
                            (plist-get issue :body))
@@ -638,11 +646,12 @@ taken on, whatever became of it (a person looks at those)."
   "The ISSUES that REFS name, in the order of REFS, each of them once.
 ISSUES are the open ones, as `kiai-autopilot-open-issues' gives them.
 A reference to none of them, or to one the autopilot leaves out, is an
-error that names it and says why."
+error that names it and says why.  An issue whose last run was stopped
+is not left out here: naming it starts a new run for it."
   (mapcar (lambda (ref)
             (let* ((issue (or (seq-find (lambda (i) (equal (plist-get i :ref) ref)) issues)
                               (error "%s is not an open issue" ref)))
-                   (why (kiai-autopilot--left-out issue)))
+                   (why (kiai-autopilot--left-out issue t)))
               (when why (error "%s %s" ref why))
               issue))
           (seq-uniq refs)))
@@ -775,7 +784,12 @@ there is none.  Lessons never stop a run."
                  :group (plist-get run :id)
                  :prompt (format "%s\n\n%sThis is issue %s. Make the change in small, tested steps: add or update tests, and run them%s before you finish. %s Do not commit or push: kiAI makes the commit and the pull request."
                                  (plist-get run :goal) (kiai-autopilot--lessons run) (plist-get run :issue)
-                                 (if (string-empty-p test) "" (format " (`%s`)" test))
+                                 (if (string-empty-p test) ""
+                                   ;; An agent whose commands run in a login shell
+                                   ;; may find another program of that name.
+                                   (let ((program (kiai-autopilot--tests-program)))
+                                     (if program (format " (`%s`; kiAI runs them with `%s`)" test program)
+                                       (format " (`%s`)" test))))
                                  kiai-autopilot-keep-text))))
         (plist-put run :task (plist-get tk :id))
         (plist-put run :step "work")
@@ -1468,6 +1482,15 @@ The agent that picks between two attempts is given half for each.")
     (unless (kiai-kernel--ok r) (error "Commit failed: %s" (kiai-kernel--err r)))
     (kiai-kernel-git-rev wt "HEAD")))
 
+(defun kiai-autopilot--free-branch (branch id)
+  "BRANCH, or BRANCH-ID when the repository has a branch BRANCH already.
+An earlier run for the same issue, stopped after its commit, left one:
+the run ID then ships on a branch of its own, and the old one stays."
+  (if (kiai-kernel--ok (kiai-kernel--git kiai-kernel-root "rev-parse" "-q" "--verify"
+                                         (concat "refs/heads/" branch)))
+      (format "%s-%s" branch id)
+    branch))
+
 (defun kiai-autopilot--step-ship (run)
   "Make RUN's work one commit on its branch; push it and open the pull request."
   (catch 'kiai-autopilot--behind
@@ -1481,7 +1504,9 @@ The agent that picks between two attempts is given half for each.")
          (wt (plist-get run :worktree)))
     (when first
       (let ((base (kiai-autopilot--base run))
-            (branch (kiai-autopilot-branch-name (plist-get run :type) (plist-get run :issue) (plist-get run :title))))
+            (branch (kiai-autopilot--free-branch
+                     (kiai-autopilot-branch-name (plist-get run :type) (plist-get run :issue) (plist-get run :title))
+                     (plist-get run :id))))
         (when github (kiai-autopilot--git-out kiai-kernel-root "fetch" "-q" "origin"))
         ;; Other work reached the base after this work began: even when
         ;; the two join without a conflict, they may not work together.

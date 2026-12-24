@@ -577,7 +577,13 @@ is an error that names it and starts nothing."
       (kiai-shell-test--wait
        "the runs to stop"
        (lambda () (not (cl-some (lambda (r) (member (plist-get r :status) '("running" "queued"))) (funcall runs))))
-       60))))
+       60)
+      ;; Its run stopped: named again, the issue is taken on again, in a
+      ;; new run.  `kiai auto' with nothing named still leaves it out.
+      (when (equal (plist-get (car (funcall runs)) :status) "stopped")
+        (should (equal (kiai-rpc socket "auto.issues") []))
+        (should (string-match-p "\\`a3  running  I1 issue-check: add hello\n" (kiai-shell-run "I1" repo)))
+        (kiai-shell-run "auto stop a3" repo)))))
 
 (ert-deftest kiai-shell-auto-with-only-takes-those-in-that-order ()
   "The kernel's auto.issues with :only starts a run for each issue named,
