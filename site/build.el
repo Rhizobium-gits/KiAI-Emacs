@@ -67,6 +67,12 @@
     ("Against VS Code, on 7 real issues" . "VS Code との比べ（実際の 7 件）")
     ("The kiai command" . "kiai コマンド")
     ("Releases" . "リリース")
+    ("Why kiAI" . "kiAI の強み")
+    ("How it works" . "しくみ")
+    ("Measurements" . "測定")
+    ("How it does it" . "それを支えるもの")
+    ("How it does it, part by part" . "それを支えるものを、ひとつずつ")
+    ("Every number, and how it was measured" . "すべての数字と、測り方")
     ("<em>kiAI Emacs %s is out</em>, get it <a href=\"%s\">here</a>!"
      . "<em>kiAI Emacs %s</em> が出ました。入手は<a href=\"%s\">こちら</a>。")
     ("A new Emacs for the age of AI." . "AI 時代の新しい Emacs。")
@@ -278,10 +284,25 @@ The first row whose PREFIX a line begins with describes it.")
 (defvar kiai-site--anchors nil
   "The ids of the page being written that the README's own links may point to.")
 
+(defconst kiai-site--elsewhere
+  '(("works" "features" "できること" "how-it-does-it" "それを支えるもの")
+    ("measured" "against-vs-code-on-7-real-issues" "vs-code-との比べ実際の-7-件"
+     "against-vs-code-on-six-issues" "vs-code-との比べ6-件の課題"
+     "compared-with-other-editors" "他のエディタとの比べ" "with-real-agents" "本物のエージェントで"))
+  "The page of the site each of these ids of the README is on: (PAGE ID...).")
+
 (defun kiai-site--href (url)
-  "URL as a link from the site: the README's own links go to the repository."
+  "URL as a link from the site: the README's own links go to the repository.
+But those to a part that is on the page being written, or on another
+page of the site."
   (cond ((string-match-p "\\`[a-z]+:" url) url)
         ((member (substring url 1) kiai-site--anchors) url)
+        ((and (string-prefix-p "#" url)
+              (seq-find (lambda (e) (member (substring url 1) (cdr e))) kiai-site--elsewhere))
+         (concat (if (equal kiai-site--lang "en") "" "../")
+                 (kiai-site--path (car (seq-find (lambda (e) (member (substring url 1) (cdr e))) kiai-site--elsewhere))
+                                  kiai-site--lang)
+                 url))
         ((string-prefix-p "#" url) (concat kiai-site-repo url))
         (t (concat kiai-site-repo "/blob/main/" url))))
 
@@ -455,7 +476,8 @@ PREFIX goes before each key."
 ;;;; Pages
 
 (defconst kiai-site--pages
-  '(("index" "Home") ("download" "Download") ("commands" "Commands") ("news" "News"))
+  '(("index" "Home") ("works" "How it works") ("measured" "Measurements")
+    ("download" "Download") ("commands" "Commands") ("news" "News"))
   "The pages, in the order of the tabs.")
 
 (defun kiai-site--path (page lang)
@@ -463,8 +485,8 @@ PREFIX goes before each key."
   (concat (if (equal lang "en") "" "ja/") page ".html"))
 
 (defconst kiai-site--nav
-  '(("index" "Home" "index") ("new" "What is new" "index" "what-is-new")
-    ("releases" "Releases" "index" "releases") ("download" "Download" "download")
+  '(("index" "Home" "index") ("works" "How it works" "works") ("measured" "Measurements" "measured")
+    ("download" "Download" "download")
     ("commands" "Commands" "commands") ("cheatsheet" "Cheatsheet" pdf))
   "The links at the top of each page: (ID LABEL PAGE [ANCHOR]), PAGE pdf for the cheatsheet.")
 
@@ -569,30 +591,19 @@ version, the links, a header, the body in bands, and a dark footer."
             "</div>")))
 
 (defun kiai-site--home ()
-  "The body of the home page: the bands under the header, as on the site of GNU Emacs."
+  "The body of the home page: what kiAI is good at, the cheatsheet, the
+command and the latest release.  The longer text is on pages of its own."
   (let* ((en (equal kiai-site--lang "en"))
          (readme (kiai-site--read (if en "README.md" "README.ja.md")))
          (refs (kiai-site--refs readme))
          (up (if en "" "../"))
-         (intro (kiai-site--section readme (if en "Introduction" "kiAI Emacs について")))
-         (command (kiai-site--section readme (if en "The kiai command" "kiai コマンド")))
-         (features (if en (kiai-site--section readme "Features")
-                     (kiai-site--section readme "できること")))
-         (new (kiai-site--section readme (if en "What is new" "何が新しいか")))
-         (backlog-id (if en "against-vs-code-on-six-issues" "vs-code-との比べ6-件の課題"))
-         (bench-id (if en "against-vs-code-on-7-real-issues" "vs-code-との比べ実際の-7-件"))
+         (command (kiai-site--section readme (if en "The kiai command" "kiai コマンド") t))
+         (new (kiai-site--section readme (if en "What is new" "何が新しいか") t))
          (command-id (if en "the-kiai-command" "kiai-コマンド"))
-         (compared-id (if en "compared-with-other-editors" "他のエディタとの比べ"))
-         (real-id (if en "with-real-agents" "本物のエージェントで"))
-         ;; What is new points at the measurements, further down this page.
-         (kiai-site--anchors (list command-id bench-id backlog-id compared-id real-id))
-         (bench (kiai-site--section readme (if en "Against VS Code, on 7 real issues" "VS Code との比べ（実際の 7 件）")))
-         (backlog (kiai-site--section readme (if en "Against VS Code, on six issues" "VS Code との比べ（6 件の課題）")))
-         (compared (kiai-site--section readme (if en "Compared with other editors" "他のエディタとの比べ")))
-         (real (kiai-site--section readme (if en "With real agents" "本物のエージェントで"))))
+         (kiai-site--anchors (list command-id)))
     (concat
      (format "<div class=\"features\" id=\"what-is-new\"><div class=\"container\">\n<h2>%s</h2>\n%s\n</div></div>\n"
-             (kiai-site--t "What is new") (kiai-site--md new refs))
+             (kiai-site--t "Why kiAI") (kiai-site--md new refs))
      (format "<div class=\"tour-banner\"><div class=\"container\">%s <a href=\"%skiai-emacs-cheatsheet%s.pdf\">%s</a></div></div>\n"
              (kiai-site--t "New to kiAI?") up (if en "" "-ja") (kiai-site--t "→ Read the cheatsheet!"))
      (format "<div class=\"videos\" id=\"cheatsheet\"><div class=\"container\">\n<h2>%s</h2>\n<p>%s</p>\n%s\n</div></div>\n"
@@ -601,12 +612,9 @@ version, the links, a header, the body in bands, and a dark footer."
              (kiai-site--sheet-pictures up))
      "<div class=\"content\"><div class=\"container\">\n"
      (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" command-id (kiai-site--t "The kiai command") (kiai-site--md command refs))
-     (format "<section class=\"intro\">\n<h2>%s</h2>\n%s\n</section>\n" (kiai-site--t "Introduction") (kiai-site--md intro refs))
-     (format "<section class=\"list\">\n<h2>%s</h2>\n%s\n</section>\n" (kiai-site--t "Features") (kiai-site--md features refs))
-     (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" bench-id (kiai-site--t "Against VS Code, on 7 real issues") (kiai-site--md bench refs))
-     (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" backlog-id (kiai-site--t "Against VS Code, on six issues") (kiai-site--md backlog refs))
-     (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" compared-id (kiai-site--t "Compared with other editors") (kiai-site--md compared refs))
-     (format "<section id=\"%s\">\n<h2>%s</h2>\n%s\n</section>\n" real-id (kiai-site--t "With real agents") (kiai-site--md real refs))
+     (format "<p class=\"more\"><a href=\"%s%s\">%s</a> · <a href=\"%s%s\">%s</a></p>\n"
+             up (kiai-site--path "works" kiai-site--lang) (kiai-site--t "How it does it, part by part")
+             up (kiai-site--path "measured" kiai-site--lang) (kiai-site--t "Every number, and how it was measured"))
      "</div></div>\n"
      "<div class=\"releases\" id=\"releases\"><div class=\"container\">\n"
      (mapconcat (lambda (r)
@@ -614,10 +622,50 @@ version, the links, a header, the body in bands, and a dark footer."
                           (kiai-site--t "kiAI Emacs %s has these new features, among others:" (car r))
                           (mapconcat (lambda (h) (format "<li>%s</li>" (kiai-site--news-title h)))
                                      (seq-take (cdr r) 8) "")))
-                (kiai-site--releases 2) "")
+                (kiai-site--releases 1) "")
      (format "<p><a href=\"%s%s\">%s</a></p>\n" up (kiai-site--path "news" kiai-site--lang)
              (kiai-site--t "Every change, in etc/NEWS"))
      "</div></div>")))
+
+(defun kiai-site--parts (parts)
+  "The body of a page of PARTS of the README: ((ID TITLE HEADING [LIST])...).
+ID is the part's id on the page, TITLE its heading there, and HEADING
+the heading of the README it is under; with LIST, its items are laid
+out as a list of features."
+  (let* ((readme (kiai-site--read (if (equal kiai-site--lang "en") "README.md" "README.ja.md")))
+         (refs (kiai-site--refs readme))
+         (kiai-site--anchors (mapcar #'car parts)))
+    (mapconcat (lambda (p)
+                 (format "<section id=\"%s\"%s>\n<h2>%s</h2>\n%s\n</section>\n" (nth 0 p)
+                         (if (nth 3 p) " class=\"list\"" "")
+                         (nth 1 p) (kiai-site--md (kiai-site--section readme (nth 2 p)) refs)))
+               parts "")))
+
+(defun kiai-site--works ()
+  "The body of the page of how kiAI works."
+  (let ((en (equal kiai-site--lang "en")))
+    (kiai-site--parts
+     (list (list (if en "how-it-does-it" "それを支えるもの") (kiai-site--t "How it does it")
+                 (if en "How it does it" "それを支えるもの") t)
+           (list "introduction" (kiai-site--t "Introduction") (if en "Introduction" "kiAI Emacs について"))
+           (list (if en "features" "できること") (kiai-site--t "Features") (if en "Features" "できること") t)))))
+
+(defun kiai-site--measured ()
+  "The body of the page of what was measured."
+  (let ((en (equal kiai-site--lang "en")))
+    (kiai-site--parts
+     (list (list (if en "against-vs-code-on-7-real-issues" "vs-code-との比べ実際の-7-件")
+                 (kiai-site--t "Against VS Code, on 7 real issues")
+                 (if en "Against VS Code, on 7 real issues" "VS Code との比べ（実際の 7 件）"))
+           (list (if en "against-vs-code-on-six-issues" "vs-code-との比べ6-件の課題")
+                 (kiai-site--t "Against VS Code, on six issues")
+                 (if en "Against VS Code, on six issues" "VS Code との比べ（6 件の課題）"))
+           (list (if en "compared-with-other-editors" "他のエディタとの比べ")
+                 (kiai-site--t "Compared with other editors")
+                 (if en "Compared with other editors" "他のエディタとの比べ"))
+           (list (if en "with-real-agents" "本物のエージェントで")
+                 (kiai-site--t "With real agents")
+                 (if en "With real agents" "本物のエージェントで"))))))
 
 (defun kiai-site--id (s)
   "An id for the heading S: macOS is macos, GNU/Linux gnu-linux."

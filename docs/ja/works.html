@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>しくみ — kiAI Emacs</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="alternate" hreflang="en" href="../works.html">
+</head>
+<body>
+<div class="release-banner"><div class="container"><p><em>kiAI Emacs 0.6.0</em> が出ました。入手は<a href="../ja/download.html">こちら</a>。</p></div></div>
+<div class="header">
+<nav class="main"><a href="../ja/index.html">ホーム</a><a href="../ja/works.html">しくみ</a><a href="../ja/measured.html">測定</a><a href="../ja/download.html">入手</a><a href="../ja/commands.html">コマンド</a><a href="../kiai-emacs-cheatsheet-ja.pdf">チートシート</a><a href="https://github.com/Rhizobium-gits/KiAI-Emacs">ソース</a><a class="lang" href="../works.html" hreflang="en">English</a></nav>
+<div class="container">
+<div class="logo"><a href="../ja/index.html">kiAI Emacs</a><h1>しくみ</h1></div>
+</div>
+</div>
+<div class="page"><div class="container">
+<section id="それを支えるもの" class="list">
+<h2>それを支えるもの</h2>
+<ul><li><strong>チームが裏で動く。</strong> プロジェクトに 1 つのカーネルが、複数のエージェント（Claude・Codex・Gemini・このコンピュータのモデル）を同時に、それぞれ別のタスクで動かします。カーネルはエディタとは別の Emacs（バッチモード）なので、エディタを閉じてもエージェントは働き続け、開き直すか端末から見れば作業がそこにあります。</li><li><strong>1 行に 1 つの操作。</strong> 端末の <code>kiai sh</code> と Emacs の <code>M-x kiai-shell</code> は、エージェントを動かすためのシェルです。<code>@codex パーサーを直して</code> は Codex へのタスク、<code>&gt;t12 タブも扱って</code> はタスク t12 への続き、<code>#12</code> は自動運転に渡す issue、<code>?言葉</code> は自分のノートの検索、<code>!make test</code> はシェルのコマンドです。<code>!</code> を除けば、どれも <code>kiai</code> コマンドの別の書き方で、最初の語がコマンドでなければ何も始まりません。</li><li><strong>別の AI が変更を確かめる。</strong> 実装のタスクが変更を出して終わると、エージェントが別のタスクで確かめます。確かめるのは、原則として作業したのとは別のエージェントです。試験を走らせ、差分を読み、PASS か FAIL をタスクに付けます。このコンピュータのモデル（llama.cpp で動かす GGUF のファイル）なら、クラウドのトークンを使わずに確かめられますが、遅くなります（下の 6 件の課題の比べで 1 回 7 分ほど、Codex は 1 分ほど。中央値）。<code>:review (:watch t)</code> なら、10 分ごとに GitHub を見て、新しいプルリクエストもレビューします。</li><li><strong>Git が作業を分ける。</strong> タスクごとに専用の git worktree とブランチ（<code>kiai/&lt;id&gt;-…</code>）があるので、エージェントはそれぞれ別の写しを直し、互いのファイルやあなたのファイルとぶつかりません。ファイルが変わった往復はそのたびにコミットされるので、どの段階も読めて戻せます。残す作業は、まとめた 1 つのコミットとして今のブランチに入ります。</li><li><strong>目標からマージまで。</strong> <code>kiai auto &quot;GOAL&quot;</code> は issue を立て、エージェントが作業します。kiAI が自分で試験を走らせ、落ちた作業は確認を使わずにすぐ返します。そのあと、別のエージェントが確かめるのと同時に判定役が変更を読み、両方が認めたときだけマージに進みます。見つかった問題は issue になって、<code>:rounds</code> 回まで直しに戻ります。その間にほかの作業がマージされていれば、ぶつかりがあってもなくても作業に取り込み、両方が入った状態で試験を走らせます。両方が同じ場所に行を足しただけのぶつかり（変更履歴、試験のファイルの末尾など）は、kiAI がエージェントを使わずに両方を残します。ほかのぶつかりは、解消したマージを確かめ直します（判定はやり直しません）。そのあと Conventional Commit 1 つとプルリクエストを作り、確認と判定をレビューとして載せ、squash でマージします（マージを人に任せることもできます）。GitHub がなければ、issue は記憶に入り、マージは手元の squash です。</li><li><strong>裏の案（プラン B）を、このコンピュータのモデルで。</strong> 作業が試験か確認に落ちると、このコンピュータのモデル（トークンを使わない）が作業の写しと問題を受け取り、問題が本当かを確かめてから、実装役が自分のものを直すのと同時に、写しを自分のやり方で直します。Scratch のリミックスと同じ考え方です。先に確認を通ったほうを残し、もう一方は止めます。両方が同時に通れば、エージェントが比べてよいほうを選びます。2 回目からは、クラウドの別のエージェントが写しを受け持つこともあります。そのプロジェクトで、このモデルの裏の案が直近 5 回とも採用されなかったら、kiAI はそこではもう始めません。同じモデルが、判定と 2 つの案の比較を、kiAI の渡す変更から 1 回の答えで、トークンを使わずに受け持ちます。</li><li><strong>記憶はリポジトリの中。</strong> 決めたこと（理由つき）・課題・実験・調べものは <code>.kiai/memory/</code> の Markdown ファイルで、コードと一緒にコミットできます。どのエージェントもそのまとめから始め、エージェントは分かったことを書き足します。宣言（<code>.kiai/claims.md</code>）で誰が何をしているかが分かるので、同じ仕事を重ねて始めずにすみます。</li><li><strong>自分のノートは、このコンピュータのモデルに。</strong> <code>:brain</code> を書くと、自分のノートを探して読む道具を、名前を書いたエージェントにだけ渡します（既定はこのコンピュータのモデルだけ）。自分でファイルを開くエージェントまでは止めません。</li><li><strong>教訓を、次のエージェントに残す。</strong> <code>kiai lesson &quot;文&quot;</code> で、プロジェクトのエージェントに守ってほしいことを 1 文で教えます。確認で差し戻された作業が直ってマージされると、自動運転も、確認が見つけたことを教訓として残します。教訓は、あとの実行の実装役に伝わります。確認役と判定役には伝えず、エージェントが教訓を書くことはできません。<code>:brain (:grow &quot;フォルダ&quot;)</code> を書くと、kiAI は教訓と記録を、そのフォルダの自分用のノートに書き足します。</li><li><strong>自分の記録を、数字で。</strong> <code>kiai stats</code> は、kiAI がそのプロジェクトで測ったことを出します。エージェントごと・役ごとの終わったタスクの数と、時間とトークンの中央値、確認が作業を落とした回数、自動運転の実行がどう終わったか、裏の案が何回採用されたか、です。kiAI 自身のタスクの記録から読むだけで、エージェントには何も聞かず、トークンは使いません。自動運転はこの記録から 2 つのことを決めます。裏の案をいつやめるかと、ほかの点では同じに選ぶ 2 つのエージェントのうち、その種類の仕事がここで遅いと測られていないほうを選ぶことです。</li><li><strong>軽い。</strong> kiAI Emacs のメモリは 42 MB で、GNU Emacs は 41 MB、Visual Studio Code は 1.1 GB です（<a href="../ja/measured.html#他のエディタとの比べ">他のエディタとの比べ</a>）。12 月 22 日の 0.5.0 では、プロジェクトのカーネルは 18 MB、タスクのうち kiAI 自身の分は 0.23〜0.35 秒で、残りはエージェントの時間でした。</li><li><strong>すべて Emacs Lisp。</strong> カーネルも <code>kiai</code> コマンドも、エージェントが呼ぶ道具も Emacs Lisp です。タスク・計画・記憶はバッファで、ふだんの操作は <code>M-x</code> のコマンドなので、kiAI は Emacs のほかの部分と同じように変えられます。</li></ul>
+<p>kiAI は、あなた自身の入力を見張りません。エージェントが動くのはタスクの中だけです（あなたや自動運転・確認・レビューが出したもの、ほかのエージェントが足した続き）。どのタスクも自分の worktree で始まります。Gemini は対応していますが、まだ本物のログインで動かしていません。</p>
+</section>
+<section id="introduction">
+<h2>はじめに</h2>
+<p>kiAI Emacs（AI 時代の新しい Emacs）は GNU Emacs のディストリビューションです（Doom Emacs や Spacemacs と同じ種類）。人と複数の AI エージェント（Claude・Codex・Gemini など）が、同じプロジェクトを分担して進めるためのものです。</p>
+<ul><li><strong>足すのはキーとメニューだけです。</strong> kiAI が足すのは <code>C-c k</code> の下のコマンドと、メニューバーの Tools → kiAI、エージェントがつながっている間のモード行の印です。ほかは GNU Emacs の見た目・キー・設定です。</li><li><strong>書かれている言語も Emacs と同じです。</strong> すべて Emacs Lisp で、エージェントを動かすカーネルも Emacs Lisp です。ほかに macOS のアプリを起動するための小さな C のプログラムが 1 つあります。Emacs 本体には手を加えません。</li></ul>
+<p>エージェントには ACP（Agent Client Protocol）でつなぎます。タスクごとに専用の git worktree を渡し、決めたことや結果を「記憶」に残して、次のエージェントへ引き継ぎます。</p>
+</section>
+<section id="できること" class="list">
+<h2>できること</h2>
+<table><thead><tr><th>機能</th><th>中身</th></tr></thead><tbody><tr><td>計画</td><td>目標から「設計 → 実装 → レビュー」などのタスクを作り、順につなぐ。前のタスクのブランチと最終報告が次へ渡る。分担そのものを統括役（lead）に任せることもできる</td></tr><tr><td>タスク</td><td>1 つの仕事を 1 体のエージェントへ渡す。タスクごとに worktree とブランチ <code>kiai/&lt;id&gt;-…</code> ができ、1 往復ごとに自動でコミットされる（試験やビルドが新しく残す <code>__pycache__/</code>・<code>node_modules/</code> などは入れない。<code>:artifacts</code> で変えられる）。終わったら今のブランチへ squash で取り込める</td></tr><tr><td>比較</td><td>同じ依頼を複数のエージェントへ。各 worktree で確認コマンド（設定の <code>:test</code>）を走らせ、結果を並べる。比較の結果は「実験」として記憶に残る</td></tr><tr><td>記憶</td><td>判断（理由つき）・課題・実験・調査・メモを、<code>.kiai/memory/&lt;種類&gt;/&lt;ID&gt;.md</code> に 1 件 1 ファイルで保存する。コードと一緒にコミットできる。エージェントは作業中に自分で検索し、記録する</td></tr><tr><td>許可</td><td>エージェントが許可を求めると、印 <code>●</code> と通知で知らせる。<code>y</code> で選択肢（許可・常に許可・拒否）から選ぶ。設定で <code>:permissions &quot;allow&quot;</code> にすると自動で許可</td></tr><tr><td>拡張</td><td><code>.kiai/ext/*.el</code>。エージェントも提案できる（下）</td></tr><tr><td>確認</td><td>エージェントのタスクが変更を出して終わると、このコンピュータのモデルに別のタスクで試験と差分の確認を頼み、モデルが判定をタスクに付ける。クラウドのトークンを使わない（下）</td></tr><tr><td>宣言</td><td>エージェント・人・kiAI の外の AI が「これをやる」を <code>.kiai/claims.md</code> に残し、同じ仕事を二重に始めないようにする（下）</td></tr><tr><td>自動運転</td><td><code>kiai auto &quot;目標&quot;</code> で、issue・作業・確認と直し・コミット・プルリクエスト・判定・squash マージまで。各段は手のあいた向いているエージェントへ（下）</td></tr><tr><td>プルリクエストのレビュー</td><td><code>kiai review 番号</code> で、誰が出したプルリクエストでもエージェントがレビューし、そこにコメントする。自動運転の確認と判定もプルリクエストに載る。新しいものを裏でレビューすることもできる（下）</td></tr><tr><td>自分のノート</td><td><code>:brain</code> に Obsidian の保管庫などのフォルダを書くと、指定したエージェントがそのノートを探して読める（読むだけ）。既定ではこのコンピュータのモデルだけで、ノートはこのコンピュータの外に出ない（下）</td></tr><tr><td>教訓</td><td><code>kiai lesson &quot;文&quot;</code> で、プロジェクトのエージェントに守ってほしいことを教える。自動運転は、確認で差し戻された内容を、作業がマージされたときに教訓として残す。エージェントは教訓を読めるが、書けない（下）</td></tr></tbody></table>
+</section>
+
+</div></div>
+<div class="footer"><div class="container">
+<div class="left"><p>Copyright © 2026 Auralune.</p><p>kiAI Emacs はフリーソフトウェアです（GNU GPL 第 3 版以降）。GNU Emacs のディストリビューションで、GNU プロジェクトの一部ではありません。</p></div>
+<div class="right"><nav><a href="https://github.com/Rhizobium-gits/KiAI-Emacs">ソース</a><a href="../ja/news.html">変更点</a><a href="../kiai-emacs-commands-ja.pdf">コマンド一覧（PDF）</a></nav><p>このサイトは site/build.el（Emacs Lisp）が書いています。</p></div>
+</div></div>
+</body>
+</html>

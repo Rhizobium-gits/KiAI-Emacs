@@ -136,3 +136,6 @@ section.step h2 .n { display: inline-block; background: #7F5AB6; color: #fff; fo
   table.keys td:first-child, table.keys td:nth-child(2), table.cli td:first-child { width: auto; }
   table.keys, table.cli { display: block; overflow-x: auto; }
 }
+
+/* The home page's links to the longer pages. */
+.content p.more { margin-top: 26px; font-size: 1.1em; }

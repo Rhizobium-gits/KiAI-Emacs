@@ -149,52 +149,42 @@ Its design is guided by these rules:
 
 
 # What is new
-kiAI gives each project a kernel that runs several AI agents at once, each
-on a task of its own, has another AI check each change, and merges it. On
-7 real issues of [sqlparse](https://github.com/andialbrecht/sqlparse),
-with the same AI doing the work, kiAI was measured against Visual Studio
-Code with the Claude Code extension, six times side by side (see
-[Against VS Code, on 7 real issues](#against-vs-code-on-7-real-issues)):
+Hand kiAI your open issues and you get back merged pull requests: it
+runs several AI agents at once, runs your tests on each change, has
+another AI check it, and merges.
 
-+ **Hand it the work, and come back.** One `kiai auto`, against 31 to 34
-  actions of the developer in VS Code. After starting the work, the
-  developer was needed 0 times, against 18 to 21: kiAI ran the tests,
-  had each change checked, sent failures back, joined the conflicts and
-  merged by itself.
-+ **As fast, with checks at medium effort.** With Codex checking at
-  medium effort, the last issue was merged after 30.0, 19.7 and 13.4
-  minutes, against 29.7, 22.4 and 14.9 in VS Code in the same runs. At
-  Codex's highest effort the checks found more, and the last merge came
-  after 33.8 to 77.1 minutes, against 11.8 to 27.7.
-+ **Fewer of Claude's tokens; Codex's on top.** Claude used 6.8 to
-  10.0 M tokens a run, against 8.8 to 12.9 M in VS Code, and fewer in
-  each of the six runs: kiAI joins the conflicts itself, where the
-  developer in VS Code asked Claude 3 to 6 times a run. Codex used 0.8
-  to 1.2 M tokens at medium effort and 2.3 to 3.1 M at the highest,
-  nearly all for the checks, and 42 of the 48 judgments were made by
-  the model on this computer, with no tokens in the cloud.
-+ **The same on every test; fewer unasked changes since.** Every run
-  of both sides passed the 21 hidden tests taken from the maintainers'
-  fixes, and the project's own. The checks sent work back 6 times, 5 of
-  them at the highest effort, for results that no test tried, and each
-  was fixed. A check that passes is no proof: such cases were still in
-  3 of kiAI's 6 merged trees. Since then the implementer is told to
-  change only what the issue asks, and a check which program ran the
-  tests ([#115]). In three more runs of kiAI alone, with the two texts,
-  no such case was left, and none of 1,020 inputs gave another result
-  where the base and the maintainers' fixes agree, against 4, 4 and 2
-  in the three runs before. Of those, 2 in each run are the two
-  `REPEAT … END REPEAT` inputs, which every tree of both sides in the
-  comparison changed, VS Code's too; the other 2 of runs 10 and 11 are
-  `BEGIN TRAN` inputs. The last two of the three runs also had a newer
-  Claude Code, so only the first is like for like with the runs before.
-  The runs were not faster, and VS Code was not run again.
++ **One command, then your time is your own.** One `kiai auto`, against
+  31 to 34 actions of the developer in VS Code. After the start, the
+  developer was needed 0 times, against 18 to 21.
++ **As fast.** With the checks at medium effort, the last of the 7
+  issues was merged after 13.4 to 30.0 minutes, against 14.9 to 29.7 in
+  VS Code.
++ **Fewer tokens.** In those runs kiAI used 7.7 to 9.6 M tokens in the
+  cloud, Claude's and Codex's together, against 8.8 to 12.6 M: it joins
+  conflicts itself, and the model on your computer makes most of the
+  judgments (42 of the 48 in the six runs).
++ **Another AI checks each change before the merge.** In the six runs
+  the checks sent work back 6 times for results that no test tried, and
+  each was fixed.
++ **Light, with no editor to open.** The `kiai` command works in any
+  terminal; GNU Emacs runs in the background. As an editor with one
+  file open, kiAI Emacs takes 42 MB of memory; Visual Studio Code,
+  1.1 GB.
 
-On six issues of a small project, with earlier versions, the developer
-acted 6 to 10 times instead of 28
-([Against VS Code, on six issues](#against-vs-code-on-six-issues)).
+How it was measured: by us, six times side by side with Visual Studio
+Code and the Claude Code extension, on 7 real issues of
+[sqlparse](https://github.com/andialbrecht/sqlparse), with the same AI
+doing the work; three of the runs had the checks at medium effort. What
+kiAI did not win: the results were as good, not better (every run of
+both sides passed the 21 hidden tests, and a check does not find
+everything); with the checks at Codex's highest effort kiAI was slower
+and used more tokens; and three later runs of kiAI alone took 22.0 to
+45.8 minutes. Every number is in
+[Against VS Code, on 7 real issues](#against-vs-code-on-7-real-issues),
+and an earlier comparison, where kiAI was slower, in
+[Against VS Code, on six issues](#against-vs-code-on-six-issues).
 
-How it does it:
+### How it does it
 
 + **A team, in the background.** One kernel per project runs several agents
   at once (Claude, Codex, Gemini, a model on your computer), each on a task of
