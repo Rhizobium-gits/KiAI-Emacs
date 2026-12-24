@@ -631,14 +631,17 @@ called with (RESULT ERROR) when the turn ends."
   (let* ((st (plist-get s :stats))
          (settings (kiai-local-settings))
          (limit (plist-get settings (if (kiai-local--checker-p task) :check-steps :steps)))
-         (full (kiai-local--nearly-full-p s settings)))
+         (full (or (kiai-local--nearly-full-p s settings)
+                   ;; A check that goes round in circles: see
+                   ;; `kiai-local--note-call'.
+                   (and (plist-get s :stuck) 'stuck))))
     (cond
      ((plist-get s :wrapping)
       (kiai-local--finish conn sid s done "max_turn_requests"))
      (t
       (when (or full (>= (plist-get st :steps) limit))
-        ;; Out of steps, or of room: one last request, with no tools,
-        ;; for the answer.
+        ;; Out of steps, or of room, or going round in circles: one
+        ;; last request, with no tools, for the answer.
         (kiai-local--wrap-up s task limit full))
       (plist-put st :steps (1+ (plist-get st :steps)))
       (kiai-local--ask conn sid s task settings done)))))
@@ -713,11 +716,41 @@ the turn ends."
 (defun kiai-local--wrap-up (s task limit full)
   "Ask the model of session S for its answer, with no more tools.
 TASK is its task and LIMIT its number of steps; FULL is non-nil when
-the reason is that its context is nearly full.  The tools are still
-sent, so the prompt cache stays whole."
+the reason is that its context is nearly full, and `stuck' when it is
+that its calls bring nothing new.  The tools are still sent, so the
+prompt cache stays whole."
   (plist-put s :wrapping t)
   (plist-put s :messages (append (plist-get s :messages)
                                  (list (list :role "user" :content (kiai-local--wrap-up-text task limit full))))))
+
+(defconst kiai-local-check-refusals 8
+  "How many commands a check may have refused before it must answer.
+More than the 6 after which a check still went on to run the tests.")
+
+(defconst kiai-local-check-repeats 6
+  "How many times a check may make one call before it must answer.
+A call is a tool and what it is about: a command, or a file.")
+
+(defun kiai-local--note-call (s title refused)
+  "Count the call TITLE of the check of session S; REFUSED if it was.
+A check changes nothing, so a call it repeats brings it nothing new.
+Measured on 7 checks of real work, the model made one refused command
+up to 28 times, or read one file 30 times, three lines a time, until
+its steps ran out, 48 to 56 minutes later.  So a check that had
+`kiai-local-check-refusals' commands refused, or made one call
+`kiai-local-check-repeats' times, is stuck: its next request is for
+its answer, with no tools.  Return non-nil when it is."
+  (if refused
+      (when (>= (or (plist-get s :refusals) 0) kiai-local-check-refusals)
+        (plist-put s :stuck t))
+    (let ((cell (assoc title (plist-get s :calls))))
+      (unless cell
+        (setq cell (cons title 0))
+        (plist-put s :calls (cons cell (plist-get s :calls))))
+      (setcdr cell (1+ (cdr cell)))
+      (when (>= (cdr cell) kiai-local-check-repeats)
+        (plist-put s :stuck t))))
+  (plist-get s :stuck))
 
 (defun kiai-local--nearly-full-p (s settings)
   "Non-nil if session S used 3/4 of its context at its last request.
@@ -778,9 +811,13 @@ For each: the function that reads the verdict, and its lines.")
   "Return the request for an answer, to the model of TASK at its limit.
 LIMIT is the number of steps it had; FULL is non-nil when its context
 is nearly full instead."
-  (concat (if full
-              "Your conversation fills most of the model's context, so no more tools can run. Give your answer now, from what you have found."
-            (format "You have used the %d steps of this turn, so no more tools can run. Give your answer now, from what you have found." limit))
+  (concat (cond
+           ((eq full 'stuck)
+            "Your last calls brought nothing new, so no more tools can run. Give your answer now, from what you have found.")
+           (full
+              "Your conversation fills most of the model's context, so no more tools can run. Give your answer now, from what you have found.")
+           (t
+            (format "You have used the %d steps of this turn, so no more tools can run. Give your answer now, from what you have found." limit)))
           (let ((lines (kiai-local--verdict-lines task)))
             (if lines (format " Start it with %s." lines) " Say what is done and what is not."))))
 
@@ -1101,12 +1138,14 @@ CONN is the local agent, SID the session id, TASK the task id."
         ;; A check never waits for a person: it runs what needs no asking.
         (let ((r (1+ (or (plist-get s :refusals) 0))))
           (plist-put s :refusals r)
+          (kiai-local--note-call s title t)
           (funcall reply 'refused
                    (concat (kiai-local--checker-refusal)
                            (if (>= r 3)
                                (format "\n\n(kiAI: that is %d commands refused in this turn. Do not try other commands.)" r)
                              "")))))
        ((equal name "run")
+        (when (kiai-local--checker-p task) (kiai-local--note-call s title nil))
         (kiai-local--with-permission
          conn sid s id title a
          (lambda (allowed)
@@ -1118,6 +1157,7 @@ CONN is the local agent, SID the session id, TASK the task id."
                                                    (plist-put s :process nil)
                                                    (funcall reply ok text))))))))
        (t
+        (when (kiai-local--checker-p task) (kiai-local--note-call s title nil))
         (let ((default-directory (file-name-as-directory (plist-get s :cwd))))
           (condition-case e
               (funcall reply t (kiai-local--sync-tool (plist-get s :cwd) name
