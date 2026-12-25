@@ -27,6 +27,8 @@
 <p>kiAI Emacs（AI 時代の新しい Emacs）は GNU Emacs のディストリビューションです（Doom Emacs や Spacemacs と同じ種類）。人と複数の AI エージェント（Claude・Codex・Gemini など）が、同じプロジェクトを分担して進めるためのものです。</p>
 <ul><li><strong>足すのはキーとメニューだけです。</strong> kiAI が足すのは <code>C-c k</code> の下のコマンドと、メニューバーの Tools → kiAI、エージェントがつながっている間のモード行の印です。ほかは GNU Emacs の見た目・キー・設定です。</li><li><strong>書かれている言語も Emacs と同じです。</strong> すべて Emacs Lisp で、エージェントを動かすカーネルも Emacs Lisp です。ほかに macOS のアプリを起動するための小さな C のプログラムが 1 つあります。Emacs 本体には手を加えません。</li></ul>
 <p>エージェントには ACP（Agent Client Protocol）でつなぎます。タスクごとに専用の git worktree を渡し、決めたことや結果を「記憶」に残して、次のエージェントへ引き継ぎます。</p>
+<p>kiAI Emacs は、OS とテキストエディタのあいだに立ちます。エージェントに対しては、OS がプログラムにすることをします。起動し、それぞれに専用の場所を渡し、次に誰が動くかを決め、動く前にあなたに聞き、残したものを保ちます。あなたに対してはテキストエディタです。バッファとキーと Lisp です。下の表の各行は、この README が説明している kiAI の部品です。</p>
+<table><thead><tr><th>OS にあるもの</th><th>kiAI Emacs では</th></tr></thead><tbody><tr><td>カーネル</td><td>プロジェクトごとに 1 つの kiAI Emacs。窓なしで裏で動く</td></tr><tr><td>プロセス</td><td>タスク：1 つのエージェントが 1 つの仕事をする。始める・止める・再開する（<code>S</code>・<code>k</code>）</td></tr><tr><td>スケジューラ</td><td>次に誰が動くか、同時にいくつ動くか（<code>:max-parallel</code>・<code>:parallel</code>・役割）</td></tr><tr><td>プロセスごとのメモリ</td><td>タスクごとに専用の git worktree とブランチ</td></tr><tr><td>権限</td><td>エージェントは動く前に聞き、あなたが答える（<code>y</code>）。またはサンドボックスの中で動く</td></tr><tr><td>ファイルシステム</td><td>プロジェクトの記憶：リポジトリの中の Markdown ファイル</td></tr><tr><td>シェル</td><td><code>kiai sh</code>（1 行に 1 つの操作）と、どの端末でも使える <code>kiai</code> コマンド</td></tr><tr><td>プロセスの一覧</td><td>ボードとサイドバー：誰が動いていて、誰があなたを待っていて、それぞれ何を使ったか</td></tr><tr><td>自分で書くプログラム</td><td>Emacs Lisp のコマンド：<code>kiai-define-request</code> の 1 つの式、<code>.kiai/ext/</code> のファイル</td></tr></tbody></table>
 </section>
 <section id="できること" class="list">
 <h2>できること</h2>
