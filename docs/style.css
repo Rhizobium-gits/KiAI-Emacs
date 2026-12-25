@@ -60,6 +60,7 @@ li { list-style: square; margin: 0 0 10px 1.6em; }
 .header .download-btns a { display: inline-block; background: #7F5AB6; border: 1px solid #622486; color: #fff; padding: 8px 15px; border-radius: 3px; margin: 0 6px 6px; text-decoration: none; }
 .header .download-btns a:hover { background: #622486; }
 .header p.needs { font-size: .9em; color: #6b655b; margin-top: 8px; }
+.header p.position { font-size: 1.15em; max-width: 720px; margin: 0 auto 10px; }
 .header .teaser { display: block; width: 100%; height: auto; margin-top: 34px; border: 1px solid #D4CBB6; box-shadow: 0 6px 24px rgba(63, 59, 59, .18); }
 
 /* The band of what is new. */

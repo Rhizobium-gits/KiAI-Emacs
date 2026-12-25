@@ -79,6 +79,8 @@
     ("Hand it your open issues: you get back merged pull requests, each tested by kiAI and checked by another AI first."
      . "開いている issue を渡すと、kiAI が試験し、別の AI が確かめてから、マージしたプルリクエストが返ってきます。")
     ("With GNU Emacs 30 and Git." . "GNU Emacs 30 と Git が要ります。")
+    ("Between the operating system and the text editor: it runs your agents as a system runs programs, and you work in it as in an editor."
+     . "OS とテキストエディタのあいだ。OS がプログラムを動かすようにエージェントを動かし、エディタと同じようにその中で作業します。")
     ("See it run" . "動いているところ")
     ("Watch it run (88 seconds)" . "動いているところを見る（88 秒）")
     ("A recording of a terminal. A small Python program has three tests and two open issues; one command, <code>kiai auto</code>, takes both issues on, and both come back merged. A script typed the commands; what the terminal shows is as it came, with nothing added and nothing cut."
@@ -580,6 +582,8 @@ version, the links, a header, the body in bands, and a dark footer."
     (concat
      (format "<div class=\"logo\"><img class=\"app-icon\" src=\"%skiai-icon.png\" alt=\"\" width=\"128\" height=\"128\"><h1>kiAI Emacs</h1></div>\n" up)
      (format "<h2>%s</h2>\n" (kiai-site--t "A new Emacs for the age of AI."))
+     (format "<p class=\"position\">%s</p>\n"
+             (kiai-site--t "Between the operating system and the text editor: it runs your agents as a system runs programs, and you work in it as in an editor."))
      (format "<p>%s</p>\n" (kiai-site--t "Hand it your open issues: you get back merged pull requests, each tested by kiAI and checked by another AI first."))
      "<div class=\"download-btns\">"
      (mapconcat (lambda (os) (format "<a href=\"%s#%s\">&darr; %s</a>" dl (car os) (cdr os)))

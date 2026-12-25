@@ -144,6 +144,27 @@ Its design is guided by these rules:
 + **Any agent.** Agents connect over ACP. Adding one that speaks it is a few
   lines of settings.
 
+## Between the operating system and the text editor
+
+kiAI Emacs stands between the operating system and the text editor.
+Towards the agents it does what an
+operating system does for programs: it starts them, gives each a place
+of its own, decides who runs next, asks you before they act, and keeps
+what they leave behind. Towards you it is a text editor: buffers, keys
+and Lisp. Each row below is a part of kiAI that this README describes.
+
+| An operating system has | In kiAI Emacs |
+|---|---|
+| a kernel | one kiAI Emacs for each project, in the background, with no window |
+| processes | tasks: one agent on one job, started, stopped and resumed (`S`, `k`) |
+| a scheduler | who works next and how many at once (`:max-parallel`, `:parallel`, the roles) |
+| memory of its own for each process | a git worktree and a branch of its own for each task |
+| permissions | an agent asks before it acts, and you answer (`y`), or it works in its sandbox |
+| a file system | the project memory: Markdown files in the repository |
+| a shell | `kiai sh`, one short line per action, and the `kiai` command in any terminal |
+| a list of processes | the board and the sidebar: who works, who waits for you, what each spent |
+| programs you write | commands in Emacs Lisp: one form with `kiai-define-request`, files in `.kiai/ext/` |
+
 > [!NOTE]
 > The interface is in English by default, and also in Japanese, Chinese,
 > Korean, Spanish, French and German (see [Language](#language)).
