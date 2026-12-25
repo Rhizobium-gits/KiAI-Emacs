@@ -36,6 +36,34 @@ The numbers in brackets are pull requests on GitHub.
 
 * Changes in kiAI Emacs 0.7 (not released yet)
 
+** The board
+
++++
+*** 'TAB' peeks at a task.
+Its branch, the verdict of its check, its tokens and the first lines of
+its report open under its line, and 'TAB' closes them; 'S-TAB' does it
+for every task.  'TAB' no longer moves to the next task: 'n' and 'p'
+do.
+
++++
+*** 'S', 'k' and 'D' act on every task of an active region.
+'D' asks once for all of them.  From Lisp, 'kiai-start', 'kiai-cancel'
+and 'kiai-delete' take one id or a list.
+
++++
+*** The board says what each agent spent.
+The line 'Tokens' adds up the tokens of the project's tasks by agent,
+and marks the model on this computer.
+
++++
+*** '?' lists every command with its key, and runs the one you type.
+'kiai-dispatch', also on 'C-c k ?'.  The list is data,
+'kiai-dispatch-groups', and 'kiai-dispatch-add' puts a command of
+yours into it.  On the board, 'A', 'R', '!', '$', 'L', 'B', 'j', 'b'
+and 'G' now run the autopilot, a review, the agent shell, the
+measurements, a lesson, a search of your notes, and the moves to what
+needs you, the sidebar and any task.
+
 ** Documentation
 
 +++

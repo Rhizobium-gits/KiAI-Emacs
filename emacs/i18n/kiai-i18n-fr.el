@@ -97,8 +97,8 @@
  "Lead"
  "Coordination"
 
- " \\[kiai-visit] open  \\[kiai-new-task] task  \\[kiai-plan] plan  \\[kiai-compare] compare  \\[kiai-send] send more  \\[kiai-answer] answer  \\[kiai-memory] memory  \\[describe-mode] help"
- " \\[kiai-visit] ouvrir  \\[kiai-new-task] tâche  \\[kiai-plan] plan  \\[kiai-compare] comparer  \\[kiai-send] envoyer la suite  \\[kiai-answer] répondre  \\[kiai-memory] mémoire  \\[describe-mode] aide"
+ " \\[kiai-dispatch] every command  \\[kiai-visit] open  \\[kiai-toggle-peek] peek  \\[kiai-new-task] task  \\[kiai-autopilot] autopilot  \\[kiai-answer] answer  \\[kiai-send] send more"
+ " \\[kiai-dispatch] toutes les commandes  \\[kiai-visit] ouvrir  \\[kiai-toggle-peek] aperçu  \\[kiai-new-task] tâche  \\[kiai-autopilot] pilote automatique  \\[kiai-answer] répondre  \\[kiai-send] envoyer la suite"
 
  "Memory"
  "Mémoire"
@@ -1169,7 +1169,35 @@
  "No plan B: the last %d in this project were not kept (`kiai stats')"
  "Pas de plan B : les %d derniers de ce projet n'ont pas été gardés (`kiai stats')"
  "%s changed nothing in the copy of the work"
- "%s n'a rien changé dans la copie du travail")
+ "%s n'a rien changé dans la copie du travail"
+ "(this computer)"
+ "(cet ordinateur)"
+ "kiAI command (C-g to leave): "
+ "Commande kiAI (C-g pour quitter) : "
+ "No kiAI command on %s"
+ "Aucune commande kiAI sur %s"
+ "This task"
+ "Cette tâche"
+ "Open"
+ "Ouvrir"
+ "Peek"
+ "Aperçu"
+ "Send more"
+ "Envoyer la suite"
+ "Diff"
+ "Différences"
+ "Start or resume"
+ "Démarrer ou reprendre"
+ "Stop"
+ "Arrêter"
+ "Adopt into this branch"
+ "Adopter dans cette branche"
+ "Delete"
+ "Supprimer"
+ "Look"
+ "Voir"
+ "Refresh"
+ "Actualiser")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

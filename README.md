@@ -483,11 +483,33 @@ background. Everything else starts from `C-c k`:
 | `C-c k y` | `kiai-answer` | Answer an agent's request for permission |
 | `C-c k m` | `kiai-memory` | Project memory (`/` searches, `r` records) |
 | `C-c k d` | `kiai-doctor` | Check the setup |
+| `C-c k ?` | `kiai-dispatch` | Every command with its key, in a window at the bottom; type one |
 | `C-c k C-h` | | All the keys under `C-c k` |
 
 In the board and task buffers, single keys act on the task at point: `RET`
 open, `s` send more, `k` stop, `a` adopt, `=` diff, `y` answer. `C-h m` lists
-them.
+them, and so does `?` on the board, in groups, waiting for the key.
+
+On the board:
+
+- `TAB` peeks at a task: its branch, the verdict of its check, its tokens
+  and the first lines of its report open under its line (of what it was
+  asked, while it has no report), and `TAB` closes them. `S-TAB` does it for
+  every task.
+- With an active region, `S` (start), `k` (stop) and `D` (delete) act on
+  every task of the region; `D` asks once.
+- The line `Tokens` says what each agent spent in this project, and marks
+  the model on this computer, whose tokens cost nothing.
+- `A` starts the autopilot, `R` a review of a pull request, `!` the agent
+  shell, `$` shows what kiAI measured, and `j`, `b` and `G` go to what
+  needs you, the sidebar and any task.
+
+The list of `?` is data, `kiai-dispatch-groups`. A command of your own
+joins it with one form in `~/.kiai/init.el` or in an extension:
+
+```elisp
+(kiai-dispatch-add "Tasks" "x" "Explain this" #'my-explain)
+```
 
 The same marks are used in the sidebar, the board and the mode line:
 

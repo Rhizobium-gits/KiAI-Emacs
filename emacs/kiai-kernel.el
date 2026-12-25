@@ -426,6 +426,8 @@ Return (CONFIG . ERRORS)."
               :label (let ((l (kiai-kernel--str a :label))) (if (string-empty-p l) name l))
               :color (kiai-kernel--str a :color)
               :available (if ok t :false)
+              ;; Its tokens are this computer's, and cost nothing.
+              :local (if local t :false)
               :note note)))
     (kiai-kernel-agent-names cfg))))
 

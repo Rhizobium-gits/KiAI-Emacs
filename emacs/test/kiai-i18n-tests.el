@@ -63,6 +63,9 @@
              (mapcar #'cdr kiai--state-labels)
              (apply #'append (mapcar (lambda (i) (and (consp i) (delq nil (list (nth 0 i) (nth 2 i)))))
                                      kiai-menu-items))
+             ;; The groups and labels of `kiai-dispatch'.
+             (apply #'append (mapcar (lambda (g) (cons (car g) (mapcar #'cadr (cdr g))))
+                                     kiai-dispatch-groups))
              (let ((agents (plist-get (kiai-kernel-default-config) :agents)) r)
                (while agents
                  (push (plist-get (cadr agents) :setup) r)

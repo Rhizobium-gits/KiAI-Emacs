@@ -97,8 +97,8 @@
  "Lead"
  "총괄"
 
- " \\[kiai-visit] open  \\[kiai-new-task] task  \\[kiai-plan] plan  \\[kiai-compare] compare  \\[kiai-send] send more  \\[kiai-answer] answer  \\[kiai-memory] memory  \\[describe-mode] help"
- " \\[kiai-visit] 열기  \\[kiai-new-task] 작업  \\[kiai-plan] 계획  \\[kiai-compare] 비교  \\[kiai-send] 이어서 보내기  \\[kiai-answer] 답변  \\[kiai-memory] 메모리  \\[describe-mode] 도움말"
+ " \\[kiai-dispatch] every command  \\[kiai-visit] open  \\[kiai-toggle-peek] peek  \\[kiai-new-task] task  \\[kiai-autopilot] autopilot  \\[kiai-answer] answer  \\[kiai-send] send more"
+ " \\[kiai-dispatch] 모든 명령  \\[kiai-visit] 열기  \\[kiai-toggle-peek] 미리 보기  \\[kiai-new-task] 작업  \\[kiai-autopilot] 자동 운전  \\[kiai-answer] 답하기  \\[kiai-send] 이어서 보내기"
 
  "Memory"
  "메모리"
@@ -1168,7 +1168,35 @@
  "No plan B: the last %d in this project were not kept (`kiai stats')"
  "플랜 B를 시작하지 않습니다: 이 프로젝트에서 최근 %d번 모두 채택되지 않았습니다(`kiai stats')"
  "%s changed nothing in the copy of the work"
- "%s이(가) 작업 사본에서 아무것도 바꾸지 않았습니다")
+ "%s이(가) 작업 사본에서 아무것도 바꾸지 않았습니다"
+ "(this computer)"
+ "(이 컴퓨터)"
+ "kiAI command (C-g to leave): "
+ "kiAI 명령 (C-g로 나가기): "
+ "No kiAI command on %s"
+ "%s에는 kiAI 명령이 없습니다"
+ "This task"
+ "이 작업"
+ "Open"
+ "열기"
+ "Peek"
+ "미리 보기"
+ "Send more"
+ "이어서 보내기"
+ "Diff"
+ "차이"
+ "Start or resume"
+ "시작 또는 재개"
+ "Stop"
+ "멈추기"
+ "Adopt into this branch"
+ "이 브랜치에 받아들이기"
+ "Delete"
+ "삭제"
+ "Look"
+ "보기"
+ "Refresh"
+ "새로 고침")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here
