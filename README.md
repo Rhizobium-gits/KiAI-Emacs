@@ -482,6 +482,9 @@ background. Everything else starts from `C-c k`:
 | `C-c k i` | `kiai-quick` | Ask about where you are |
 | `C-c k y` | `kiai-answer` | Answer an agent's request for permission |
 | `C-c k m` | `kiai-memory` | Project memory (`/` searches, `r` records) |
+| `C-c k E` | `kiai-explain` | The model on this computer explains the code at point |
+| `C-c k F` | `kiai-find-bugs` | The model on this computer looks for bugs in it |
+| `C-c k T` | `kiai-write-tests` | An agent writes tests for it |
 | `C-c k d` | `kiai-doctor` | Check the setup |
 | `C-c k ?` | `kiai-dispatch` | Every command with its key, in a window at the bottom; type one |
 | `C-c k C-h` | | All the keys under `C-c k` |
@@ -991,7 +994,36 @@ Hooks: `kiai-task-created-functions`, `kiai-task-done-functions`,
 `kiai-task-failed-functions`, `kiai-task-stopped-functions`,
 `kiai-memory-added-functions`, `kiai-compare-done-functions`,
 `kiai-permission-functions`. Functions: `kiai-root`, `kiai-tasks`,
-`kiai-create-task`, `kiai-memory-add`, `kiai-memory-update`, `kiai-call`.
+`kiai-create-task`, `kiai-request`, `kiai-pipeline`, `kiai-dispatch-add`,
+`kiai-local-agent`, `kiai-memory-add`, `kiai-memory-update`, `kiai-call`.
+
+A request of your own is one form. `kiai-define-request` makes a command
+that asks an agent about where you are, and can put it into the list of
+`?`. `kiai-explain`, `kiai-find-bugs` and `kiai-write-tests` are written
+this way, in `emacs/kiai.el`:
+
+```elisp
+(kiai-define-request my-rename-ideas
+  "Ask for better names in the code at point."
+  :prompt "Suggest better names for what this code defines. Change no file."
+  :agent local          ; the model on this computer; or "claude", or leave it out
+  :key "N")             ; C-c k ? N, and M-x my-rename-ideas
+```
+
+What goes with the question is `kiai-context`: the file and line, the
+region if there is one, and otherwise the text of the function around
+point, when it has at most `kiai-context-defun-lines` lines (80). So the
+agent has the function in its request, and need not read the file to see
+it.
+
+`kiai-pipeline` puts tasks in a row. Each starts when the one before it
+ends, and is given its report:
+
+```elisp
+(kiai-pipeline
+ '("Add a --json flag to the report" :role "implementer")
+ '("Review the change" :agent "local" :role "reviewer"))
+```
 
 An agent can propose an extension with the MCP tool `extension_write`. It is
 saved under `.kiai/ext/` and opened in Emacs; `C-c C-c` loads it, `C-c C-k`

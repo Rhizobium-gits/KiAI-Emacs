@@ -1919,6 +1919,22 @@ comes back with your text in it."
   "Add Flymake's errors and warnings near point when you ask an agent."
   :type 'boolean)
 
+(defcustom kiai-context-defun-lines 80
+  "The longest function, in lines, whose text goes with a question about it.
+When you ask from a file of code with no region, kiAI adds the text of
+the function around point if it is no longer than this, so the agent
+need not read the file to see it.  With 0, only its name goes."
+  :type 'natnum)
+
+(defun kiai--defun-bounds ()
+  "The bounds (BEG . END) of the function around point, if it is short.
+Short is at most `kiai-context-defun-lines' lines; nil otherwise, and
+outside a buffer of code."
+  (when (and (> kiai-context-defun-lines 0) (derived-mode-p 'prog-mode))
+    (when-let* ((b (ignore-errors (bounds-of-thing-at-point 'defun)))
+                ((<= (count-lines (car b) (cdr b)) kiai-context-defun-lines)))
+      b)))
+
 (defcustom kiai-context-output-lines 40
   "Lines of output to add when you ask from a compilation, shell or test buffer."
   :type 'natnum)
@@ -1960,9 +1976,16 @@ marked files; in a compilation, shell or test buffer, its last lines."
                     (if (and l2 (/= l1 l2)) (format "lines %d-%d" l1 l2) (format "line %d" l1))
                     (if fn (format " (in `%s`)" fn) ""))
             lines)
-      (when beg
-        (setq block (format "```%s\n%s\n```\n" (or (file-name-extension buffer-file-name) "")
-                            (buffer-substring-no-properties beg end)))))
+      (if beg
+          (setq block (format "```%s\n%s\n```\n" (or (file-name-extension buffer-file-name) "")
+                              (buffer-substring-no-properties beg end)))
+        (when-let* ((b (kiai--defun-bounds)))
+          (push (format "- The function around it, lines %d-%d:"
+                        (line-number-at-pos (car b))
+                        (line-number-at-pos (max (car b) (1- (cdr b)))))
+                lines)
+          (setq block (format "```%s\n%s\n```\n" (or (file-name-extension buffer-file-name) "")
+                              (string-trim-right (buffer-substring-no-properties (car b) (cdr b))))))))
      ((derived-mode-p 'dired-mode)
       (push (format "- Files: %s"
                     (mapconcat (lambda (f) (format "`%s`" (funcall rel f)))
@@ -2366,6 +2389,91 @@ AGENT and ROLE are strings; AFTER is a list of task ids."
                                :depends_on (vconcat after) :start (if start t :false)))
              :id))
 
+(defun kiai-pipeline (&rest steps)
+  "Create one task for each of STEPS, each starting when the one before ends.
+A step is a prompt, or a list (PROMPT :agent A :role R :title T) with
+the keywords of `kiai-create-task'.  A later step is given the report
+of the one before it.  Return the ids, in order:
+
+  (kiai-pipeline
+   \\='(\"Add a --json flag to the report\" :role \"implementer\")
+   \\='(\"Review the change\" :agent \"local\" :role \"reviewer\"))"
+  (let (ids)
+    (dolist (step steps)
+      (let ((step (ensure-list step)))
+        (push (apply #'kiai-create-task (car step)
+                     :after (and ids (list (car ids)))
+                     (cdr step))
+              ids)))
+    (nreverse ids)))
+
+(defun kiai-local-agent ()
+  "The name of the agent that is the model on this computer, if it can run."
+  (when-let* ((conn (kiai--conn t)))
+    (seq-some (lambda (a) (and (eq (plist-get a :local) t) (eq (plist-get a :available) t)
+                               (plist-get a :name)))
+              (append (kiai--conn-agents conn) nil))))
+
+(cl-defun kiai-request (prompt &key agent role title (context t) (show t))
+  "Ask an agent PROMPT about where you are, in a new task; return its id.
+`kiai-context' is added to PROMPT unless CONTEXT is nil: the file and
+line, the region, or the function around point.  AGENT is an agent's
+name, the symbol `local' for the model on this computer when it can
+run (its tokens cost nothing), or nil for the project's choice.  ROLE
+is \"general\" unless given.  The task is shown in another window
+unless SHOW is nil."
+  (let* ((conn (kiai--conn))
+         (ctx (if context
+                  (kiai-context (and (use-region-p) (region-beginning)) (and (use-region-p) (region-end))
+                                (kiai--conn-root conn))
+                ""))
+         (id (kiai-create-task (if (string-empty-p ctx) prompt (concat prompt "\n\n" ctx))
+                               :title title
+                               :agent (if (eq agent 'local) (kiai-local-agent) agent)
+                               :role (or role "general"))))
+    (deactivate-mark)
+    (when show (kiai-show-task id t))
+    id))
+
+(defmacro kiai-define-request (name docstring &rest props)
+  "Define the command NAME, which asks an agent about where you are.
+DOCSTRING documents it.  PROPS are keywords and values:
+
+  :prompt TEXT   what the agent is asked (needed); `kiai-context'
+                 follows it: the region, or the function around point
+  :agent AGENT   an agent's name, or `local' for the model on this
+                 computer; without it, the project's choice
+  :role ROLE     \"general\" unless given; \"implementer\" may change files
+  :title TITLE   the title of the task
+  :key KEY       offer the command in `kiai-dispatch' on KEY,
+  :label LABEL   as LABEL (the first line of DOCSTRING without it),
+  :group GROUP   under GROUP (\"Ask\" without it)
+
+One form is one command of your own:
+
+  (kiai-define-request my-rename-ideas
+    \"Ask for better names in the code at point.\"
+    :prompt \"Suggest better names for what this code defines. Change no file.\"
+    :agent local :key \"N\")"
+  (declare (doc-string 2) (indent defun))
+  (let ((prompt (plist-get props :prompt))
+        (agent (plist-get props :agent))
+        (key (plist-get props :key)))
+    (unless prompt (error "kiai-define-request: %s has no :prompt" name))
+    `(progn
+       (defun ,name ()
+         ,docstring
+         (interactive)
+         (kiai-request ,prompt
+                       :agent ,(if (and agent (symbolp agent)) `',agent agent)
+                       :role ,(plist-get props :role)
+                       :title ,(plist-get props :title)))
+       ,@(when key
+           `((kiai-dispatch-add ,(or (plist-get props :group) "Ask") ,key
+                                ,(or (plist-get props :label) (car (split-string docstring "\n")))
+                                #',name)))
+       ',name)))
+
 ;;;; Mode line
 
 (defvar kiai--mode-line-string "")
@@ -2553,10 +2661,30 @@ about a task act on the task at point.  \\[keyboard-quit] leaves."
     (if command (call-interactively command)
       (user-error "%s" (kiai-t "No kiAI command on %s" key)))))
 
+;;;; Requests about where you are
+
+(kiai-define-request kiai-explain
+  "Ask for an explanation of the code at point, from the model on this computer."
+  :prompt "Explain what this code does, step by step, and name anything in it that would surprise a reader. Change no file."
+  :agent local :title "Explain" :key "E" :label "Explain this")
+
+(kiai-define-request kiai-find-bugs
+  "Ask for the bugs in the code at point, from the model on this computer."
+  :prompt "Look for bugs in this code: inputs it mishandles, states it forgets, errors it swallows. For each, give the line and an input that shows it. Say so if you find none. Change no file."
+  :agent local :title "Find bugs" :key "F" :label "Find bugs here")
+
+(kiai-define-request kiai-write-tests
+  "Have an agent write tests for the code at point."
+  :prompt "Write tests for this code, in the style of the project's tests, and run them."
+  :role "implementer" :title "Write tests" :key "T" :label "Write tests for this")
+
 (defvar-keymap kiai-command-map
   :doc "kiAI commands.  Bind it with (keymap-global-set \"C-c k\" \\='kiai-command-map)."
   :prefix 'kiai-command-map
   "?" #'kiai-dispatch
+  "E" #'kiai-explain
+  "F" #'kiai-find-bugs
+  "T" #'kiai-write-tests
   "k" #'kiai
   "t" #'kiai-new-task
   "a" #'kiai-ask

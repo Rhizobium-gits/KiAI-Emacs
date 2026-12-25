@@ -1197,7 +1197,15 @@
  "Look"
  "Voir"
  "Refresh"
- "Actualiser")
+ "Actualiser"
+ "Ask"
+ "Demander"
+ "Explain this"
+ "Expliquer ceci"
+ "Find bugs here"
+ "Chercher des bogues ici"
+ "Write tests for this"
+ "Écrire des tests pour ceci")
 
 (provide 'kiai-i18n-fr)
 ;;; kiai-i18n-fr.el ends here

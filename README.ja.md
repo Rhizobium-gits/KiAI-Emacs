@@ -230,6 +230,8 @@ GNU Emacs 30 を [ftp.gnu.org/gnu/emacs/windows](https://ftp.gnu.org/gnu/emacs/w
 | `=` | `kiai-diff` | 差分 |
 | `m` / `/` / `r` | `kiai-memory` / `kiai-memory-search` / `kiai-memory-record` | 記憶の一覧・検索・記録 |
 | `e` | `kiai-extensions` | このプロジェクトの拡張（`.kiai/ext/`） |
+| `E` / `F` | `kiai-explain` / `kiai-find-bugs` | いまいる所のコードを、このコンピュータのモデルが説明する / バグを探す |
+| `T` | `kiai-write-tests` | いまいる所のコードの試験を、エージェントが書く |
 | `d` / `,` | `kiai-doctor` / `kiai-open-user-init` | 点検・自分の設定 |
 | `?` | `kiai-dispatch` | すべてのコマンドとキーを下の窓に出し、押したキーのコマンドを動かす |
 
@@ -316,7 +318,28 @@ Command キーの組み合わせ（`s-j` `s-b` `s-i` など）も使いたいと
 | 種類 | 名前 |
 |---|---|
 | フック（引数はイベントの plist） | `kiai-task-created-functions` `kiai-task-done-functions` `kiai-task-failed-functions` `kiai-task-stopped-functions` `kiai-memory-added-functions` `kiai-compare-done-functions` `kiai-permission-functions` |
-| 関数 | `kiai-root` `kiai-tasks` `kiai-create-task` `kiai-memory-add` `kiai-memory-update` `kiai-call`（カーネルの任意のメソッド） |
+| 関数 | `kiai-root` `kiai-tasks` `kiai-create-task` `kiai-request` `kiai-pipeline` `kiai-dispatch-add` `kiai-local-agent` `kiai-memory-add` `kiai-memory-update` `kiai-call`（カーネルの任意のメソッド） |
+| マクロ | `kiai-define-request` |
+
+自分の依頼は 1 つの式で書けます。`kiai-define-request` は、いまいる所についてエージェントに聞くコマンドを作り、`?` の一覧にも入れます。`kiai-explain`・`kiai-find-bugs`・`kiai-write-tests` も同じ書き方です（`emacs/kiai.el`）。
+
+```elisp
+(kiai-define-request my-rename-ideas
+  "Ask for better names in the code at point."
+  :prompt "Suggest better names for what this code defines. Change no file."
+  :agent local          ; このコンピュータのモデル。"claude" と書くか、省いてもよい
+  :key "N")             ; C-c k ? N と M-x my-rename-ideas
+```
+
+質問と一緒に送られるのは `kiai-context` です。ファイルと行、範囲を選んでいればその範囲、選んでいなければ、いまいる関数の本文（`kiai-context-defun-lines` 行まで、既定は 80）。関数が依頼に入っているので、エージェントはそれを見るためにファイルを読まずに済みます。
+
+`kiai-pipeline` はタスクを順につなぎます。前のタスクが終わると次が始まり、前の報告を受け取ります。
+
+```elisp
+(kiai-pipeline
+ '("Add a --json flag to the report" :role "implementer")
+ '("Review the change" :agent "local" :role "reviewer"))
+```
 
 エージェントは MCP の `extension_write` で拡張を提案できます。提案はファイルとして `.kiai/ext/` に置かれ、Emacs にそのファイルが開きます。中身を読み（直してもよい）、`C-c C-c` で読み込むか、`C-c C-k` で断ります。受け入れるまでは何も動きません。カーネルは拡張を実行しません。
 

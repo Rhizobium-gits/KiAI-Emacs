@@ -114,7 +114,10 @@ CONN is bound to it; seen tasks are kept in a temporary file."
       (search-forward "print")
       (let ((plain (kiai-context nil nil dir)))
         (should (string-match-p "^- File: `src/app.py` line 4 (in `main`)$" plain))
-        (should-not (string-match-p "```" plain)))
+        ;; With no region, the function around point goes with it.
+        (should (string-search "- The function around it, lines 3-5:\n```py\ndef main():" plain)))
+      (let ((kiai-context-defun-lines 0))
+        (should-not (string-match-p "```" (kiai-context nil nil dir))))
       (let* ((beg (line-beginning-position))
              (end (save-excursion (forward-line 2) (point)))
              (ctx (kiai-context beg end dir)))

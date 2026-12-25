@@ -1196,7 +1196,15 @@
  "Look"
  "查看"
  "Refresh"
- "刷新")
+ "刷新"
+ "Ask"
+ "询问"
+ "Explain this"
+ "解释这段"
+ "Find bugs here"
+ "找这里的错误"
+ "Write tests for this"
+ "为这段写测试")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here
