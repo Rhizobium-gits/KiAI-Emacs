@@ -157,9 +157,11 @@ branch, check, tokens and report under its line, as part of its item."
     (dolist (g kiai-dispatch-groups)
       (dolist (e (cdr g))
         (should (commandp (nth 2 e)))
-        (should (eq (keymap-lookup kiai-board-mode-map (car e)) (nth 2 e)))))
+        ;; Asking is about code, not about a task of the board.
+        (unless (equal (car g) "Ask")
+          (should (eq (keymap-lookup kiai-board-mode-map (car e)) (nth 2 e))))))
     (let ((text (kiai-dispatch--text 200)))
-      (should (string-match-p "^Tasks +This task +Look +Memory$" (car (split-string text "\n"))))
+      (should (string-match-p "^Tasks +This task +Look +Memory +Ask$" (car (split-string text "\n"))))
       (should (string-search "Autopilot..." text))
       ;; A narrow window puts the groups under each other.
       (should (> (length (split-string (kiai-dispatch--text 40) "\n")) (length (split-string text "\n")))))
@@ -171,6 +173,77 @@ branch, check, tokens and report under its line, as part of its item."
     (cl-letf (((symbol-function 'read-key-sequence-vector) (lambda (&rest _) (kbd "x")))
               ((symbol-function 'undefined) (lambda () (interactive) (throw 'ran 'yes))))
       (should (eq (catch 'ran (kiai-dispatch)) 'yes)))))
+
+(ert-deftest kiai-context-adds-the-function-around-point ()
+  "A question from code takes the text of a short function with it."
+  (let ((file (make-temp-file "kiai-ctx" nil ".el")))
+    (unwind-protect
+        (with-current-buffer (find-file-noselect file)
+          (emacs-lisp-mode)
+          (insert "(defun one ()\n  1)\n\n(defun two (x)\n  (when x\n    (* 2 x)))\n")
+          (goto-char (point-min))
+          (search-forward "(* 2")
+          (let ((ctx (kiai-context nil nil (file-name-directory file))))
+            (should (string-search "line 6 (in `two`)" ctx))
+            (should (string-search "- The function around it, lines 4-6:" ctx))
+            (should (string-search "```el\n(defun two (x)\n  (when x\n    (* 2 x)))\n```" ctx))
+            (should-not (string-search "defun one" ctx)))
+          ;; A long function goes by its name only, and so with 0.
+          (let ((kiai-context-defun-lines 2))
+            (should-not (string-search "```" (kiai-context nil nil (file-name-directory file)))))
+          (let ((kiai-context-defun-lines 0))
+            (should-not (string-search "```" (kiai-context nil nil (file-name-directory file)))))
+          ;; The region is what you chose: it goes, not the function.
+          (let ((ctx (kiai-context (point-min) (+ (point-min) 13) (file-name-directory file))))
+            (should (string-search "```el\n(defun one ()\n```" ctx))
+            (should-not (string-search "The function around it" ctx)))
+          (set-buffer-modified-p nil)
+          (kill-buffer))
+      (delete-file file))))
+
+(ert-deftest kiai-requests-are-one-form ()
+  "`kiai-define-request' makes a command, and puts it in the list of
+commands; the command asks with the context, of the agent it names."
+  (let ((kiai-dispatch-groups (copy-tree kiai-dispatch-groups))
+        (asked nil))
+    (should (eq (kiai-dispatch--command "E") 'kiai-explain))
+    (should (commandp 'kiai-write-tests))
+    (eval '(kiai-define-request kiai-tests--names
+             "Ask for better names.\nIn the code at point."
+             :prompt "Suggest better names." :agent local :key "N")
+          t)
+    (should (commandp 'kiai-tests--names))
+    (should (eq (kiai-dispatch--command "N") 'kiai-tests--names))
+    (should (equal (nth 1 (assoc "N" (cdr (assoc "Ask" kiai-dispatch-groups)))) "Ask for better names."))
+    (should-error (macroexpand '(kiai-define-request kiai-tests--none "No prompt.")))
+    (kiai-tests--board
+     (lambda ()
+       (cl-letf (((symbol-function 'kiai-call)
+                  (lambda (method params) (push (cons method params) asked) (list :id "t9")))
+                 ((symbol-function 'kiai-show-task) (lambda (id &optional _other) (push (list 'shown id) asked))))
+         (should (equal (kiai-local-agent) "local"))
+         (should (equal (kiai-tests--names) "t9"))
+         (let ((sent (cdr (assoc "task.create" asked))))
+           (should (equal (plist-get sent :agent) "local"))
+           (should (equal (plist-get sent :role) "general"))
+           (should (string-prefix-p "Suggest better names." (plist-get sent :prompt))))
+         (should (member '(shown "t9") asked))
+         ;; Steps in a row: each waits for the one before.
+         (setq asked nil)
+         (let ((n 0))
+           (cl-letf (((symbol-function 'kiai-call)
+                      (lambda (_method params)
+                        (push params asked)
+                        (list :id (format "p%d" (cl-incf n))))))
+             (should (equal (kiai-pipeline '("Build it" :role "implementer")
+                                           "Look at it"
+                                           '("Review it" :agent "local" :role "reviewer"))
+                            '("p1" "p2" "p3")))))
+         (let ((sent (reverse asked)))
+           (should (equal (mapcar (lambda (p) (append (plist-get p :depends_on) nil)) sent)
+                          '(nil ("p1") ("p2"))))
+           (should (equal (mapcar (lambda (p) (plist-get p :role)) sent) '("implementer" "" "reviewer")))
+           (should (equal (plist-get (nth 2 sent) :agent) "local"))))))))
 
 (defvar kiai-tests-ws (getenv "KIAI_TEST_WS"))
 

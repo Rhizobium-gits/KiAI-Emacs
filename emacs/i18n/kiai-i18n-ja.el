@@ -1196,7 +1196,15 @@
  "Look"
  "見る"
  "Refresh"
- "更新")
+ "更新"
+ "Ask"
+ "聞く"
+ "Explain this"
+ "これを説明"
+ "Find bugs here"
+ "ここのバグを探す"
+ "Write tests for this"
+ "これの試験を書く")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

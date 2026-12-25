@@ -1196,7 +1196,15 @@
  "Look"
  "보기"
  "Refresh"
- "새로 고침")
+ "새로 고침"
+ "Ask"
+ "묻기"
+ "Explain this"
+ "이것을 설명"
+ "Find bugs here"
+ "여기의 버그 찾기"
+ "Write tests for this"
+ "이것의 테스트 작성")
 
 (provide 'kiai-i18n-ko)
 ;;; kiai-i18n-ko.el ends here

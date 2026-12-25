@@ -36,6 +36,28 @@ The numbers in brackets are pull requests on GitHub.
 
 * Changes in kiAI Emacs 0.7 (not released yet)
 
+** Lisp
+
++++
+*** A request of your own is one form: 'kiai-define-request'.
+It makes a command that asks an agent about where you are, of the
+agent you name ('local' is the model on this computer), and can put
+it into the list of '?'.  Three come with kiAI, on 'C-c k E', 'F' and
+'T': 'kiai-explain' and 'kiai-find-bugs', which ask the model on this
+computer, and 'kiai-write-tests'.  'kiai-request' is the function
+under them.
+
++++
+*** A question from code takes the function around point with it.
+When there is no region, 'kiai-context' adds the text of the function
+around point if it has at most 'kiai-context-defun-lines' lines (80),
+where it gave only its name: 'kiai-ask', 'kiai-quick' and the requests
+above send it.  With 0, only the name goes, as before.
+
++++
+*** 'kiai-pipeline' puts tasks in a row.
+Each starts when the one before it ends, and is given its report.
+
 ** The board
 
 +++
