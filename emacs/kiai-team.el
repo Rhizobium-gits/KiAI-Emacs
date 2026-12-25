@@ -64,6 +64,7 @@
 (declare-function kiai-kernel-git-rev "kiai-kernel")
 (declare-function kiai-local-unavailable "kiai-local")
 (declare-function kiai-autopilot-diff "kiai-autopilot")
+(declare-function kiai-local-settings "kiai-local")
 
 ;;;; Claims
 
@@ -220,31 +221,57 @@ A claim made by a task ends with the task; this is where it is dropped."
   "Non-nil if AGENT is the model on this computer."
   (equal (kiai-kernel--str (kiai-kernel--agent-spec agent) :builtin) "local"))
 
+(defconst kiai-team-given-diff-context 15
+  "Lines shown around each change in the diff a check on this computer gets.")
+
+(defconst kiai-team--given-mark "The changes are below (`git diff "
+  "How the request of a check begins to say that the diff is in it.")
+
+(defconst kiai-team--left-out-mark "Left out, as the diff is too long: "
+  "How the request of a check says that the diff is not whole.")
+
+(defun kiai-team-diff-given-p (prompt)
+  "Non-nil if PROMPT, the request of a check, has the diff in it."
+  (and (stringp prompt) (string-search kiai-team--given-mark prompt) t))
+
+(defun kiai-team-answers-at-once-p (prompt)
+  "Non-nil if the check asked PROMPT is to answer at once, with no tools.
+That is a check on this computer that was handed the whole diff,
+unless `:check-reads' of `:local' is set in config.eld."
+  (and (kiai-team-diff-given-p prompt)
+       (not (string-search kiai-team--left-out-mark prompt))
+       (not (plist-get (kiai-local-settings) :check-reads))))
+
 (defun kiai-team--given (tk tested)
   "What a check on this computer is handed of the work of TK: its diff.
 With TESTED, it is also told that kiAI ran the tests on it.  A check
-there takes minutes for each step it makes, and may run no command of
-its own: with the diff in its request it can answer from the start,
-where it read file after file before, and did not always reach the
-diff."
+there takes about a minute for each step it makes, and may run no
+command of its own: with tools it read file after file, the same ones
+again and again, and did not always reach the diff.  With the whole
+diff in its request, each change with the lines around it, it answers
+at once, as a judgment does (see `kiai-team-answers-at-once-p')."
   (let* ((wt (plist-get tk :worktree))
          (base (plist-get tk :base))
          (test (kiai-kernel--str kiai-kernel--config :test))
          (d (and (fboundp 'kiai-autopilot-diff) (stringp base) (not (string-empty-p base))
                  (file-directory-p wt)
                  (kiai-autopilot-diff wt base (kiai-kernel-git-rev wt "HEAD")
-                                      kiai-team-given-diff-limit))))
+                                      kiai-team-given-diff-limit kiai-team-given-diff-context)))
+         (whole (and d (null (cdr d)) (not (plist-get (kiai-local-settings) :check-reads)))))
     (when (and d (not (string-empty-p (car d))))
       (concat
-       (format "The changes are below (`git diff %s`): you need not run git diff." base)
+       (format "%s%s`), each change with the %d lines around it." kiai-team--given-mark base
+               kiai-team-given-diff-context)
        (if (and tested (not (string-empty-p test)))
-           (format " kiAI ran the project's tests (`%s`) on them: they pass, and you need not run them again." test)
+           (format " kiAI ran the project's tests (`%s`) on them: they pass." test)
          "")
-       " Read a file only where the diff does not show enough of it to judge, and then give your verdict.\n\n```diff\n"
-       (car d) "\n```"
+       (if whole
+           " That is all you have: you cannot read files or run commands. Judge what the diff shows, say what it does not show if that matters, and give your verdict."
+         " You need not run git diff. Read a file only where the diff does not show enough of it to judge, and then give your verdict.")
+       "\n\n```diff\n" (car d) "\n```"
        (if (cdr d)
-           (format "\n\nLeft out, as the diff is too long: %s. Read those with `git diff %s -- FILE`."
-                   (string-join (cdr d) ", ") base)
+           (format "\n\n%s%s. Read those with `git diff %s -- FILE`."
+                   kiai-team--left-out-mark (string-join (cdr d) ", ") base)
          "")))))
 
 (defun kiai-team-verify (id agent &optional note request tested)
@@ -264,7 +291,10 @@ The model on this computer is handed the diff with its request."
                      id (plist-get tk :title) (plist-get tk :agent)
                      (kiai-kernel--head (or request (plist-get tk :prompt)) 1500)
                      (concat (or given (kiai-team--test-line))
-                             (if (and given (not tested)) (concat "\n\n" (kiai-team--test-line)) "")
+                             ;; A check that answers at once runs nothing.
+                             (if (and given (not tested) (not (kiai-team-answers-at-once-p given)))
+                                 (concat "\n\n" (kiai-team--test-line))
+                               "")
                              (if note (concat "\n\n" note) "")))
      :start t)))
 

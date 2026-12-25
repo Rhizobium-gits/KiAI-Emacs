@@ -75,6 +75,8 @@ each conflict.
 read, and hello.txt when told that the tests fail.
 "joined-check" writes hello.txt, and "hello" and "joined" in it when told
 that the tests fail; its verifier takes a second and a half, and passes it.
+"given-check" writes hello.txt; its verifier passes it if the diff is in
+its request and the request allows no tools.
 "followup-check" writes hello.txt; its verifier passes it, with a
 smaller point after FOLLOW-UP:, and "none"; its judge says merge.
 "added-check" adds a line to a.txt and writes hello.txt; its verifier
@@ -215,6 +217,11 @@ def answer(messages, choice="auto"):
         if "+hello, fixed, judged" in seen or (choice != "none" and "judged" in seen):
             return text_answer("MERGE: YES\nIt does what the issue asks.")
         return text_answer("MERGE: NO\nhello.txt does not say it was judged.")
+    if "given-check" in first and "Role: **verifier**" in first:
+        # Handed the diff, it answers at once: it has no tools to call.
+        ok = choice == "none" and "+++ b/hello.txt" in first
+        return text_answer("VERDICT: PASS\nThe diff adds hello.txt." if ok
+                           else "VERDICT: FAIL\nThe diff is not in the request, or tools are.")
     if "followup-check" in first and "Role: **verifier**" in first:
         if last["role"] == "user":
             return tool_call("run", json.dumps({"command": "cat hello.txt"}), len(messages))

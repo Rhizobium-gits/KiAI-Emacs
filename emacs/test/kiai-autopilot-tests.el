@@ -169,7 +169,7 @@ squash merge that deletes the branch."
       (insert (format "(:test \"cat hello.txt\"
  :roles (:implementer \"local\")
  :auto (:github t :agents (\"local\" \"checker\"))
- :local (:port %d :model %S :server \"python3\" :idle 1)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-reads t)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
     (unwind-protect
@@ -288,7 +288,7 @@ autopilot records the problems."
       (insert (format "(:test \"cat hello.txt\"
  :roles (:implementer \"local\")
  :auto (:agents (\"local\" \"checker\"))
- :local (:port %d :model %S :server \"python3\" :idle 1)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-reads t)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
     (unwind-protect
@@ -351,7 +351,7 @@ copy is judged and merged into main."
       (insert (format "(:test \"cat hello.txt\"
  :roles (:implementer \"local\")
  :auto (:agents (\"local\" \"checker\" \"rival\") :remix \"rival\" :remix-after 1)
- :local (:port %d :model %S :server \"python3\" :idle 1 :slots 4)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-reads t :slots 4)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")
           :rival (:label \"Rival\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
@@ -431,7 +431,7 @@ passes it; then the two attempts are compared."
       (insert (format "(:test \"cat hello.txt\"
  :roles (:implementer \"local\")
  :auto (:agents (\"local\" \"checker\" \"rival\") :remix \"rival\" :remix-after 1)
- :local (:port %d :model %S :server \"python3\" :idle 1 :slots 4)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-reads t :slots 4)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")
           :rival (:label \"Rival\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
@@ -481,7 +481,7 @@ The person's checkout is never left half merged."
       (insert (format "(:test \"cat hello.txt\"
  :roles (:implementer \"local\")
  :auto (:agents (\"local\" \"checker\") :remix \"off\" :resolve \"local\")
- :local (:port %d :model %S :server \"python3\" :idle 1)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-reads t)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
     (unwind-protect
@@ -560,7 +560,7 @@ the repository, after it ends.  TEST is the project's test command
       (insert (format "(:test %S
  :roles (:implementer \"local\")
  :auto %S
- :local (:port %d :model %S :server \"python3\" :idle 1)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-reads t)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       (or test "cat hello.txt") auto (process-get server :port)
                       (expand-file-name "m.gguf" home))))

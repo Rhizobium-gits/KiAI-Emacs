@@ -193,7 +193,7 @@ whose verdict lands on the task; a claim made by a task ends with it."
     (make-directory (expand-file-name ".kiai" repo))
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
       (insert (format "(:test \"echo tests-ok\" :verify \"checker\"
- :local (:port %d :model %S :server \"python3\" :idle 1)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-reads t)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
     (unwind-protect
@@ -287,7 +287,7 @@ and what a test run leaves behind is not in the work it checks."
     (make-directory (expand-file-name ".kiai" repo))
     (with-temp-file (expand-file-name ".kiai/config.eld" repo)
       (insert (format "(:test \"echo tests-ok\" :verify \"checker\"
- :local (:port %d :model %S :server \"python3\" :idle 1 :check-steps 5)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-steps 5 :check-reads t)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
                       port (expand-file-name "m.gguf" home))))
     (unwind-protect
@@ -340,6 +340,76 @@ and what a test run leaves behind is not in the work it checks."
             (kiai-rpc socket "shutdown")
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
+
+(ert-deftest kiai-team-a-check-on-this-computer-answers-from-the-diff ()
+  "A check by the model on this computer has the whole diff in its
+request, each change with the lines around it, and answers at once:
+it is sent no tools, and makes no step of its own."
+  (let* ((repo (kiai-team-test--repo))
+         (home (make-temp-file "kiai-tt-home-" t))
+         (fake (expand-file-name "../scripts/fake-llama.py" (directory-file-name kiai-lisp-directory)))
+         (port nil)
+         (log (expand-file-name "request.json" home))
+         (process-environment (append (list (concat "KIAI_HOME=" home) (concat "FAKE_LLAMA_LOG=" log))
+                                      process-environment))
+         (server nil))
+    (skip-unless (and (executable-find "python3") (file-exists-p fake)))
+    (setq server (kiai-test-fake-llama fake) port (process-get server :port))
+    (with-temp-file (expand-file-name "m.gguf" home))
+    (make-directory (expand-file-name ".kiai" repo))
+    (with-temp-file (expand-file-name ".kiai/config.eld" repo)
+      (insert (format "(:test \"echo tests-ok\" :verify \"checker\"
+ :local (:port %d :model %S :server \"python3\" :idle 1)
+ :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
+                      port (expand-file-name "m.gguf" home))))
+    (unwind-protect
+        (let* ((up (kiai-ensure-kernel repo))
+               (socket (cdr up))
+               (get (lambda (id) (kiai-rpc socket "task.get" (list :id id))))
+               (wait (lambda (id want)
+                       (with-timeout (30 (error "task %s did not become %s (it is %s)"
+                                                id want (plist-get (funcall get id) :status)))
+                         (while (not (equal (plist-get (funcall get id) :status) want)) (sleep-for 0.1))))))
+          (unwind-protect
+              (let* ((id (plist-get (kiai-rpc socket "task.create"
+                                              (list :prompt "given-check" :agent "local" :role "implementer"))
+                                    :id))
+                     check)
+                (funcall wait id "done")
+                (setq check (seq-find (lambda (x) (equal (plist-get x :role) "verifier"))
+                                      (plist-get (kiai-rpc socket "state") :tasks)))
+                (should check)
+                (funcall wait (plist-get check :id) "done")
+                (should (equal (plist-get (funcall get id) :check) "pass"))
+                (let ((asked (plist-get (funcall get (plist-get check :id)) :prompt)))
+                  (should (string-search "The changes are below (`git diff " asked))
+                  (should (string-search "each change with the 15 lines around it" asked))
+                  (should (string-search "you cannot read files or run commands" asked))
+                  (should (string-search "+++ b/hello.txt" asked))
+                  (should (kiai-team-answers-at-once-p asked))
+                  ;; Nothing tells it to run what it cannot run.
+                  (should-not (string-search "Run the project's tests" asked)))
+                ;; No step of its own, and no tools in what the model was sent.
+                (should-not (seq-filter (lambda (e) (equal (plist-get e :kind) "tool"))
+                                        (kiai-rpc socket "task.transcript" (list :id (plist-get check :id)))))
+                (let* ((req (with-temp-buffer (insert-file-contents log) (kiai-json-read (buffer-string))))
+                       (msgs (append (plist-get req :messages) nil)))
+                  (should-not (plist-get req :tools))
+                  (should (string-prefix-p "You answer one request about code" (plist-get (car msgs) :content)))
+                  (should (string-search "the diff of `git diff " (plist-get (cadr msgs) :content)))))
+            (kiai-rpc socket "shutdown")
+            (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
+      (delete-process server))))
+
+(ert-deftest kiai-team-a-diff-too-long-leaves-the-check-its-tools ()
+  "A check answers at once only when the whole diff is in its request."
+  (let ((kiai-kernel--config '(:local (:check-reads :false))))
+    (should (kiai-team-answers-at-once-p "The changes are below (`git diff abc`), each change…\n```diff\nx\n```"))
+    (should-not (kiai-team-answers-at-once-p
+                 "The changes are below (`git diff abc`)…\n\nLeft out, as the diff is too long: a.py."))
+    (should-not (kiai-team-answers-at-once-p "Run the project's tests.")))
+  (let ((kiai-kernel--config '(:local (:check-reads t))))
+    (should-not (kiai-team-answers-at-once-p "The changes are below (`git diff abc`)…"))))
 
 (provide 'kiai-team-tests)
 ;;; kiai-team-tests.el ends here

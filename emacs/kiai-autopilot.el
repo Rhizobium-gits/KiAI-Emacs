@@ -441,13 +441,16 @@ KIAI_GH may name another program, with arguments: `python3 fake-gh.py'."
       (error "Git %s: %s" (car args) (kiai-kernel--err r)))
     (kiai-kernel--out r)))
 
-(defun kiai-autopilot-diff (dir since head limit)
+(defun kiai-autopilot-diff (dir since head limit &optional context)
   "Return the diff in DIR from SINCE to HEAD: whole files, LIMIT characters.
 That is (TEXT . LEFT): the diff of the files that fit, and the names of
-the files left out."
+the files left out.  With CONTEXT, each change is shown with that many
+lines around it, where git shows three."
   (let ((shown "") (left nil))
     ;; The prefixes are given, so that diff.noprefix cannot hide the names.
-    (dolist (part (split-string (kiai-autopilot--git-out dir "diff" "--src-prefix=a/" "--dst-prefix=b/" since head)
+    (dolist (part (split-string (apply #'kiai-autopilot--git-out dir "diff"
+                                       (append (and context (list (format "-U%d" context)))
+                                               (list "--src-prefix=a/" "--dst-prefix=b/" since head)))
                                 "^diff --git " t))
       (let* ((first (car (split-string part "\n")))
              ;; git quotes a path with spaces in it: "b/x y".
