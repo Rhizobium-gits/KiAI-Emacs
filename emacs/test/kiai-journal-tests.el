@@ -111,7 +111,7 @@ this computer writes the journal, recorded in the project memory."
       "(:test \"cat a.txt\"
  :roles (:implementer \"local\")
  :auto (:agents (\"local\" \"checker\") :parallel 1)
- :local (:port %d :model %S :server \"python3\" :idle 1)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-reads t)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
       nil
     (let* ((add (lambda (title body &optional tags)

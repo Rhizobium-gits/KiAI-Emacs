@@ -1063,6 +1063,14 @@ where its worktree starts)."
 They get a short prompt, with no project memory or working agreement,
 and the model on this computer answers them at once, with no tools.")
 
+(defun kiai-kernel-answer-task-p (tk)
+  "Non-nil if task TK holds everything it needs, and is answered at once.
+Its role is one of `kiai-kernel-answer-roles', or it is a check on this
+computer that was handed the whole diff."
+  (or (member (plist-get tk :role) kiai-kernel-answer-roles)
+      (and (equal (plist-get tk :role) "verifier")
+           (kiai-team-answers-at-once-p (plist-get tk :prompt)))))
+
 (defun kiai-kernel--compose-prompt (id)
   "The first prompt of task ID.
 Role, task, upstream work, project memory and the working agreement."
@@ -1078,7 +1086,8 @@ Role, task, upstream work, project memory and the working agreement."
                 ("architect" (format "You are the architect. Design the solution and write it to `docs/design/%s.md` (problem, constraints, approach, interfaces, alternatives considered, test plan). Record each key decision with `memory_add` (kind=decision, include the rationale). Do not implement." slug))
                 ("implementer" "You are the implementer. Build what the task (and any upstream design) asks for. Add or update tests and run them before you finish.")
                 ("researcher" (format "You are the researcher. Investigate and report facts with sources. Write findings to `docs/research/%s.md` and record them with `memory_add` (kind=research). Do not change application code." slug))
-                ("verifier" (kiai-team-role-text review-base))
+                ("verifier" (kiai-team-role-text review-base
+                                                 (kiai-team-diff-given-p (plist-get tk :prompt))))
                 ("judge" (kiai-autopilot-judge-role-text review-base))
                 ("picker" (kiai-autopilot-picker-role-text review-base))
                 ("resolver" (kiai-autopilot-resolver-role-text))
@@ -1089,7 +1098,7 @@ Role, task, upstream work, project memory and the working agreement."
                 (_ "You are a developer on this project.")))
              (s (format "# kiAI task %s: %s\n\nYou are working inside kiAI, a development environment where a human and several AI agents (Claude, Codex, Gemini) share one project. Role: **%s**. %s\n\n## Your task\n%s\n"
                         id (plist-get tk :title) (plist-get tk :role) role-text (plist-get tk :prompt))))
-        (when (and deps (not (member (plist-get tk :role) kiai-kernel-answer-roles)))
+        (when (and deps (not (kiai-kernel-answer-task-p tk)))
           (setq s (concat s "\n## Inputs from upstream tasks\n"))
           (dolist (d deps)
             (setq s (concat s (format "\n### %s — %s (%s), branch `%s`\n%s\n"
@@ -1103,7 +1112,7 @@ Role, task, upstream work, project memory and the working agreement."
           (unless (string-empty-p (plist-get tk :note))
             (setq s (concat s (format "Note: %s\n" (plist-get tk :note))))))
         (cond
-         ((member (plist-get tk :role) kiai-kernel-answer-roles)
+         ((kiai-kernel-answer-task-p tk)
             ;; What it needs is in the task: the rest would only cost tokens.
             (concat s (format "\n## Working agreement\n- Your working directory is a git worktree with the work in it: `%s`. Change no file there, and record nothing: kiAI acts on your answer.\n- Answer from what is above; read files or run commands only if something you need is missing.\n"
                               (plist-get tk :worktree))))

@@ -66,6 +66,25 @@ and 'G' now run the autopilot, a review, the agent shell, the
 measurements, a lesson, a search of your notes, and the moves to what
 needs you, the sidebar and any task.
 
+** The model on this computer
+
++++
+*** A check on this computer answers from the diff, in a minute or two.
+kiAI puts the diff of the work into the check's request, each change
+with the 15 lines around it, and the check answers at once with no
+tools, as a judgment does.  It writes what it found first and its
+verdict last, a problem counts only with the input or the test that
+goes wrong, and the last verdict in the answer is the one kiAI reads.
+In three runs of the 7 real issues the last issue was merged after
+5.8, 11.4 and 6.2 minutes with 1.7 to 1.8 M tokens in the cloud, where
+a check that read files with its tools took 20.7 to 37.9 minutes and
+the run 39.1.  Handed 5 changes that pass the tests and are wrong on
+purpose, 4 times each, the check failed 17 of the 20; handed 7 that
+are right, twice each, it passed 12 of the 14.  It sees only the diff
+and cannot run the code.  ':local (:check-reads t)' keeps the tools,
+and a diff longer than 24,000 characters is read with them as
+before.  [#133]
+
 ** Documentation
 
 +++

@@ -178,22 +178,24 @@ another AI check it, and merges.
 + **One command, then your time is your own.** One `kiai auto`, against
   31 to 34 actions of the developer in VS Code. After the start, the
   developer was needed 0 times, against 18 to 21.
-+ **About half the tokens in the cloud.** The model on your computer
-  does the checks and the judgments, so they spend no tokens in the
-  cloud: the 7 issues took 1.8 M, against 3.0 and 3.6 M with Codex
-  checking. It took longer: 39.1 minutes, against 22.0 and 23.1.
++ **Fast, with about half the tokens in the cloud.** The model on your
+  computer checks each change from its diff and judges it, so that
+  spends no tokens in the cloud. In three runs the 7 issues were merged
+  after 5.8, 11.4 and 6.2 minutes with 1.7 to 1.8 M tokens, against
+  22.0 and 23.1 minutes and 3.0 and 3.6 M with Codex checking.
 + **Fewer tokens than VS Code, and as fast, with Codex checking.** With
   Codex checking at medium effort, kiAI used 7.7 to 9.6 M tokens in the
   cloud, Claude's and Codex's together, against 8.8 to 12.6 M, and the
   last of the 7 issues was merged after 13.4 to 30.0 minutes, against
   14.9 to 29.7: it joins conflicts itself, and the model on your
   computer makes most of the judgments (42 of the 48 in the six runs).
-+ **Another AI checks each change before the merge.** In the two runs
-  with the model on your computer checking, each of the 7 changes was
-  checked and judged by a model that had not written it, and every
-  merged result passed the 21 hidden tests. Those checks sent nothing
-  back; Codex's checks, in the six runs with them, sent work back 6
-  times for results that no test tried, and each was fixed.
++ **Another AI checks each change before the merge.** In those three
+  runs each of the 7 changes was checked and judged by a model that had
+  not written it, and every merged result passed the 21 hidden tests.
+  Handed changes that pass the tests and are wrong on purpose, that
+  check failed 17 of 20, and it passed 12 of 14 that are right. Codex's
+  checks, in the six runs with them, sent work back 6 times for results
+  that no test tried, and each was fixed.
 + **Light, with no editor to open.** The `kiai` command works in any
   terminal; kiAI Emacs runs in the background. As an editor with one
   file open, kiAI Emacs takes 42 MB of memory; Visual Studio Code,
@@ -209,11 +211,13 @@ everything); with the checks at Codex's highest effort kiAI was slower
 and used more tokens; and three later runs of kiAI alone took 22.0 to
 45.8 minutes. In all of these an agent in the cloud did the checks
 (Codex, 48 of the 49). Since then the model on your computer checks by
-default, so a check spends no tokens in the cloud, and it is slower.
-A run that way took 39.1 minutes for the 7 issues and 1.8 M tokens in
-the cloud, against 22.0 and 23.1 minutes and 3.0 and 3.6 M with Codex
-checking and the same Claude Code;
-`:verify "codex"` has Codex check. Every number is in
+default, from the diff kiAI hands it, so a check spends no tokens in
+the cloud. Three runs that way took 5.8, 11.4 and 6.2 minutes for the
+7 issues and 1.7 to 1.8 M tokens in the cloud, against 22.0 and 23.1
+minutes and 3.0 and 3.6 M with Codex checking (Claude Code 2.1.358
+against 2.1.357; VS Code was not run again). That check sees only the
+diff and cannot run the code: of 20 wrong changes we handed it, it
+passed 3. `:verify "codex"` has Codex check. Every number is in
 [Against VS Code, on 7 real issues](#against-vs-code-on-7-real-issues),
 and an earlier comparison, where kiAI was slower, in
 [Against VS Code, on six issues](#against-vs-code-on-six-issues).
@@ -236,11 +240,12 @@ and an earlier comparison, where kiAI was slower, in
   The agents in the cloud do the work. The model on your computer (a GGUF
   file run by llama.cpp) checks it, judges it and reviews pull requests,
   and spends no cloud tokens. When an implementing task ends with
-  changes, the model checks it in a task of its own: it runs your tests,
-  reads the diff and puts PASS or FAIL on the task. When the model is
-  busy, a check waits for its turn there. It is slower than an agent in
-  the cloud: with 7 issues at once, 20.7 to 37.9 minutes a check
-  (run 17 of [two runs](#with-the-model-on-this-computer-checking-two-runs));
+  changes, the model checks it in a task of its own: kiAI runs your
+  tests and hands it the diff, and it puts PASS or FAIL on the task.
+  When the model is busy, a check waits for its turn there. With 7
+  issues at once a check took 0.3 to 2.6 minutes
+  ([four runs](#with-the-check-handed-the-diff-four-runs)). It sees
+  only the diff and cannot run the code;
   `:verify "codex"` has Codex check instead.
   Without such a model, another agent in the cloud checks. With
   `:review (:watch t)`, kiAI also reviews new pull requests on GitHub
@@ -630,10 +635,19 @@ kiai-local-stop` stops it at once. Give a role to it, or pick it in a task's
          :ctx 65536 :slots 2                 ; context per task, tasks at once
          :thinking nil                       ; t: let the model reason first
          :steps 60 :check-steps 30           ; steps of a turn, of a check or judgment
+         :check-reads nil                    ; t: a check reads files with its tools
          :max-tokens 8192                    ; tokens of one reply, at most
          :start-wait 15                      ; minutes to wait while it loads the model
          :idle 15))                          ; minutes before the server stops
 ```
+
+A check by this model is handed the diff of the work in its request,
+each change with the 15 lines around it, and answers at once from it,
+with no tools, as a judgment does: it writes what it found, and its
+verdict last. It cannot run the code or read the rest of a file. With
+`:check-reads t`, or when the diff is longer than 24,000 characters and
+does not fit whole, the check reads with its tools, which takes a
+minute or so for each step ([the measurements](#with-the-check-handed-the-diff-four-runs)).
 
 A reply stops at `:max-tokens`. A model that runs on to it, going over the
 same ground again, is asked once to give its answer in a few lines, with no
@@ -1357,6 +1371,7 @@ with a median of 42 to 75 in each run, and peaks of 322 to 830).
 [#115]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/115
 [#121]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/121
 [#123]: https://github.com/Rhizobium-gits/KiAI-Emacs/pull/123
+[#133]: https://github.com/Rhizobium-gits/KiAI-Emacs/issues/133
 
 
 ### With the model on this computer checking: two runs
@@ -1421,6 +1436,83 @@ of the Mac was not recorded in runs 16 and 17.
   In run 16, the person measuring started an eighth run by mistake and
   stopped it after 71 s; the 116,310 tokens of Claude's task for it are
   left out of the table.
+
+### With the check handed the diff: four runs
+Measured on the same Mac on 25 December 2026, the kiAI side only, with
+the same division of work: Claude implements (Claude Code 2.1.358), and
+the model on this computer checks and judges. What changed is how it
+checks ([#133]). In run 18 kiAI put the diff into the check's request,
+and the check kept its tools. In runs 19 to 21 a check whose whole diff
+fits answers at once from it, with no tools, as a judgment does; it
+writes what it found first and its verdict last. Run 21 is the code as
+it was merged; runs 19 and 20 had one sentence less in the check's
+instructions, and one line more that told it what to run. VS Code and
+Codex were not run again, the load of the Mac was not recorded, and the
+memory of the model was not sampled.
+
+| kiAI only | Run 18: the diff in the request, tools kept | Runs 19, 20, 21: the check answers from the diff |
+|---|---|---|
+| Hidden tests passed, of 21 | 21 | 21, 21, 21 |
+| The project's own tests that fail on the merged code | 0 | 0, 0, 0 |
+| New crashes, of 1,020 inputs | 0 | 0, 0, 0 |
+| Inputs, of 1,020, whose result differs where the base and the maintainers' fixes agree | 0 | 0, 0, 0 |
+| Times the developer was needed after the start | 1 | 0, 0, 0 |
+| Times work was sent back | 2 (by the check, by the judge) | 0, 1 (by the check), 0 |
+| Time until the first issue was merged, minutes | 6.8 | 2.6, 2.4, 2.7 |
+| Time until the last issue was merged, minutes | 43.7 | 5.8, 11.4, 6.2 |
+| A check by the model on this computer, minutes | 2.8 to 21.0 | 0.3 to 2.6 |
+| Claude's tokens | 2.2 M (2.0 M the implementers) | 1.7 M, 1.8 M, 1.7 M |
+| The local model's tokens, on this computer | 2.7 M (1.0 M the checks and judgments) | 43 k, 46 k, 40 k |
+
+- **Minutes, not tens of minutes.** In runs 19 to 21 the last of the 7
+  issues was merged after 5.8, 11.4 and 6.2 minutes, against 39.1 in
+  run 17, and against 22.0 and 23.1 with Codex checking (runs 14 and
+  15, with Claude Code 2.1.357). A check took 0.3 to 2.6 minutes, where
+  it took 20.7 to 37.9 in run 17. In run 20, 6 issues were merged
+  within 7.1 minutes; the seventh waited for its implementer, which
+  took 10.0 minutes.
+- **The tokens in the cloud stay at 1.7 to 1.8 M.** Only the
+  implementers use the cloud; with Codex checking it was 3.0 and 3.6 M.
+  The model on this computer read and wrote 40 to 46 k tokens in a run,
+  where it used 1.4 M in run 17.
+- **Why run 18 was not enough.** With the diff in its request and its
+  tools kept, 6 issues were merged within 19.1 minutes, but the checks
+  still read files again and again (up to 21.0 minutes). On the
+  seventh issue the check wrote `VERDICT: FAIL` first and then took its
+  objections back, naming no input that fails; that verdict stood. The
+  implementer changed nothing, and the second check failed it again.
+  Meanwhile kiAI had the local model implement a copy of its own;
+  Claude checked that copy and passed
+  it, kiAI kept it, and Claude, as judge, said not to merge it. Asked
+  to fix it, the local model stopped with an error, and the run
+  stopped for the developer after 43.6 minutes, who ran the tests and
+  merged the work, as the rules of the comparison say. So in run 18
+  one implementer was the local model, and one check and one judgment
+  were Claude's. So the
+  check now writes what it found before its verdict, a problem counts
+  only with the input or the test that goes wrong, and the last verdict
+  in the answer is the one kiAI reads.
+- **Does a check that only reads the diff find anything?** We handed
+  it 5 changes that pass the project's tests and fail the hidden ones,
+  wrong on purpose, 4 times each: the fix of another issue (two of
+  them), a test marked as expected to fail with no fix, and two fixes
+  that compare with the very input of the report. It failed 17 of the
+  20; the 3 it passed are one of the fixes that compare with the
+  reported input. Handed the 7 fixes run 19 merged, twice each, it
+  passed 12 of the 14, and failed 2 that are right. In 4 of the 20
+  answers the verdict was missing and came with the second request.
+  In the three runs the checks sent work back once (run 20): the
+  implementer answered and changed nothing, and the next check passed
+  it.
+- **Limits.** One run of the first form and three of the second, on
+  one project, on one Mac, by the makers of kiAI, with a newer Claude
+  Code (2.1.358) than runs 14 to 17 (2.1.357). The check sees the diff
+  and 15 lines around each change, and nothing else: it cannot run the
+  code or read the rest of a file. The 20 wrong changes are 5 kinds we
+  wrote ourselves, small and plain; they say little about a subtle
+  bug. A diff longer than 24,000 characters is not handed over whole,
+  and such a check reads with its tools as before, which no run here
+  measured.
 
 # Against VS Code, on six issues
 Measured on the Mac below on 23 December 2026, with

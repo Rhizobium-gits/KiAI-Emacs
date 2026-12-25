@@ -441,13 +441,16 @@ KIAI_GH may name another program, with arguments: `python3 fake-gh.py'."
       (error "Git %s: %s" (car args) (kiai-kernel--err r)))
     (kiai-kernel--out r)))
 
-(defun kiai-autopilot-diff (dir since head limit)
+(defun kiai-autopilot-diff (dir since head limit &optional context)
   "Return the diff in DIR from SINCE to HEAD: whole files, LIMIT characters.
 That is (TEXT . LEFT): the diff of the files that fit, and the names of
-the files left out."
+the files left out.  With CONTEXT, each change is shown with that many
+lines around it, where git shows three."
   (let ((shown "") (left nil))
     ;; The prefixes are given, so that diff.noprefix cannot hide the names.
-    (dolist (part (split-string (kiai-autopilot--git-out dir "diff" "--src-prefix=a/" "--dst-prefix=b/" since head)
+    (dolist (part (split-string (apply #'kiai-autopilot--git-out dir "diff"
+                                       (append (and context (list (format "-U%d" context)))
+                                               (list "--src-prefix=a/" "--dst-prefix=b/" since head)))
                                 "^diff --git " t))
       (let* ((first (car (split-string part "\n")))
              ;; git quotes a path with spaces in it: "b/x y".
@@ -1002,7 +1005,8 @@ any other wrong result becomes a follow-up, so each round finds less."
 
 (defun kiai-autopilot--check (run tk &optional note)
   "Have the work of TK, the implementer of RUN, checked, and judged meanwhile.
-NOTE, if given, ends the request to the verifier.  After the work
+NOTE, if given, ends the request to a verifier that can run commands
+\(what kiAI ran, and with which program).  After the work
 caught up with its base, the check is of that merge, by the agent
 whose check passed the work when it can run, and the judgment the work
 had stands.  The judge starts with the check only with :merge \"ai\",
@@ -1012,7 +1016,8 @@ and not while two attempts race: then it judges the one that is kept."
                                     (and up (not (string-empty-p (plist-get up :checker)))
                                          (plist-get up :checker))))
          (parts (delq nil (list (and up (kiai-autopilot--merge-note tk up))
-                                (kiai-autopilot--sent-back-note run) note)))
+                                (kiai-autopilot--sent-back-note run))))
+         (tools-note note)
          (note (and parts (string-join parts "\n\n"))))
     ;; Once: a later check, after a fix, looks at the whole work again.
     (plist-put run :caught_up :false)
@@ -1021,7 +1026,10 @@ and not while two attempts race: then it judges the one that is kept."
       ;; The check is given the issue, not the implementer's prompt: a
       ;; remix's prompt lists what an earlier check found, and a check
       ;; told of problems looks for them even where there are none.
-      (let ((ck (kiai-team-verify (plist-get tk :id) (car pick) note (plist-get run :goal))))
+      (let ((ck (kiai-team-verify (plist-get tk :id) (car pick) note (plist-get run :goal)
+                                  (equal (plist-get run :tested)
+                                         (kiai-kernel-git-rev (plist-get tk :worktree) "HEAD"))
+                                  tools-note)))
         (kiai-autopilot--push run :checks (plist-get ck :id))
         (plist-put run :step "check")
         (kiai-autopilot--log run (kiai-t "Checking: %s" (cdr pick)))

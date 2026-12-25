@@ -63,6 +63,7 @@
 (declare-function kiai-kernel--call-tool "kiai-kernel")
 (declare-function kiai-brain-allowed-p "kiai-brain")
 (declare-function kiai-kernel--task "kiai-kernel")
+(declare-function kiai-kernel-answer-task-p "kiai-kernel")
 (defvar kiai-local--recording-tools)
 (declare-function kiai-kernel--conn-handler "kiai-kernel")
 (declare-function kiai-kernel--conn-sessions "kiai-kernel")
@@ -91,6 +92,8 @@
           :start-wait (or (plist-get l :start-wait) 15)
           :steps (or (plist-get l :steps) 60)
           :check-steps (or (plist-get l :check-steps) 30)
+          ;; A check may read files with its tools, as before 0.7.
+          :check-reads (eq (plist-get l :check-reads) t)
           :max-tokens (or (plist-get l :max-tokens) 8192)
           :temperature (or (plist-get l :temperature) 0.6)
           :args (append (plist-get l :args) nil))))
@@ -561,7 +564,7 @@ CALLBACK gets (RESULT ERROR) when the turn ends."
 (defun kiai-local--answer-only-p (task)
   "Non-nil if TASK is to be answered at once, with no tools.
 See `kiai-kernel-answer-roles'."
-  (member (plist-get (kiai-kernel--task task) :role) kiai-kernel-answer-roles))
+  (kiai-kernel-answer-task-p (kiai-kernel--task task)))
 
 (defun kiai-local--tests-instead-p (task)
   "Non-nil if TASK checks work and the project has a test command.
