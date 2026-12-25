@@ -274,12 +274,14 @@ at once, as a judgment does (see `kiai-team-answers-at-once-p')."
                    kiai-team--left-out-mark (string-join (cdr d) ", ") base)
          "")))))
 
-(defun kiai-team-verify (id agent &optional note request tested)
+(defun kiai-team-verify (id agent &optional note request tested tools-note)
   "Start a check of task ID by AGENT; return the new task.
 NOTE, if given, ends the request to the verifier.  REQUEST, if given,
 is what the work was asked to do, in place of the task's own prompt.
 With TESTED, kiAI ran the project's tests on the work and they pass.
-The model on this computer is handed the diff with its request."
+The model on this computer is handed the diff with its request.
+TOOLS-NOTE is for a check that can run commands: one that answers at
+once from the diff is not told what to run."
   (let* ((tk (kiai-kernel--task id))
          (given (and (kiai-team--local-p agent) (kiai-team--given tk tested))))
     (kiai-kernel--update id :check "pending")
@@ -295,7 +297,10 @@ The model on this computer is handed the diff with its request."
                              (if (and given (not tested) (not (kiai-team-answers-at-once-p given)))
                                  (concat "\n\n" (kiai-team--test-line))
                                "")
-                             (if note (concat "\n\n" note) "")))
+                             (if note (concat "\n\n" note) "")
+                             (if (and tools-note (not (and given (kiai-team-answers-at-once-p given))))
+                                 (concat "\n\n" tools-note)
+                               "")))
      :start t)))
 
 (defun kiai-team-follow-ups-p ()
@@ -315,7 +320,10 @@ With GIVEN, the diff is in its task, and it is not told to fetch it."
                   ;; it writes its first word: one that began with FAIL
                   ;; went on to take its own objections back, and the
                   ;; verdict stood.  So it writes what it found first.
-                  (if given "First write what you checked in the diff, in a few lines. A problem counts only if you can name the input, or the test, that goes wrong, and what it gives; what you only suspect is a smaller point. Only then write a line `VERDICT: PASS` or `VERDICT: FAIL`; %s"
+                  ;; It also passed a fix that compared with the reported
+                  ;; input, and one whose only test was marked xfail, while
+                  ;; listing just that as a smaller point: so those are named.
+                  (if given "First write what you checked in the diff, in a few lines. A problem counts only if you can name the input, or the test, that goes wrong, and what it gives; what you only suspect is a smaller point. The work does not do what was asked if the fix itself is not in the diff, if it only handles the very example of the request (it compares with that input), or if its test is skipped or marked as expected to fail. Only then write a line `VERDICT: PASS` or `VERDICT: FAIL`; %s"
                     "Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`; %s"))
           base base
           (if (kiai-team-follow-ups-p)
