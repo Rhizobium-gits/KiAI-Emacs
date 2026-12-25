@@ -97,8 +97,8 @@
  "Lead"
  "統括"
 
- " \\[kiai-visit] open  \\[kiai-new-task] task  \\[kiai-plan] plan  \\[kiai-compare] compare  \\[kiai-send] send more  \\[kiai-answer] answer  \\[kiai-memory] memory  \\[describe-mode] help"
- " \\[kiai-visit] 開く  \\[kiai-new-task] タスク  \\[kiai-plan] 計画  \\[kiai-compare] 比較  \\[kiai-send] 続きを送る  \\[kiai-answer] 許可に答える  \\[kiai-memory] 記憶  \\[describe-mode] ヘルプ"
+ " \\[kiai-dispatch] every command  \\[kiai-visit] open  \\[kiai-toggle-peek] peek  \\[kiai-new-task] task  \\[kiai-autopilot] autopilot  \\[kiai-answer] answer  \\[kiai-send] send more"
+ " \\[kiai-dispatch] すべてのコマンド  \\[kiai-visit] 開く  \\[kiai-toggle-peek] のぞく  \\[kiai-new-task] タスク  \\[kiai-autopilot] 自動運転  \\[kiai-answer] 許可に答える  \\[kiai-send] 続きを送る"
 
  "Memory"
  "記憶"
@@ -1168,7 +1168,35 @@
  "No plan B: the last %d in this project were not kept (`kiai stats')"
  "プラン B は始めません: このプロジェクトでは直近 %d 回とも採用されませんでした（`kiai stats'）"
  "%s changed nothing in the copy of the work"
- "%s は作業の写しを何も変えませんでした")
+ "%s は作業の写しを何も変えませんでした"
+ "(this computer)"
+ "（このコンピュータ）"
+ "kiAI command (C-g to leave): "
+ "kiAI のコマンド（C-g でやめる）: "
+ "No kiAI command on %s"
+ "%s に kiAI のコマンドはありません"
+ "This task"
+ "このタスク"
+ "Open"
+ "開く"
+ "Peek"
+ "のぞく"
+ "Send more"
+ "続きを送る"
+ "Diff"
+ "差分"
+ "Start or resume"
+ "始める・再開する"
+ "Stop"
+ "止める"
+ "Adopt into this branch"
+ "このブランチに取りこむ"
+ "Delete"
+ "削除"
+ "Look"
+ "見る"
+ "Refresh"
+ "更新")
 
 (provide 'kiai-i18n-ja)
 ;;; kiai-i18n-ja.el ends here

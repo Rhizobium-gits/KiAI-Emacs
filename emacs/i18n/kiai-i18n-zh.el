@@ -97,8 +97,8 @@
  "Lead"
  "统筹"
 
- " \\[kiai-visit] open  \\[kiai-new-task] task  \\[kiai-plan] plan  \\[kiai-compare] compare  \\[kiai-send] send more  \\[kiai-answer] answer  \\[kiai-memory] memory  \\[describe-mode] help"
- " \\[kiai-visit] 打开  \\[kiai-new-task] 任务  \\[kiai-plan] 计划  \\[kiai-compare] 比较  \\[kiai-send] 继续发送  \\[kiai-answer] 回答  \\[kiai-memory] 记忆  \\[describe-mode] 帮助"
+ " \\[kiai-dispatch] every command  \\[kiai-visit] open  \\[kiai-toggle-peek] peek  \\[kiai-new-task] task  \\[kiai-autopilot] autopilot  \\[kiai-answer] answer  \\[kiai-send] send more"
+ " \\[kiai-dispatch] 所有命令  \\[kiai-visit] 打开  \\[kiai-toggle-peek] 预览  \\[kiai-new-task] 任务  \\[kiai-autopilot] 自动驾驶  \\[kiai-answer] 回答  \\[kiai-send] 继续发送"
 
  "Memory"
  "记忆"
@@ -1168,7 +1168,35 @@
  "No plan B: the last %d in this project were not kept (`kiai stats')"
  "不启动 B 计划：本项目最近 %d 次都未被采用（`kiai stats'）"
  "%s changed nothing in the copy of the work"
- "%s 没有改动工作的副本")
+ "%s 没有改动工作的副本"
+ "(this computer)"
+ "（这台电脑）"
+ "kiAI command (C-g to leave): "
+ "kiAI 命令（C-g 退出）: "
+ "No kiAI command on %s"
+ "%s 上没有 kiAI 命令"
+ "This task"
+ "这个任务"
+ "Open"
+ "打开"
+ "Peek"
+ "预览"
+ "Send more"
+ "继续发送"
+ "Diff"
+ "差异"
+ "Start or resume"
+ "开始或继续"
+ "Stop"
+ "停止"
+ "Adopt into this branch"
+ "并入这个分支"
+ "Delete"
+ "删除"
+ "Look"
+ "查看"
+ "Refresh"
+ "刷新")
 
 (provide 'kiai-i18n-zh)
 ;;; kiai-i18n-zh.el ends here

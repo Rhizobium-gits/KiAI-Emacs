@@ -172,6 +172,8 @@ Each gets the event plist (:permission PERM).")
 (defvar-local kiai--root nil "Project root of the current kiAI buffer.")
 (defvar-local kiai--task-id nil "Task shown in the current task buffer.")
 (defvar-local kiai--expanded nil "Transcript entries whose details are shown.")
+(defvar-local kiai--peeked nil
+  "The ids of the tasks whose peek is open in this board.")
 (defvar kiai--hook-root nil "Project root while running a kiAI hook.")
 
 (defun kiai--parse (string)
@@ -866,11 +868,22 @@ and drawn once."
   "o" #'kiai-visit-other-window
   "n" #'kiai-next-item
   "p" #'kiai-previous-item
-  "TAB" #'kiai-next-item
-  "<backtab>" #'kiai-previous-item
+  "TAB" #'kiai-toggle-peek
+  "<backtab>" #'kiai-toggle-peek-all
+  "?" #'kiai-dispatch
+  "g" #'kiai-refresh
   "t" #'kiai-new-task
   "P" #'kiai-plan
   "C" #'kiai-compare
+  "A" #'kiai-autopilot
+  "R" #'kiai-review-pull-request
+  "!" #'kiai-shell
+  "$" #'kiai-stats
+  "L" #'kiai-lesson
+  "B" #'kiai-brain-search
+  "j" #'kiai-next-attention
+  "b" #'kiai-sidebar-toggle
+  "G" #'kiai-goto
   "s" #'kiai-send
   "S" #'kiai-start
   "k" #'kiai-cancel
@@ -889,14 +902,16 @@ and drawn once."
   "Major mode for the kiAI board: agents, tasks, plans and comparisons.
 
 Every line that names a task is an item; the commands below act on
-the task at point.
+the task at point, and \\[kiai-start], \\[kiai-cancel] and \\[kiai-delete] on every task of the
+region when it is active.  \\[kiai-toggle-peek] shows a task's branch, check, tokens
+and report under its line, and \\[kiai-dispatch] lists every command with its key.
 
 \\{kiai-board-mode-map}"
   (setq-local revert-buffer-function (lambda (&rest _) (kiai-refresh)))
   (setq-local truncate-lines t)
   (setq-local header-line-format
               (substitute-command-keys
-               (kiai-t " \\[kiai-visit] open  \\[kiai-new-task] task  \\[kiai-plan] plan  \\[kiai-compare] compare  \\[kiai-send] send more  \\[kiai-answer] answer  \\[kiai-memory] memory  \\[describe-mode] help"))))
+               (kiai-t " \\[kiai-dispatch] every command  \\[kiai-visit] open  \\[kiai-toggle-peek] peek  \\[kiai-new-task] task  \\[kiai-autopilot] autopilot  \\[kiai-answer] answer  \\[kiai-send] send more"))))
 
 ;;;###autoload
 (defun kiai (&optional dir)
@@ -959,6 +974,15 @@ field in the compose buffers (Agent, After, Test...)."
                     (concat (mapconcat (lambda (k) (format "%s %d" (kiai--kind-label k) (or (plist-get c (intern (concat ":" k))) 0)))
                                        '("decision" "issue" "experiment" "research" "note" "lesson") "   ")
                             (propertize (substitute-command-keys (kiai-t "   (\\[kiai-memory] list  \\[kiai-memory-search] search)")) 'face 'kiai-label))))
+    (let ((spent (kiai--tokens-by-agent conn)))
+      (when spent
+        (kiai--field "Tokens"
+                     (mapconcat (lambda (a)
+                                  (concat (kiai--agent (car a) 0) " " (kiai--count (cadr a))
+                                          (if (nth 2 a)
+                                              (propertize (concat " " (kiai-t "(this computer)")) 'face 'kiai-label)
+                                            "")))
+                                spent "   "))))
     (let ((ext (kiai--conn-extensions conn)))
       (when ext
         (kiai--field "Ext" (mapconcat (lambda (e) (plist-get e :name)) ext "  "))))
@@ -1138,7 +1162,91 @@ when it is free.  With a prefix argument, choose the AGENT."
                                 (member (plist-get task :status) '("running" "needs_you")))
                            (propertize (format "  ctx %d%%" (/ (* 100 (plist-get usage :used)) (plist-get usage :size))) 'face 'kiai-label)
                          ""))))
-    (insert (propertize line 'kiai-item (plist-get task :id) 'kiai-task (plist-get task :id)) "\n")))
+    (insert (propertize line 'kiai-item (plist-get task :id) 'kiai-task (plist-get task :id)) "\n")
+    (when (member (plist-get task :id) kiai--peeked)
+      (kiai--insert-peek task))))
+
+;;;; Peek: a task's branch, check, tokens and report, under its line
+
+(defcustom kiai-peek-lines 6
+  "Lines of a task's report that \\[kiai-toggle-peek] shows on the board."
+  :type 'natnum)
+
+(defun kiai--count (n)
+  "N tokens, in short: 940, 284 k, 1.8 M."
+  (let ((n (or n 0)))
+    (cond ((< n 1000) (number-to-string n))
+          ((< n 999500) (format "%d k" (round n 1000.0)))
+          (t (format "%.1f M" (/ n 1000000.0))))))
+
+(defun kiai--tokens-by-agent (conn)
+  "What each agent of CONN spent: a list of (AGENT TOKENS LOCAL).
+In the order of the agents, without those that spent nothing; LOCAL is
+non-nil for the model on this computer."
+  (let (out)
+    (dolist (a (append (kiai--conn-agents conn) nil))
+      (let ((sum 0))
+        (dolist (x (kiai--conn-tasks conn))
+          (when (equal (plist-get x :agent) (plist-get a :name))
+            (setq sum (+ sum (or (plist-get x :tokens) 0)))))
+        (when (> sum 0)
+          (push (list (plist-get a :name) sum (eq (plist-get a :local) t)) out))))
+    (nreverse out)))
+
+(defun kiai--peek-lines (task)
+  "What a peek shows of TASK: a list of lines.
+The first names its branch, check and tokens; the rest are the first
+lines of its report, or of what it was asked while it has none."
+  (let* ((branch (or (plist-get task :branch) ""))
+         (check (or (plist-get task :check) ""))
+         (by (or (plist-get task :checked_by) ""))
+         (tokens (or (plist-get task :tokens) 0))
+         (report (string-trim (or (plist-get task :summary) "")))
+         (text (if (string-empty-p report) (string-trim (or (plist-get task :prompt) "")) report))
+         (facts (delq nil
+                      (list (and (not (string-empty-p branch))
+                                 (concat (propertize "Branch " 'face 'kiai-label)
+                                         (propertize branch 'face 'kiai-branch)))
+                            (and (not (string-empty-p check))
+                                 (concat (propertize "Check " 'face 'kiai-label)
+                                         (pcase check
+                                           ("pass" (propertize (kiai-t "passed") 'face 'kiai-done))
+                                           ("fail" (propertize (kiai-t "found problems") 'face 'kiai-failed))
+                                           ("pending" (propertize (kiai-t "checking") 'face 'kiai-running))
+                                           (_ check))
+                                         (if (string-empty-p by) "" (concat " (" by ")"))))
+                            (and (> tokens 0)
+                                 (concat (propertize "Tokens " 'face 'kiai-label) (kiai--count tokens))))))
+         (lines (seq-take (seq-remove #'string-empty-p (mapcar #'string-trim-right (split-string text "\n")))
+                          kiai-peek-lines)))
+    (append (and facts (list (string-join facts "   ")))
+            (mapcar (lambda (l) (propertize l 'face (if (string-empty-p report) 'kiai-label 'default)))
+                    lines))))
+
+(defun kiai--insert-peek (task)
+  "Insert the peek of TASK: its lines belong to the task's item."
+  (let ((width (- (kiai--width) 12))
+        (id (plist-get task :id)))
+    (dolist (l (kiai--peek-lines task))
+      (insert (propertize (concat "          " (truncate-string-to-width l width nil nil "…"))
+                          'kiai-item id 'kiai-task id 'kiai-peek t)
+              "\n"))))
+
+(defun kiai-toggle-peek ()
+  "Show or hide, under its line, what the task at point is and said."
+  (interactive nil kiai-board-mode)
+  (let ((id (kiai--task-at-point)))
+    (setq kiai--peeked (if (member id kiai--peeked) (delete id kiai--peeked) (cons id kiai--peeked)))
+    (kiai--redraw #'kiai--render-board)
+    (when-let* ((pos (text-property-any (point-min) (point-max) 'kiai-item id)))
+      (goto-char pos))))
+
+(defun kiai-toggle-peek-all ()
+  "Open the peek of every task of the board, or close them all."
+  (interactive nil kiai-board-mode)
+  (setq kiai--peeked (and (null kiai--peeked)
+                          (mapcar (lambda (x) (plist-get x :id)) (kiai--conn-tasks (kiai--conn t)))))
+  (kiai--redraw #'kiai--render-board))
 
 ;;;; Item navigation
 
@@ -1476,6 +1584,23 @@ at the end stay at the end, so they follow the agent."
 (defun kiai--this-task (prompt &optional pred)
   (or (kiai--task-at-point t) (kiai--read-task prompt pred)))
 
+(defun kiai--region-tasks ()
+  "The ids of the tasks whose lines the region touches, in their order."
+  (let ((pos (region-beginning)) (end (region-end)) ids)
+    (while (< pos end)
+      (when-let* ((id (get-text-property pos 'kiai-task)))
+        (unless (member id ids) (push id ids)))
+      (setq pos (or (next-single-property-change pos 'kiai-task nil end) end)))
+    (nreverse ids)))
+
+(defun kiai--these-tasks (prompt)
+  "The tasks a command acts on: those of the region on a board, or one.
+One is the task at point, or one read with PROMPT.  Always a list."
+  (if (and (use-region-p) (derived-mode-p 'kiai-board-mode))
+      (or (prog1 (kiai--region-tasks) (deactivate-mark))
+          (user-error "%s" (kiai-t "No task here")))
+    (list (kiai--this-task prompt))))
+
 (defun kiai-send (id)
   "Write a follow-up message to task ID's agent in a compose buffer."
   (interactive (list (kiai--this-task "Send to task: ")))
@@ -1485,20 +1610,33 @@ at the end stay at the end, so they follow the agent."
                     "" id)))
 
 (defun kiai-start (id)
-  "Start a draft task, or resume a stopped or failed one."
-  (interactive (list (kiai--this-task "Start task: ")))
-  (kiai--async (kiai--conn) "task.start" (list :id id) (lambda (_) (message "%s" (kiai-t "kiAI: started %s" id)))))
+  "Start a draft task, or resume a stopped or failed one.
+ID is a task's id or a list of ids: on a board with an active region,
+every task of the region."
+  (interactive (list (kiai--these-tasks "Start task: ")))
+  (dolist (id (ensure-list id))
+    (kiai--async (kiai--conn) "task.start" (list :id id) (lambda (_) (message "%s" (kiai-t "kiAI: started %s" id))))))
 
 (defun kiai-cancel (id)
-  "Stop task ID (or remove it from the queue)."
-  (interactive (list (kiai--this-task "Stop task: ")))
-  (kiai--async (kiai--conn) "task.cancel" (list :id id) (lambda (_) (message "%s" (kiai-t "kiAI: stopped %s" id)))))
+  "Stop task ID (or remove it from the queue).
+ID is a task's id or a list of ids: on a board with an active region,
+every task of the region."
+  (interactive (list (kiai--these-tasks "Stop task: ")))
+  (dolist (id (ensure-list id))
+    (kiai--async (kiai--conn) "task.cancel" (list :id id) (lambda (_) (message "%s" (kiai-t "kiAI: stopped %s" id))))))
 
 (defun kiai-delete (id)
-  "Delete task ID with its worktree and branch."
-  (interactive (list (kiai--this-task "Delete task: ")))
-  (when (yes-or-no-p (format "Delete task %s with its worktree and branch? " id))
-    (kiai--async (kiai--conn) "task.delete" (list :id id) (lambda (_) (message "%s" (kiai-t "kiAI: deleted %s" id))))))
+  "Delete task ID with its worktree and branch.
+ID is a task's id or a list of ids: on a board with an active region,
+every task of the region, after one question."
+  (interactive (list (kiai--these-tasks "Delete task: ")))
+  (let ((ids (ensure-list id)))
+    (when (yes-or-no-p (if (cdr ids)
+                           (format "Delete %d tasks (%s) with their worktrees and branches? "
+                                   (length ids) (string-join ids ", "))
+                         (format "Delete task %s with its worktree and branch? " (car ids))))
+      (dolist (id ids)
+        (kiai--async (kiai--conn) "task.delete" (list :id id) (lambda (_) (message "%s" (kiai-t "kiAI: deleted %s" id))))))))
 
 (defun kiai-adopt (id)
   "Bring task ID's branch into the current branch as one squashed commit."
@@ -2311,9 +2449,114 @@ project, as records of the kind lesson."
     (message "%s" (kiai-t "kiAI: recorded %s" (plist-get l :id)))
     l))
 
+;;;; Every command with its key
+
+(defvar kiai-dispatch-groups
+  '(("Tasks"
+     ("t" "New task..." kiai-new-task)
+     ("P" "Plan..." kiai-plan)
+     ("C" "Compare agents..." kiai-compare)
+     ("A" "Autopilot..." kiai-autopilot)
+     ("R" "Review Pull Request..." kiai-review-pull-request)
+     ("!" "Agent shell" kiai-shell))
+    ("This task"
+     ("RET" "Open" kiai-visit)
+     ("TAB" "Peek" kiai-toggle-peek)
+     ("s" "Send more" kiai-send)
+     ("y" "Answer a question" kiai-answer)
+     ("=" "Diff" kiai-diff)
+     ("S" "Start or resume" kiai-start)
+     ("k" "Stop" kiai-cancel)
+     ("a" "Adopt into this branch" kiai-adopt)
+     ("D" "Delete" kiai-delete))
+    ("Look"
+     ("j" "What needs you next" kiai-next-attention)
+     ("b" "Sidebar" kiai-sidebar-toggle)
+     ("G" "Go to a task..." kiai-goto)
+     ("$" "Tokens" kiai-stats)
+     ("g" "Refresh" kiai-refresh))
+    ("Memory"
+     ("m" "Memory" kiai-memory)
+     ("/" "Search memory..." kiai-memory-search)
+     ("r" "Record in memory..." kiai-memory-record)
+     ("L" "Lesson" kiai-lesson)
+     ("B" "Search my notes..." kiai-brain-search)))
+  "What `kiai-dispatch' offers: a list of (GROUP (KEY LABEL COMMAND)...).
+GROUP and LABEL are in English and shown in your language where kiAI
+has the words.  KEY is as `key-description' writes it.  It is plain
+data: add your own commands with `kiai-dispatch-add'.")
+
+(defun kiai-dispatch-add (group key label command)
+  "Offer COMMAND in `kiai-dispatch' under GROUP, on KEY, as LABEL.
+A KEY already in use anywhere in the list is taken over.  GROUP is
+made if there is none of that name.  For your init file and for
+extensions:
+
+  (kiai-dispatch-add \"Tasks\" \"x\" \"Explain this\" #\='my-explain)"
+  (dolist (g kiai-dispatch-groups)
+    (setcdr g (seq-remove (lambda (e) (equal (car e) key)) (cdr g))))
+  (let ((g (assoc group kiai-dispatch-groups)))
+    (if g (setcdr g (append (cdr g) (list (list key label command))))
+      (setq kiai-dispatch-groups
+            (append kiai-dispatch-groups (list (list group (list key label command)))))))
+  command)
+
+(defun kiai-dispatch--command (key)
+  "The command `kiai-dispatch' has on KEY, or nil."
+  (seq-some (lambda (g) (nth 2 (assoc key (cdr g)))) kiai-dispatch-groups))
+
+(defun kiai-dispatch--text (&optional width)
+  "The groups of `kiai-dispatch' side by side, for a window WIDTH wide."
+  (let* ((columns (mapcar (lambda (g)
+                            (cons (propertize (kiai-t (car g)) 'face 'kiai-section)
+                                  (mapcar (lambda (e)
+                                            (concat (propertize (format "%-4s" (car e)) 'face 'help-key-binding)
+                                                    " " (kiai-t (nth 1 e))))
+                                          (cdr g))))
+                          kiai-dispatch-groups))
+         (wide (+ 3 (apply #'max 1 (mapcar #'string-width (apply #'append columns)))))
+         (per-row (max 1 (/ (or width 80) wide)))
+         (out nil))
+    (while columns
+      (let* ((row (seq-take columns per-row))
+             (height (apply #'max (mapcar #'length row))))
+        (setq columns (seq-drop columns per-row))
+        (dotimes (i height)
+          (push (string-trim-right
+                 (mapconcat (lambda (col)
+                              (let ((cell (or (nth i col) "")))
+                                (concat cell (make-string (max 0 (- wide (string-width cell))) ?\s))))
+                            row ""))
+                out))
+        (when columns (push "" out))))
+    (string-join (nreverse out) "\n")))
+
+(defun kiai-dispatch ()
+  "Show every kiAI command with its key, and run the one you type.
+The commands are those of `kiai-dispatch-groups'; on a board, the ones
+about a task act on the task at point.  \\[keyboard-quit] leaves."
+  (interactive)
+  (let* ((buf (get-buffer-create " *kiai-dispatch*"))
+         (win (progn
+                (with-current-buffer buf
+                  (let ((inhibit-read-only t))
+                    (erase-buffer)
+                    (insert (kiai-dispatch--text (frame-width)) "\n")
+                    (setq-local cursor-type nil mode-line-format nil truncate-lines t)))
+                (display-buffer buf '(display-buffer-at-bottom
+                                      (window-height . fit-window-to-buffer)
+                                      (inhibit-same-window . t)))))
+         (key (unwind-protect
+                  (key-description (read-key-sequence-vector (kiai-t "kiAI command (C-g to leave): ")))
+                (when (window-live-p win) (delete-window win))))
+         (command (kiai-dispatch--command key)))
+    (if command (call-interactively command)
+      (user-error "%s" (kiai-t "No kiAI command on %s" key)))))
+
 (defvar-keymap kiai-command-map
   :doc "kiAI commands.  Bind it with (keymap-global-set \"C-c k\" \\='kiai-command-map)."
   :prefix 'kiai-command-map
+  "?" #'kiai-dispatch
   "k" #'kiai
   "t" #'kiai-new-task
   "a" #'kiai-ask
