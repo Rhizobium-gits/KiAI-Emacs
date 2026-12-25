@@ -434,7 +434,7 @@ are not.  Where the brain grows, the lesson and the journal are appended."
  :lessons (:writer \"off\")
  :journal (:writer \"off\" :after-auto :false)
  :brain (:paths (" (prin1-to-string brain) ") :grow " (prin1-to-string (expand-file-name "kiAI" brain)) ")
- :local (:port %d :model %S :server \"python3\" :idle 1)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-reads t)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))")
       (let* ((project (file-name-nondirectory repo))
              (notes (expand-file-name (concat "kiAI/" project) brain))
@@ -556,7 +556,7 @@ title, and the implementer of a later run whose goal fits is given it."
  :roles (:implementer \"local\")
  :auto (:agents (\"local\" \"checker\"))
  :journal (:after-auto :false)
- :local (:port %d :model %S :server \"python3\" :idle 1)
+ :local (:port %d :model %S :server \"python3\" :idle 1 :check-reads t)
  :agents (:checker (:label \"Checker\" :builtin \"local\" :permissions \"ask\")))"
     (let* ((run (kiai-lesson-test--run socket "auto-check: add hello"))
            (sentence "Whoever changes hello.txt must keep the line that says it was fixed.")
