@@ -401,6 +401,16 @@ it is sent no tools, and makes no step of its own."
             (with-timeout (5 nil) (while (kiai-socket-live-p socket) (sleep-for 0.1)))))
       (delete-process server))))
 
+(ert-deftest kiai-team-the-last-verdict-counts ()
+  "A check that writes what it found before it decides is read to its end."
+  (should (equal (kiai-team-verdict "VERDICT: PASS\nAll good.") "pass"))
+  (should (equal (kiai-team-verdict "I thought VERDICT: FAIL, but the guard covers it.\n\nVERDICT: PASS") "pass"))
+  (should (equal (kiai-team-verdict "Looks fine.\n**VERDICT: FAIL**\n- `f(0)` raises.") "fail"))
+  (should-not (kiai-team-verdict "No verdict here."))
+  ;; Handed the diff, it is told to write what it checked first.
+  (should (string-search "First write what you checked" (kiai-team-role-text "abc" t)))
+  (should (string-search "Start your final answer with" (kiai-team-role-text "abc"))))
+
 (ert-deftest kiai-team-a-diff-too-long-leaves-the-check-its-tools ()
   "A check answers at once only when the whole diff is in its request."
   (let ((kiai-kernel--config '(:local (:check-reads :false))))

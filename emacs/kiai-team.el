@@ -310,7 +310,13 @@ With GIVEN, the diff is in its task, and it is not told to fetch it."
   (format (concat "You are the verifier. Check the changes in this worktree against commit `%s` "
                   (if given "(the diff of `git diff %s` is in your task below): read it, and look for bugs,"
                     "(run `git diff %s`): run the tests, read the diff, and look for bugs,")
-                  " missing tests and anything that does not do what was asked. Judge only the code and the tests: this task has no changes of its own, and kiAI's task reports and memory describe the work, they are not the work. Do not change any file, do not fix anything, and record nothing: kiAI records the problems from your answer. Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`; %s")
+                  " missing tests and anything that does not do what was asked. Judge only the code and the tests: this task has no changes of its own, and kiAI's task reports and memory describe the work, they are not the work. Do not change any file, do not fix anything, and record nothing: kiAI records the problems from your answer. "
+                  ;; A model that answers at once has not thought yet when
+                  ;; it writes its first word: one that began with FAIL
+                  ;; went on to take its own objections back, and the
+                  ;; verdict stood.  So it writes what it found first.
+                  (if given "First write what you checked in the diff, in a few lines. A problem counts only if you can name the input, or the test, that goes wrong, and what it gives; what you only suspect is a smaller point. Only then write a line `VERDICT: PASS` or `VERDICT: FAIL`; %s"
+                    "Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`; %s"))
           base base
           (if (kiai-team-follow-ups-p)
               "FAIL only for a problem that should stop the merge: the work does not do what was asked, a test fails, or a bug, crash, data loss or security hole that a user would meet. Give each such problem on a line of its own. Smaller points (style, naming, more tests you would like, improvements beyond what was asked) do not fail the work: list them after a line `FOLLOW-UP:`, one per line, and kiAI opens them as an issue for later."
@@ -357,9 +363,15 @@ does, the work is checked when it is done (`:verify'), and a check that
 fails is recorded as an issue in the project memory.")
 
 (defun kiai-team-verdict (text)
-  "\"pass\" or \"fail\" from the report TEXT of a check, or nil."
-  (when (and (stringp text) (string-match "VERDICT:\\s-*\\*?\\*?\\s-*\\(PASS\\|FAIL\\)" text))
-    (downcase (match-string 1 text))))
+  "\"pass\" or \"fail\" from the report TEXT of a check, or nil.
+The last verdict in TEXT counts: a check that writes what it found
+before it decides may name a verdict on the way."
+  (when (stringp text)
+    (let ((pos 0) verdict)
+      (while (string-match "VERDICT:\\s-*\\*?\\*?\\s-*\\(PASS\\|FAIL\\)" text pos)
+        (setq verdict (downcase (match-string 1 text))
+              pos (match-end 0)))
+      verdict)))
 
 (defun kiai-team-check-ended (id)
   "Set the verdict of the check task ID on the task it checked."
