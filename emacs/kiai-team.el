@@ -63,6 +63,7 @@
 (declare-function kiai-kernel-create-task "kiai-kernel")
 (declare-function kiai-kernel-git-rev "kiai-kernel")
 (declare-function kiai-local-unavailable "kiai-local")
+(declare-function kiai-autopilot-diff "kiai-autopilot")
 
 ;;;; Claims
 
@@ -212,11 +213,48 @@ A claim made by a task ends with the task; this is where it is dropped."
                              kiai-kernel--tasks)))
       (kiai-team-verify id agent))))
 
-(defun kiai-team-verify (id agent &optional note request)
+(defconst kiai-team-given-diff-limit 24000
+  "The most characters of a diff that a check on this computer is handed.")
+
+(defun kiai-team--local-p (agent)
+  "Non-nil if AGENT is the model on this computer."
+  (equal (kiai-kernel--str (kiai-kernel--agent-spec agent) :builtin) "local"))
+
+(defun kiai-team--given (tk tested)
+  "What a check on this computer is handed of the work of TK: its diff.
+With TESTED, it is also told that kiAI ran the tests on it.  A check
+there takes minutes for each step it makes, and may run no command of
+its own: with the diff in its request it can answer from the start,
+where it read file after file before, and did not always reach the
+diff."
+  (let* ((wt (plist-get tk :worktree))
+         (base (plist-get tk :base))
+         (test (kiai-kernel--str kiai-kernel--config :test))
+         (d (and (fboundp 'kiai-autopilot-diff) (stringp base) (not (string-empty-p base))
+                 (file-directory-p wt)
+                 (kiai-autopilot-diff wt base (kiai-kernel-git-rev wt "HEAD")
+                                      kiai-team-given-diff-limit))))
+    (when (and d (not (string-empty-p (car d))))
+      (concat
+       (format "The changes are below (`git diff %s`): you need not run git diff." base)
+       (if (and tested (not (string-empty-p test)))
+           (format " kiAI ran the project's tests (`%s`) on them: they pass, and you need not run them again." test)
+         "")
+       " Read a file only where the diff does not show enough of it to judge, and then give your verdict.\n\n```diff\n"
+       (car d) "\n```"
+       (if (cdr d)
+           (format "\n\nLeft out, as the diff is too long: %s. Read those with `git diff %s -- FILE`."
+                   (string-join (cdr d) ", ") base)
+         "")))))
+
+(defun kiai-team-verify (id agent &optional note request tested)
   "Start a check of task ID by AGENT; return the new task.
 NOTE, if given, ends the request to the verifier.  REQUEST, if given,
-is what the work was asked to do, in place of the task's own prompt."
-  (let ((tk (kiai-kernel--task id)))
+is what the work was asked to do, in place of the task's own prompt.
+With TESTED, kiAI ran the project's tests on the work and they pass.
+The model on this computer is handed the diff with its request."
+  (let* ((tk (kiai-kernel--task id))
+         (given (and (kiai-team--local-p agent) (kiai-team--given tk tested))))
     (kiai-kernel--update id :check "pending")
     (kiai-kernel-create-task
      :title (format "%s: %s" (kiai-t "Verify") (plist-get tk :title))
@@ -225,7 +263,9 @@ is what the work was asked to do, in place of the task's own prompt."
      :prompt (format "Verify the work of task %s, \"%s\", done by %s. Its request was:\n\n%s\n\n%s"
                      id (plist-get tk :title) (plist-get tk :agent)
                      (kiai-kernel--head (or request (plist-get tk :prompt)) 1500)
-                     (concat (kiai-team--test-line) (if note (concat "\n\n" note) "")))
+                     (concat (or given (kiai-team--test-line))
+                             (if (and given (not tested)) (concat "\n\n" (kiai-team--test-line)) "")
+                             (if note (concat "\n\n" note) "")))
      :start t)))
 
 (defun kiai-team-follow-ups-p ()
@@ -234,9 +274,13 @@ Then smaller points become follow-up issues; with :follow-ups :false
 in config.eld, any problem fails the work, as before."
   (not (eq (plist-get kiai-kernel--config :follow-ups) :false)))
 
-(defun kiai-team-role-text (base)
-  "What the verifier is told about its role; BASE is where the work began."
-  (format "You are the verifier. Check the changes in this worktree against commit `%s` (run `git diff %s`): run the tests, read the diff, and look for bugs, missing tests and anything that does not do what was asked. Judge only the code and the tests: this task has no changes of its own, and kiAI's task reports and memory describe the work, they are not the work. Do not change any file, do not fix anything, and record nothing: kiAI records the problems from your answer. Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`; %s"
+(defun kiai-team-role-text (base &optional given)
+  "What the verifier is told about its role; BASE is where the work began.
+With GIVEN, the diff is in its task, and it is not told to fetch it."
+  (format (concat "You are the verifier. Check the changes in this worktree against commit `%s` "
+                  (if given "(the diff of `git diff %s` is in your task below): read it, and look for bugs,"
+                    "(run `git diff %s`): run the tests, read the diff, and look for bugs,")
+                  " missing tests and anything that does not do what was asked. Judge only the code and the tests: this task has no changes of its own, and kiAI's task reports and memory describe the work, they are not the work. Do not change any file, do not fix anything, and record nothing: kiAI records the problems from your answer. Start your final answer with `VERDICT: PASS` or `VERDICT: FAIL`; %s")
           base base
           (if (kiai-team-follow-ups-p)
               "FAIL only for a problem that should stop the merge: the work does not do what was asked, a test fails, or a bug, crash, data loss or security hole that a user would meet. Give each such problem on a line of its own. Smaller points (style, naming, more tests you would like, improvements beyond what was asked) do not fail the work: list them after a line `FOLLOW-UP:`, one per line, and kiAI opens them as an issue for later."

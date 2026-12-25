@@ -1078,7 +1078,9 @@ Role, task, upstream work, project memory and the working agreement."
                 ("architect" (format "You are the architect. Design the solution and write it to `docs/design/%s.md` (problem, constraints, approach, interfaces, alternatives considered, test plan). Record each key decision with `memory_add` (kind=decision, include the rationale). Do not implement." slug))
                 ("implementer" "You are the implementer. Build what the task (and any upstream design) asks for. Add or update tests and run them before you finish.")
                 ("researcher" (format "You are the researcher. Investigate and report facts with sources. Write findings to `docs/research/%s.md` and record them with `memory_add` (kind=research). Do not change application code." slug))
-                ("verifier" (kiai-team-role-text review-base))
+                ("verifier" (kiai-team-role-text
+                             review-base
+                             (string-search "The changes are below (`git diff " (or (plist-get tk :prompt) ""))))
                 ("judge" (kiai-autopilot-judge-role-text review-base))
                 ("picker" (kiai-autopilot-picker-role-text review-base))
                 ("resolver" (kiai-autopilot-resolver-role-text))

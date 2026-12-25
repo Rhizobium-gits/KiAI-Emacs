@@ -1021,7 +1021,9 @@ and not while two attempts race: then it judges the one that is kept."
       ;; The check is given the issue, not the implementer's prompt: a
       ;; remix's prompt lists what an earlier check found, and a check
       ;; told of problems looks for them even where there are none.
-      (let ((ck (kiai-team-verify (plist-get tk :id) (car pick) note (plist-get run :goal))))
+      (let ((ck (kiai-team-verify (plist-get tk :id) (car pick) note (plist-get run :goal)
+                                  (equal (plist-get run :tested)
+                                         (kiai-kernel-git-rev (plist-get tk :worktree) "HEAD")))))
         (kiai-autopilot--push run :checks (plist-get ck :id))
         (plist-put run :step "check")
         (kiai-autopilot--log run (kiai-t "Checking: %s" (cdr pick)))

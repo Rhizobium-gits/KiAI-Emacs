@@ -318,6 +318,11 @@ and what a test run leaves behind is not in the work it checks."
                 (should check)
                 (funcall wait (plist-get check :id) "done")
                 (should (equal (plist-get (funcall get id) :check) "pass"))
+                ;; A check on this computer has the diff in its request.
+                (let ((asked (plist-get (funcall get (plist-get check :id)) :prompt)))
+                  (should (string-search "The changes are below (`git diff " asked))
+                  (should (string-search "+++ b/hello.txt" asked))
+                  (should (string-search "echo tests-ok" asked)))
                 (let ((ran (funcall tools (plist-get check :id))))
                   ;; Five steps of tools (the first refused), then the answer.
                   (should (= 5 (length ran)))
