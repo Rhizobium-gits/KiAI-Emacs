@@ -207,49 +207,54 @@ Hand kiAI your open issues and you get back merged pull requests: it
 runs several AI agents at once, runs your tests on each change, has
 another AI check it, and merges.
 
-+ **One command, then your time is your own.** One `kiai auto`, against
-  31 to 34 actions of the developer in VS Code. After the start, the
-  developer was needed 0 times, against 18 to 21.
-+ **Fast, with about half the tokens in the cloud.** The model on your
-  computer checks each change from its diff and judges it, so that
-  spends no tokens in the cloud. In three runs the 7 issues were merged
-  after 5.8, 11.4 and 6.2 minutes with 1.7 to 1.8 M tokens, against
-  22.0 and 23.1 minutes and 3.0 and 3.6 M with Codex checking.
-+ **Fewer tokens than VS Code, and as fast, with Codex checking.** With
-  Codex checking at medium effort, kiAI used 7.7 to 9.6 M tokens in the
-  cloud, Claude's and Codex's together, against 8.8 to 12.6 M, and the
-  last of the 7 issues was merged after 13.4 to 30.0 minutes, against
-  14.9 to 29.7: it joins conflicts itself, and the model on your
-  computer makes most of the judgments (42 of the 48 in the six runs).
-+ **Another AI checks each change before the merge.** In those three
-  runs each of the 7 changes was checked and judged by a model that had
-  not written it, and every merged result passed the 21 hidden tests.
-  Handed changes that pass the tests and are wrong on purpose, that
-  check failed 17 of 20, and it passed 12 of 14 that are right. Codex's
-  checks, in the six runs with them, sent work back 6 times for results
-  that no test tried, and each was fixed.
-+ **Light, with no editor to open.** The `kiai` command works in any
-  terminal; kiAI Emacs runs in the background. As an editor with one
-  file open, kiAI Emacs takes 42 MB of memory; Visual Studio Code,
-  1.1 GB.
++ **Another AI checks each change before the merge.** Every change is
+  checked and judged by a model that did not write it, and the check
+  and the judgment are on the pull request. Handed changes that pass
+  the tests and are wrong on purpose, the check failed 17 of 20, and it
+  passed 12 of 14 that are right.
++ **The checks spend no tokens in the cloud.** The model on your
+  computer checks each change from its diff and judges it. In the
+  three latest runs no check and no judgment used a token in the
+  cloud.
++ **Each issue apart, and a record of each.** Every issue is worked on
+  in a git worktree of its own and merged as one commit of its own;
+  `kiai auto log` shows each step with its time, `kiai stats` the time
+  and the tokens of each agent, and the journal what was merged and
+  what waits for you. The work goes on in the background when you
+  close the terminal.
++ **Your choice of agents.** Claude, Codex, Gemini, a model on your
+  computer or any agent that speaks ACP can do the work, and you
+  choose which of them checks it (`:verify`).
++ **In a terminal, as an editor, or from Visual Studio Code.** The
+  `kiai` command works in any terminal; `kiai board` opens the board
+  there, the app opens it in a window, and an extension in `vscode/`
+  shows the runs, the tasks and the issues in Visual Studio Code (it
+  has not yet been tried inside Visual Studio Code). As an editor with one file
+  open, kiAI Emacs takes 42 MB of memory; Visual Studio Code, 1.1 GB.
 
-How it was measured: by us, six times side by side with Visual Studio
-Code and the Claude Code extension, on 7 real issues of
-[sqlparse](https://github.com/andialbrecht/sqlparse), with the same AI
-doing the work; three of the runs had the checks at medium effort. What
-kiAI did not win: the results were as good, not better (every run of
-both sides passed the 21 hidden tests, and a check does not find
-everything); with the checks at Codex's highest effort kiAI was slower
-and used more tokens; and three later runs of kiAI alone took 22.0 to
-45.8 minutes. In all of these an agent in the cloud did the checks
-(Codex, 48 of the 49). Since then the model on your computer checks by
-default, from the diff kiAI hands it, so a check spends no tokens in
-the cloud. Three runs that way took 5.8, 11.4 and 6.2 minutes for the
-7 issues and 1.7 to 1.8 M tokens in the cloud, against 22.0 and 23.1
-minutes and 3.0 and 3.6 M with Codex checking (Claude Code 2.1.358
-against 2.1.357; VS Code was not run again). That check sees only the
-diff and cannot run the code: of 20 wrong changes we handed it, it
-passed 3. `:verify "codex"` has Codex check. Every number is in
+What kiAI does not win. Claude Code alone, asked once to fix all 7
+issues of the suite below, to test and to commit each, was faster and
+used fewer tokens than kiAI: 3.0, 3.1 and 3.4 minutes and 0.53 to
+0.67 M tokens in three runs, against 22.0, 4.9 and 4.4 minutes and
+2.5, 1.9 and 1.7 M tokens in the cloud for kiAI with the same model
+doing the work. Both took one action of the developer, except that in
+one of kiAI's three runs one issue stopped for the developer after
+three rounds of fixes, which took 4 more. The results were as good on
+both sides: every run passed the 21 hidden tests and the project's own
+tests. So on small issues like these, the check before the merge cost
+time and tokens and changed no result that the tests see.
+
+How it was measured: by us, on 7 real issues of
+[sqlparse](https://github.com/andialbrecht/sqlparse), on one Mac. The
+three runs against Claude Code asked once are from 27 December 2026.
+Before that, kiAI was set six times beside seven Claude Code sessions,
+one for each issue, with a developer who runs the tests and merges
+between them: that way of working took the developer 31 to 34 actions
+and 11.8 to 29.7 minutes, and kiAI one action; it is not the way that
+takes the fewest actions, which is why the comparison above was made.
+The check sees only the diff and cannot run the code: of 20 wrong
+changes we handed it, it passed 3. `:verify "codex"` has Codex check.
+Every number is in
 [Against VS Code, on 7 real issues](#against-vs-code-on-7-real-issues),
 and an earlier comparison, where kiAI was slower, in
 [Against VS Code, on six issues](#against-vs-code-on-six-issues).
@@ -1545,6 +1550,73 @@ memory of the model was not sampled.
   bug. A diff longer than 24,000 characters is not handed over whole,
   and such a check reads with its tools as before, which no run here
   measured.
+
+### Against Claude Code asked once: three runs
+Measured on the same Mac on 27 December 2026, to answer a fair
+objection to the comparison above: Claude Code can be asked once, too.
+
+- **Claude Code alone, asked once** (`run.py solo`): one session of
+  the `claude` program (Claude Code 2.1.358, the Opus model), given
+  the 7 issues, told to fix each, to run the tests and to commit each
+  on main, and told that nobody will answer. It may edit files and run
+  commands without asking, and may start subagents. What it committed
+  is what is scored.
+- **kiAI**: `kiai auto --agent claude` once, with the same program
+  and model doing the work, and the model on this computer checking
+  and judging, as it is by default.
+
+The two sides of a run ran one after the other, Claude Code alone
+first each time. Neither saw the hidden
+tests, and both were told not to look the project up online.
+
+| | Claude Code asked once (runs 22, 23, 24) | kiAI (runs 22, 23, 24) |
+|---|---|---|
+| The developer's actions | 1, 1, 1 | 5, 1, 1 |
+| Issues done, of 7 | 7, 7, 7 | 7, 7, 7 |
+| Hidden tests passed, of 21 | 21, 21, 21 | 21, 21, 21 |
+| The project's own tests that fail at the end | 0, 0, 0 | 0, 0, 0 |
+| New crashes, of 1,020 inputs | 0, 0, 0 | 0, 0, 0 |
+| Inputs, of 1,020, whose result differs where the base and the maintainers' fixes agree | 2, 1, 0 | 0, 0, 0 |
+| Time until the last issue was committed or merged, minutes | 2.5, 2.6, 2.4 | 22.0, 4.9, 4.4 |
+| Time until the session ended, or kiAI's last run ended or stopped, minutes | 3.0, 3.1, 3.4 | 21.2, 4.9, 4.4 |
+| Claude's tokens | 0.53 M, 0.67 M, 0.64 M | 2.5 M, 1.9 M, 1.7 M |
+| The local model's tokens, on this computer | none | 1.61 M, 0.04 M, 0.04 M |
+| Rounds of fixes after a check | no checks | 4, 0, 0 |
+
+- **Claude Code alone was faster and used fewer tokens, in every
+  run.** One session reads the project once and fixes the 7 issues one
+  after another in about 3 minutes. kiAI starts 7 sessions, each of
+  which reads the project, and then waits for the checks: 2.7 to 4.8
+  times the tokens, and 1.3 to 7 times the time (the last row of times).
+- **The results were the same on every test.** All six sides passed
+  the 21 hidden tests and the project's own. The 3 inputs whose result
+  changed on Claude Code's side are two `REPEAT … END REPEAT` blocks,
+  which earlier runs of both sides changed in the same way, and one
+  input of the project's own tests; none was a crash. This suite
+  cannot show one way of working doing better, only worse.
+- **One of kiAI's runs stopped for the developer.** In run 22 the
+  check failed the work on one issue three times; twice the
+  implementer answered that nothing was to fix. The run stopped for a
+  person after 3 rounds, and the developer ran the tests twice, had a
+  conflict resolved (0.17 M of that run's 2.5 M tokens of Claude) and
+  merged: 4 more actions, and 22.0 minutes. About half of that time
+  was plan B: from the third failed check the model on this computer
+  fixed a copy of the work, for 10.7 minutes and 1.55 M of its own
+  tokens, and ended having changed nothing. The other 6 issues of that
+  run were merged within 9.6 minutes.
+- **What the check did.** In the 21 changes of the three runs the
+  check sent work back 4 times, on 2 issues of run 22, and recorded
+  smaller points as 16 issues for later. One of the 4 led to a change
+  of the code, which the implementer called partly right. To the other
+  3 the implementer answered, with reasons, that the check was
+  mistaken, and changed nothing; after one of those answers the next
+  check passed. No hidden test and none of the 1,020 inputs shows
+  that a check improved a result.
+- **Limits.** Three runs, one project, one Mac, measured by the
+  makers. The 7 issues are small, and four of them touch one file: a
+  single session holds all of that at once. Larger issues, more of
+  them, or work that does not fit one session were not measured, and
+  nothing here says kiAI does better there.
 
 # Against VS Code, on six issues
 Measured on the Mac below on 23 December 2026, with
