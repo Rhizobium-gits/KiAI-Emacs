@@ -28,8 +28,16 @@ is merged, the tokens each agent used and the memory of its processes.
 The hidden tests then say which issues are really done, with the
 project's own tests (as they were at the base) for what broke.
 
+  solo    Claude Code alone, asked once: one session gets all the
+          issues in one request and is told to fix each, run the tests
+          and commit it on main, in whatever order and with whatever
+          subagents it likes.  Nobody answers it and nobody steps in
+          afterwards: what is on main when it ends is what it delivered.
+          This is the like-for-like of `kiai auto': one action each.
+
   run.py setup OUT     OUT/base (one commit), OUT/venv (pytest)
   run.py vscode OUT    the VS Code side, in OUT/vscode
+  run.py solo OUT      Claude Code alone, asked once, in OUT/solo
   run.py kiai OUT      the kiAI side, in OUT/kiai
   run.py score REPO    the hidden tests on the checkout REPO
   run.py report OUT    the results of both sides, as JSON
@@ -98,6 +106,95 @@ def setup(out):
 def vscode(out):
     use_venv(out)
     bb.vscode(out)
+
+
+# Claude Code alone, asked once
+
+SOLO = ("This project has {n} open issues, one file each in {dir}/ (read them all first). Fix every one of "
+        "them. For each issue: make the change with tests, run the project's tests (`{test}`), and when "
+        "they pass commit that issue's change on main as one commit that names the issue. Take them in "
+        "whatever order you like, one after another or several at once with subagents and git worktrees. "
+        "Nobody is there to answer questions: decide for yourself and go on. You are done when every "
+        "issue is committed on main and the tests pass on main; then say which issues are done.\n\n{nolookup}")
+
+
+def solo(out):
+    use_venv(out)
+    repo = bb.clone(out, "solo")
+    log = bb.Log(os.path.join(out, "solo.json"))
+    log.data["claude"] = bb.sh([bb.claude_bin(), "--version"], "/").stdout.strip()
+    log.data["model"] = bb.MODEL
+    # The issues, outside the repository so that they are not committed.
+    given = os.path.join(out, "solo-issues")
+    shutil.rmtree(given, ignore_errors=True)
+    os.makedirs(given)
+    for path in ISSUES:
+        shutil.copy(path, given)
+    base = bb.git(repo, "rev-parse", "HEAD").stdout.strip()
+    sampler = bb.Sampler(log, lambda: {"agents": set(log.data.get("_procs", set()))})
+    sampler.start()
+    prompt = SOLO.format(n=len(ISSUES), dir=given, test=TEST, nolookup=NO_LOOKUP)
+    log.data["prompt"] = prompt.replace(out, "OUT")
+    log.action("all", "ask Claude Code once to fix every issue")
+    args = [bb.claude_bin(), "-p", prompt, "--model", bb.MODEL, "--permission-mode", "acceptEdits",
+            "--allowedTools", "Bash,Agent,Task", "--add-dir", given, "--output-format", "json"]
+    started = time.time()
+    proc = subprocess.Popen(args, cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    with log.lock:
+        log.data.setdefault("_procs", set()).add(proc.pid)
+    try:
+        o, e = proc.communicate(timeout=3 * 3600)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        o, e = proc.communicate()
+    try:
+        r = json.loads(o)
+    except ValueError:
+        r = {"is_error": True, "result": (o + e)[-2000:]}
+    u = r.get("usage") or {}
+    keys = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+    # modelUsage counts the subagents too; usage is the session's own.
+    every = sum(sum(m.get(k, 0) or 0 for k in ("inputTokens", "outputTokens", "cacheCreationInputTokens",
+                                                 "cacheReadInputTokens"))
+                for m in (r.get("modelUsage") or {}).values())
+    own = sum(u.get(k, 0) or 0 for k in keys)
+    log.data["agent_runs"].append(
+        {"issue": "all", "seconds": round(time.time() - started, 1), "cost": r.get("total_cost_usd", 0),
+         "tokens": max(own, every), "tokens_session": own, "tokens_with_subagents": every,
+         "turns": r.get("num_turns", 0), "error": bool(r.get("is_error")),
+         "models": sorted((r.get("modelUsage") or {}).keys())})
+    log.data["said"] = (r.get("result") or "")[-3000:].replace(out, "OUT")
+    sampler.stop.set()
+    sampler.join()
+    log.data.pop("_procs", None)
+    # What it delivered: the commits on main, at the time of each.
+    commits = []
+    for line in bb.git(repo, "log", "--reverse", "--format=%H %ct %s", f"{base}..HEAD").stdout.splitlines():
+        h, ct, subject = line.split(" ", 2)
+        t = round(int(ct) - log.t0, 1)
+        commits.append({"commit": h[:8], "t": t, "subject": subject})
+        log.data["events"].append({"t": t, "issue": subject[:60], "what": "merged"})
+    log.data["commits"] = commits
+    dirty = bb.git(repo, "status", "--porcelain").stdout.strip()
+    log.data["left_uncommitted"] = dirty.splitlines()
+    ok, _ = bb.tests_pass(head_tree(out, repo))
+    log.data["tests_pass_on_main"] = ok
+    log.data["seconds"] = log.now()
+    log.data["merged"] = {c["subject"][:60]: True for c in commits}
+    log.save()
+    print(json.dumps({"seconds": log.data["seconds"], "commits": len(commits), "tests_pass_on_main": ok,
+                      "left_uncommitted": len(log.data["left_uncommitted"])}))
+
+
+def head_tree(out, repo):
+    """The files of REPO's main as committed, in OUT/solo-head: what was
+    delivered, without what was left uncommitted."""
+    head = os.path.join(out, "solo-head")
+    shutil.rmtree(head, ignore_errors=True)
+    os.makedirs(head)
+    tar = subprocess.run(["git", "archive", "main"], cwd=repo, capture_output=True, check=True).stdout
+    subprocess.run(["tar", "-x", "-C", head], input=tar, check=True)
+    return head
 
 
 def effort():
@@ -265,7 +362,7 @@ def score(repo, venv=None):
 def report(out):
     venv = os.path.join(out, "venv")
     res = {}
-    for side in ("vscode", "kiai"):
+    for side in ("vscode", "solo", "kiai"):
         p = os.path.join(out, f"{side}.json")
         if not os.path.exists(p):
             continue
@@ -311,13 +408,18 @@ def report(out):
             "follow_ups": [i for i in d.get("issues_after", []) if i["title"].startswith("Follow-ups from")],
             "memory_peak_mb": {k: max((m.get(k, 0) for m in mem), default=0) for k in (mem[0] if mem else {})
                                if k != "t"},
-            "score": score(os.path.join(out, side), venv),
+            # Claude Code alone is scored on what it committed on main.
+            "score": score(os.path.join(out, "solo-head" if side == "solo" else side), venv),
         }
+        if side == "solo":
+            res[side].update({k: d.get(k) for k in ("commits", "left_uncommitted", "tests_pass_on_main")})
+            res[side]["tokens_session"] = sum(r.get("tokens_session", 0) for r in runs)
+            res[side]["tokens_with_subagents"] = sum(r.get("tokens_with_subagents", 0) for r in runs)
     print(json.dumps(res, indent=1, ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("setup", "vscode", "kiai", "score", "report"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("setup", "vscode", "solo", "kiai", "score", "report"):
         sys.exit(__doc__)
     cmd, arg = sys.argv[1], os.path.abspath(sys.argv[2])
     if cmd == "score":
