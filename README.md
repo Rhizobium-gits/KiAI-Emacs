@@ -97,6 +97,21 @@ Without GitHub, the issues are those of the project memory
 checkout, and the journal is a note in the memory. `kiai auto --wait`
 waits until every run has ended, for scripts.
 
+### In Visual Studio Code
+
+`vscode/` holds an extension that shows a project's runs, tasks, open
+issues and agents in Visual Studio Code, and runs the commands above
+from there. It is a front end to the `kiai` command, which must be on
+`PATH` (on macOS the one in kiAI Emacs.app is found too). It is not on
+the Marketplace: build the package and install it.
+
+```sh
+cd vscode && npm ci && npx @vscode/vsce package && code --install-extension kiai-*.vsix
+```
+
+It has been tested with node against the `kiai` command, and not yet
+inside Visual Studio Code. See [vscode/README.md](vscode/README.md).
+
 ### The agent shell
 
 `kiai sh` drives the agents with one short line per action. The lines

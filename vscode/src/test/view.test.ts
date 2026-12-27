@@ -4,7 +4,7 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import { clock, dayAndMinute, oneLine, permissionMessage, plain, runLogText, statusBar, statusWord, transcriptText } from "../format";
-import { counts, parseMemoryIssues, parseState, parseTranscript } from "../model";
+import { counts, parseIssues, parseState, parseTranscript } from "../model";
 import { agentNodes, issueNodes, runNodes, statusIcon, taskNodes } from "../tree";
 import { sampleIssues, sampleState } from "./fake";
 
@@ -122,15 +122,14 @@ test("taskNodes: id, status, agent and role; the icon by status", () => {
   }
 });
 
-test("issueNodes say which run took an issue on", () => {
-  const nodes = issueNodes(parseMemoryIssues(sampleIssues), state.runs, plain);
-  assert.deepEqual(nodes.map((n) => [n.ref, n.label, n.description, n.context]), [
-    ["I1", "First", "I1 · run a1 (running)", "issue:taken"],
-    ["I2", "Second", "I2 · bug", "issue:open"],
+test("issueNodes: an issue the autopilot leaves out looks different, and says why", () => {
+  const nodes = issueNodes(parseIssues(sampleIssues), plain);
+  assert.deepEqual(nodes.map((n) => [n.ref, n.label, n.description, n.icon, n.context]), [
+    ["I1", "First", "I1 · left out", "circle-slash", "issue:left_out"],
+    ["I2", "Second", "I2 · bug", "issues", "issue:open"],
   ]);
-  // One whose last run was stopped can be taken on again.
-  const stopped = parseState({ autos: [{ id: "a3", issue: "I2", status: "stopped" }] }).runs;
-  assert.equal(issueNodes(parseMemoryIssues(sampleIssues), stopped, plain)[1]?.context, "issue:open");
+  assert.equal(nodes[0]?.tooltip, "I1  First\nThe autopilot leaves it out: I1 was taken on by the run a1 already (running)");
+  assert.equal(nodes[1]?.tooltip, "I2  Second");
 });
 
 test("agentNodes: ready, or the note that says what to do", () => {

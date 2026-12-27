@@ -26,7 +26,15 @@ if (cmd === "call") {
   switch (method) {
     case "state": process.stdout.write(read("state.json", "{}")); break;
     case "auto.list": process.stdout.write(read("runs.json", "[]")); break;
-    case "memory.list": process.stdout.write(read("issues.json", "[]")); break;
+    case "issue.list":
+      if (read("old", "") !== "") die("unknown method \u2018issue.list\u2019");
+      process.stdout.write(read("issues.json", "[]"));
+      break;
+    case "issue.add": {
+      const p = JSON.parse(args[2]);
+      process.stdout.write(JSON.stringify({ ref: "I9", title: p.title, where: "memory", url: "" }));
+      break;
+    }
     case "memory.add": {
       const p = JSON.parse(args[2]);
       process.stdout.write(JSON.stringify({ id: "I9", kind: p.kind, title: p.title, status: "open", body: p.body }));
@@ -62,7 +70,8 @@ if (cmd === "call") {
   tick();
   setInterval(tick, 20);
 } else if (cmd === "help") {
-  process.stdout.write(read("help.txt", "USAGE\n  kiai watch    stream kernel events\n"));
+  const old = "USAGE\n  kiai watch    stream kernel events\n";
+  process.stdout.write(args[1] === "all" ? read("help-all.txt", read("help.txt", old)) : read("help.txt", old));
 } else if (cmd === "stats") {
   process.stdout.write("Agents\n  claude  3 tasks\n\n");
 } else if (cmd === "doctor") {
@@ -133,10 +142,12 @@ export const sampleState = {
 };
 
 export const sampleIssues = [
-  { id: "I2", kind: "issue", title: "Second", status: "open", tags: ["bug"], created: "2026-01-02T00:00:00+09:00", excerpt: "Two" },
-  { id: "I1", kind: "issue", title: "First", status: "todo", tags: [], created: "2026-01-01T00:00:00+09:00", excerpt: "One" },
-  { id: "I3", kind: "issue", title: "Closed", status: "Resolved", tags: [], created: "2026-01-03T00:00:00+09:00", excerpt: "" },
+  { ref: "I1", title: "First", labels: [], left_out: "was taken on by the run a1 already (running)" },
+  { ref: "I2", title: "Second", labels: ["bug"], left_out: "" },
 ];
+
+/** The first line of `kiai watch --json'. */
+export const subscribed = '{"type":"subscribed","workspace":"/repo"}\n';
 
 /** Make a fake `kiai' in a new directory, with the sample state. */
 export function makeFake(): Fake {
@@ -168,6 +179,7 @@ export function makeFake(): Fake {
   };
   fake.write("state.json", JSON.stringify(sampleState));
   fake.write("issues.json", JSON.stringify(sampleIssues));
+  fake.write("watch.txt", subscribed);
   return fake;
 }
 

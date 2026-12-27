@@ -6,36 +6,15 @@
 // while a view is visible.  Nothing is asked of kiAI before `engage':
 // asking starts the kernel of the repository.  No VS Code here.
 
-import { execFile } from "node:child_process";
 import { Disposable, Kiai, KiaiError, KiaiEvent } from "./kiai";
-import { Issue, parseGithubIssues, parseMemoryIssues, parseRuns, parseState, State } from "./model";
-
-export type IssueSource = "auto" | "memory" | "github";
-
-export interface ExecResult {
-  code: number | null;
-  stdout: string;
-}
-
-/** Run a program other than kiai (git, gh). */
-export type Exec = (command: string, args: string[], cwd: string) => Promise<ExecResult>;
-
-export const nodeExec: Exec = (command, args, cwd) =>
-  new Promise((resolve) => {
-    execFile(command, args, { cwd, timeout: 20000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout) => {
-      const code = err ? (typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : 1) : 0;
-      resolve({ code, stdout: String(stdout) });
-    });
-  });
+import { Issue, obj, parseIssues, parseRuns, parseState, State, str } from "./model";
 
 export interface SessionOptions {
   kiai: Kiai;
-  exec?: Exec;
   /** Milliseconds between two polls. */
   pollMs?: number;
   /** Milliseconds to wait after an event before asking for the state. */
   settleMs?: number;
-  issueSource?: () => IssueSource;
 }
 
 export type Mode = "idle" | "polling" | "events";
@@ -58,8 +37,6 @@ class Emitter<A extends unknown[]> {
 export class Session {
   state: State | undefined;
   issues: Issue[] = [];
-  /** Where `issues' came from. */
-  issuesFrom: "memory" | "github" = "memory";
   /** What went wrong at the last refresh, or undefined. */
   error: KiaiError | undefined;
   /** True once the person opened a view or ran a command. */
@@ -72,7 +49,6 @@ export class Session {
   private readonly entry = new Emitter<[string]>();
   private readonly failed = new Emitter<[KiaiError]>();
   private readonly kiai: Kiai;
-  private readonly exec: Exec;
   private readonly pollMs: number;
   private readonly settleMs: number;
   private visible = false;
@@ -87,9 +63,8 @@ export class Session {
   private polls = 0;
   private disposed = false;
 
-  constructor(private readonly options: SessionOptions) {
+  constructor(options: SessionOptions) {
     this.kiai = options.kiai;
-    this.exec = options.exec ?? nodeExec;
     this.pollMs = options.pollMs ?? 3000;
     this.settleMs = options.settleMs ?? 300;
   }
@@ -221,38 +196,17 @@ export class Session {
     this.changed.fire();
   }
 
-  private async githubIssues(): Promise<Issue[] | undefined> {
-    const source = this.options.issueSource?.() ?? "auto";
-    if (source === "memory") {
-      return undefined;
-    }
-    try {
-      if (source === "auto") {
-        const remote = await this.exec("git", ["remote", "get-url", "origin"], this.kiai.cwd);
-        if (remote.code !== 0 || !remote.stdout.includes("github.com")) {
-          return undefined;
-        }
-      }
-      const r = await this.exec(
-        "gh",
-        ["issue", "list", "--state", "open", "--limit", "200", "--json", "number,title,labels,createdAt"],
-        this.kiai.cwd,
-      );
-      return r.code === 0 ? parseGithubIssues(JSON.parse(r.stdout)) : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
   private async loadIssues(): Promise<void> {
-    const github = await this.githubIssues();
-    if (github) {
-      this.issues = github;
-      this.issuesFrom = "github";
-    } else {
-      this.issues = parseMemoryIssues(await this.kiai.call("memory.list", { kind: "issue" }));
-      this.issuesFrom = "memory";
+    let v: unknown;
+    try {
+      v = await this.kiai.call("issue.list");
+    } catch (e) {
+      if (e instanceof KiaiError && e.kind === "exit" && /unknown method/.test(e.message)) {
+        throw new KiaiError("this kiai has no issue.list: update kiAI Emacs", "outdated", e.code, e.stderr);
+      }
+      throw e;
     }
+    this.issues = parseIssues(v);
   }
 
   private startPolling(): void {
@@ -264,8 +218,8 @@ export class Session {
         return;
       }
       this.polls++;
-      // The issues of the project memory change seldom: every tenth time.
-      void this.refresh(this.polls % 10 === 0 && this.issuesFrom === "memory");
+      // The issues change seldom, and may be read from GitHub: every tenth time.
+      void this.refresh(this.polls % 10 === 0);
     }, this.pollMs);
   }
 
@@ -314,18 +268,27 @@ export class Session {
       }
       return;
     }
-    if (ev.type === "usage" || ev.type === "hook") {
+    if (ev.type === "usage" || ev.type === "hook" || ev.type === "subscribed") {
       return;
     }
     if (ev.type === "memory" || ev.type === "memory.reloaded" || ev.type === "resync") {
       this.settleIssues = true;
+    }
+    if (ev.type === "auto") {
+      // A run that began or ended changes which issues are left out; a
+      // line of its log does not.
+      const run = obj(ev.run);
+      const known = this.state?.runs.find((r) => r.id === str(run.id));
+      if (!known || known.status !== str(run.status)) {
+        this.settleIssues = true;
+      }
     }
     if (this.settle) {
       return;
     }
     this.settle = setTimeout(() => {
       this.settle = undefined;
-      const issues = this.settleIssues && this.issuesFrom === "memory";
+      const issues = this.settleIssues;
       this.settleIssues = false;
       void this.refresh(issues);
     }, this.settleMs);

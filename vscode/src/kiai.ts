@@ -25,7 +25,7 @@ export interface SpawnOptions {
 
 export type SpawnFn = (command: string, args: string[], options: SpawnOptions) => ChildLike;
 
-export type KiaiErrorKind = "exit" | "spawn" | "timeout" | "json" | "not-found";
+export type KiaiErrorKind = "exit" | "spawn" | "timeout" | "json" | "not-found" | "outdated";
 
 /** An error of `kiai': what it said after `kiai: ', or why it did not run. */
 export class KiaiError extends Error {
@@ -199,6 +199,7 @@ export interface Disposable {
  */
 export function parseWatchLine(line: string): { kind: "event"; event: KiaiEvent } | { kind: "ignore" } | { kind: "text" } {
   const s = line.trim();
+  // A kiai without --json says it subscribed in words.
   if (s.length === 0 || s.startsWith("subscribed to ")) {
     return { kind: "ignore" };
   }
@@ -346,7 +347,10 @@ export class Kiai {
   async hasBoard(): Promise<boolean> {
     if (this.board === undefined) {
       try {
-        this.board = /^\s*kiai board\b/m.test(await this.text(["help"]));
+        // The short help of a newer kiai names it; an older one lists
+        // every command at `help', and so does `help all'.
+        const names = (text: string): boolean => /^\s*kiai board\b/m.test(text);
+        this.board = names(await this.text(["help"])) || names(await this.text(["help", "all"]));
       } catch {
         return false;
       }

@@ -149,24 +149,30 @@ test("a program that is nowhere is an error, at the call", async () => {
   await assert.rejects(missing.call("state"), (e: unknown) => e instanceof KiaiError && e.kind === "spawn");
 });
 
-test("hasBoard reads the help", async () => {
+test("hasBoard reads the help: the short one, and the one of every command", async () => {
+  // An older kiai: no board in its help, which `help all' prints too.
   assert.equal(await kiai.hasBoard(), false);
-  fake.write("help.txt", "USAGE\n  kiai board                 the board, in this terminal\n");
+  assert.deepEqual(fake.calls().slice(-2), [["help"], ["help", "all"]]);
+  fake.write("help.txt", "WHERE\n  kiai board                       the board of the project, in this terminal (-g: in a window)\n");
   const other = new Kiai({ program: () => fake.program, cwd: fake.dir });
   assert.equal(await other.hasBoard(), true);
+  // Only in the long help.
+  fake.write("help.txt", "EVERY DAY\n  kiai auto\n");
+  fake.write("help-all.txt", "USAGE\n  kiai board [-g]                     the board of the project\n");
+  const third = new Kiai({ program: () => fake.program, cwd: fake.dir });
+  assert.equal(await third.hasBoard(), true);
 });
 
 test("watch gives the events of `kiai watch --json'", async () => {
-  fake.write("watch.txt", 'subscribed to /repo\n{"type":"task","task":{"id":"t1","status":"done"}}\n');
+  fake.write("watch.txt", '{"type":"subscribed","workspace":"/repo"}\n{"type":"task","task":{"id":"t1","status":"done"}}\n');
   const events: KiaiEvent[] = [];
   let unsupported = 0;
   const w = kiai.watch({ onEvent: (e) => events.push(e), onUnsupported: () => unsupported++, onExit: () => undefined });
-  await until(() => events.length === 1, 5000, "the first event");
+  await until(() => events.length === 2, 5000, "the first event");
   fake.append("watch.txt", '{"type":"entry","task":"t1","entry":{"kind":"agent","text":"Hi"}}\n');
-  await until(() => events.length === 2, 5000, "the second event");
+  await until(() => events.length === 3, 5000, "the second event");
   w.dispose();
-  assert.equal(events[0]?.type, "task");
-  assert.equal(events[1]?.type, "entry");
+  assert.deepEqual(events.map((e) => e.type), ["subscribed", "task", "entry"]);
   assert.equal(unsupported, 0);
   assert.deepEqual(fake.calls().at(-1), ["watch", "--json"]);
 });

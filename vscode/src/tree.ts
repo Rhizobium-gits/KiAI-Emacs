@@ -5,7 +5,7 @@
 // extension.ts turns each into a `vscode.TreeItem'.
 
 import { clock, oneLine, statusWord, T } from "./format";
-import { Agent, Issue, Run, runOfIssue, State, Task, liveRunStatuses } from "./model";
+import { Agent, Issue, Run, State, Task, liveRunStatuses } from "./model";
 
 export type NodeKind = "run" | "line" | "task" | "issue" | "agent";
 
@@ -112,24 +112,26 @@ export function taskNodes(tasks: Task[], t: T): Node[] {
   return [...tasks].reverse().map((x) => taskNode(x, t));
 }
 
-export function issueNode(issue: Issue, runs: Run[], t: T): Node {
-  const run = runOfIssue(runs, issue.ref);
-  const taken = run ? t("run {0} ({1})", run.id, statusWord(run.status, t)) : "";
+export function issueNode(issue: Issue, t: T): Node {
+  const out = issue.leftOut.length > 0;
   return leaf({
     kind: "issue",
     key: `issue:${issue.ref}`,
     ref: issue.ref,
     label: issue.title || issue.ref,
-    description: [issue.ref, ...issue.labels, taken].filter((s) => s.length > 0).join(" · "),
-    tooltip: [`${issue.ref}  ${issue.title}`, issue.excerpt, taken].filter((s) => s.length > 0).join("\n"),
-    icon: run ? statusIcon(run.status).icon : "issues",
-    color: run ? statusIcon(run.status).color : "",
-    context: `issue:${run && run.status !== "stopped" ? "taken" : "open"}`,
+    description: [issue.ref, ...issue.labels, out ? t("left out") : ""].filter((s) => s.length > 0).join(" · "),
+    // kiAI's reason is a phrase to put after the issue.
+    tooltip: [`${issue.ref}  ${issue.title}`, out ? t("The autopilot leaves it out: {0} {1}", issue.ref, issue.leftOut) : ""]
+      .filter((s) => s.length > 0)
+      .join("\n"),
+    icon: out ? "circle-slash" : "issues",
+    color: out ? "disabledForeground" : "",
+    context: `issue:${out ? "left_out" : "open"}`,
   });
 }
 
-export function issueNodes(issues: Issue[], runs: Run[], t: T): Node[] {
-  return issues.map((i) => issueNode(i, runs, t));
+export function issueNodes(issues: Issue[], t: T): Node[] {
+  return issues.map((i) => issueNode(i, t));
 }
 
 export function agentNode(agent: Agent, t: T): Node {

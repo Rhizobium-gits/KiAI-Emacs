@@ -74,16 +74,14 @@ export interface State {
   configErrors: string[];
 }
 
-/** An open issue the autopilot would take. */
+/** An open issue, as `kiai auto' sees it: an item of `issue.list'. */
 export interface Issue {
   /** `#12' on GitHub, or the id of a record of the project memory (`I3'). */
   ref: string;
   title: string;
-  status: string;
   labels: string[];
-  excerpt: string;
-  created: string;
-  source: "memory" | "github";
+  /** Why the autopilot leaves it out, a phrase to put after "it"; "" when it takes it on. */
+  leftOut: string;
 }
 
 export interface TranscriptEntry {
@@ -209,59 +207,12 @@ export function parseState(v: unknown): State {
   };
 }
 
-const closedStatuses = ["resolved", "closed", "fixed", "done", "wontfix", "won't fix", "invalid", "duplicate"];
-
-/** As `kiai-kernel--issue-open-p': an issue that still needs work. */
-export function issueOpen(status: string): boolean {
-  return !closedStatuses.includes(status.toLowerCase());
-}
-
-function recordNumber(id: string): number {
-  const n = parseInt(id.slice(1), 10);
-  return Number.isFinite(n) ? n : 0;
-}
-
-/**
- * The open issues among the records of `memory.list', oldest first, as
- * `kiai-autopilot-open-issues' orders those of the project memory.
- */
-export function parseMemoryIssues(v: unknown): Issue[] {
+/** The open issues of `issue.list', in the order kiAI gives them. */
+export function parseIssues(v: unknown): Issue[] {
   return arr(v)
     .map(obj)
-    .filter((r) => str(r.id).length > 0 && (str(r.kind) === "" || str(r.kind) === "issue") && issueOpen(str(r.status)))
-    .map(
-      (r): Issue => ({
-        ref: str(r.id),
-        title: str(r.title),
-        status: str(r.status),
-        labels: strings(r.tags),
-        excerpt: str(r.excerpt),
-        created: str(r.created),
-        source: "memory",
-      }),
-    )
-    .sort((a, b) =>
-      a.created === b.created ? recordNumber(a.ref) - recordNumber(b.ref) : a.created < b.created ? -1 : 1,
-    );
-}
-
-/** The issues of `gh issue list --json number,title,labels,createdAt', by number. */
-export function parseGithubIssues(v: unknown): Issue[] {
-  return arr(v)
-    .map(obj)
-    .filter((i) => typeof i.number === "number")
-    .sort((a, b) => num(a.number) - num(b.number))
-    .map(
-      (i): Issue => ({
-        ref: `#${num(i.number)}`,
-        title: str(i.title),
-        status: "open",
-        labels: arr(i.labels).map((l) => str(obj(l).name)).filter((s) => s.length > 0),
-        excerpt: "",
-        created: str(i.createdAt),
-        source: "github",
-      }),
-    );
+    .filter((i) => str(i.ref).length > 0)
+    .map((i): Issue => ({ ref: str(i.ref), title: str(i.title), labels: strings(i.labels), leftOut: str(i.left_out) }));
 }
 
 export function parseTranscript(v: unknown): TranscriptEntry[] {
@@ -304,15 +255,4 @@ export function counts(state: State | undefined): Counts {
     state.tasks.filter((t) => t.status === "needs_you" && !asking.has(t.id)).length +
     state.runs.filter((r) => r.status === "needs_you").length;
   return { running, waiting };
-}
-
-/** The run that took ISSUE on last, if one did. */
-export function runOfIssue(runs: Run[], ref: string): Run | undefined {
-  for (let i = runs.length - 1; i >= 0; i--) {
-    const r = runs[i] as Run;
-    if (r.issue === ref) {
-      return r;
-    }
-  }
-  return undefined;
 }

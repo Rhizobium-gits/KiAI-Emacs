@@ -13,11 +13,10 @@ import { makeFake } from "../test/fake";
 
 async function main(): Promise<void> {
   const fake = makeFake();
-  fake.write("watch.txt", "subscribed to /repo\n");
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "kiai-workspace-"));
   fs.mkdirSync(path.join(workspace, ".git"));
   fs.mkdirSync(path.join(workspace, ".vscode"));
-  fs.writeFileSync(path.join(workspace, ".vscode", "settings.json"), JSON.stringify({ "kiai.path": fake.program, "kiai.issues.source": "memory" }));
+  fs.writeFileSync(path.join(workspace, ".vscode", "settings.json"), JSON.stringify({ "kiai.path": fake.program }));
   try {
     await runTests({
       extensionDevelopmentPath: path.resolve(__dirname, "..", ".."),

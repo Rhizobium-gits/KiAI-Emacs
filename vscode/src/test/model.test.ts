@@ -3,16 +3,7 @@
 
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  counts,
-  issueOpen,
-  parseGithubIssues,
-  parseLessons,
-  parseMemoryIssues,
-  parseState,
-  parseTranscript,
-  runOfIssue,
-} from "../model";
+import { counts, parseIssues, parseLessons, parseState, parseTranscript } from "../model";
 import { sampleIssues, sampleState } from "./fake";
 
 test("parseState reads tasks, runs, agents and permissions", () => {
@@ -53,40 +44,15 @@ test("parseState takes whatever it is given", () => {
   ]);
 });
 
-test("issueOpen is the kernel's rule", () => {
-  for (const s of ["open", "todo", "", "in progress"]) {
-    assert.equal(issueOpen(s), true, s);
-  }
-  for (const s of ["resolved", "Closed", "FIXED", "done", "wontfix", "won't fix", "invalid", "duplicate"]) {
-    assert.equal(issueOpen(s), false, s);
-  }
-});
-
-test("parseMemoryIssues keeps the open issues, oldest first", () => {
-  const issues = parseMemoryIssues(sampleIssues);
-  assert.deepEqual(issues.map((i) => i.ref), ["I1", "I2"]);
-  assert.deepEqual(issues[1]?.labels, ["bug"]);
-  assert.equal(issues[0]?.source, "memory");
-  // Those of one second go by their number, not as text.
-  const same = parseMemoryIssues([
-    { id: "I10", kind: "issue", status: "open", created: "x" },
-    { id: "I9", kind: "issue", status: "open", created: "x" },
+test("parseIssues reads issue.list, in kiAI's order", () => {
+  assert.deepEqual(parseIssues(sampleIssues), [
+    { ref: "I1", title: "First", labels: [], leftOut: "was taken on by the run a1 already (running)" },
+    { ref: "I2", title: "Second", labels: ["bug"], leftOut: "" },
   ]);
-  assert.deepEqual(same.map((i) => i.ref), ["I9", "I10"]);
-  assert.deepEqual(parseMemoryIssues(null), []);
-  assert.deepEqual(parseMemoryIssues([{ id: "D1", kind: "decision", status: "active" }]), []);
-});
-
-test("parseGithubIssues reads gh issue list", () => {
-  const issues = parseGithubIssues([
-    { number: 15, title: "Later", labels: [{ name: "bug" }], createdAt: "2026-01-02" },
-    { number: 12, title: "Sooner", labels: [], createdAt: "2026-01-01" },
-    { title: "No number" },
+  assert.deepEqual(parseIssues([{ ref: "#12", title: "x", labels: null }, { title: "no ref" }, null]), [
+    { ref: "#12", title: "x", labels: [], leftOut: "" },
   ]);
-  assert.deepEqual(issues.map((i) => [i.ref, i.title, i.labels.join(",")]), [
-    ["#12", "Sooner", ""],
-    ["#15", "Later", "bug"],
-  ]);
+  assert.deepEqual(parseIssues(null), []);
 });
 
 test("counts: what runs, and what waits for the person, each once", () => {
@@ -99,12 +65,6 @@ test("counts: what runs, and what waits for the person, each once", () => {
     autos: [{ id: "a1", status: "needs_you" }],
   });
   assert.deepEqual(counts(s), { running: 0, waiting: 4 });
-});
-
-test("runOfIssue is the last run that took the issue on", () => {
-  const runs = parseState({ autos: [{ id: "a1", issue: "I1", status: "stopped" }, { id: "a2", issue: "I1", status: "running" }] }).runs;
-  assert.equal(runOfIssue(runs, "I1")?.id, "a2");
-  assert.equal(runOfIssue(runs, "I2"), undefined);
 });
 
 test("parseTranscript and parseLessons", () => {

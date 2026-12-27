@@ -7,9 +7,9 @@
 import * as os from "node:os";
 import * as vscode from "vscode";
 import { permissionMessage, runLogText, statusBar, statusWord, transcriptText } from "./format";
-import { fileExists, gitToplevel, Kiai, resolveProgram } from "./kiai";
+import { fileExists, gitToplevel, Kiai, KiaiError, resolveProgram } from "./kiai";
 import { counts, liveRunStatuses, liveTaskStatuses, obj, parseLessons, parseRuns, parseTask, parseTranscript, Permission, str } from "./model";
-import { IssueSource, nodeExec, Session } from "./session";
+import { Session } from "./session";
 import { agentNodes, issueNodes, Node, runNodes, taskNodes } from "./tree";
 
 const t = vscode.l10n.t;
@@ -196,7 +196,6 @@ export function activate(context: vscode.ExtensionContext): Api {
   const session = new Session({
     kiai,
     pollMs: Math.max(1, config().get<number>("pollInterval", 3)) * 1000,
-    issueSource: () => config().get<IssueSource>("issues.source", "auto"),
   });
   const documents = new Documents(kiai, session);
   context.subscriptions.push(
@@ -210,7 +209,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   const roots = {
     autopilot: () => runNodes(session.state?.runs ?? [], t),
     tasks: () => taskNodes(session.state?.tasks ?? [], t),
-    issues: () => (session.state ? issueNodes(session.issues, session.state.runs, t) : []),
+    issues: () => (session.state ? issueNodes(session.issues, t) : []),
     agents: () => agentNodes(session.state, t),
   };
   const providers = {
@@ -227,10 +226,18 @@ export function activate(context: vscode.ExtensionContext): Api {
   ];
   context.subscriptions.push(...views);
 
+  /** What the error E says; that kiAI is too old, in the person's language. */
+  const said = (e: unknown): string =>
+    e instanceof KiaiError && e.kind === "outdated"
+      ? t("this kiAI is too old for the extension. Update kiAI Emacs: its kiai command has no issue.list.")
+      : e instanceof Error
+        ? e.message
+        : String(e);
+
   // An error is shown once, though a command and the session both report it.
   let shown = { message: "", at: 0 };
   const fail = (e: unknown): void => {
-    const message = e instanceof Error ? e.message : String(e);
+    const message = said(e);
     if (message === shown.message && Date.now() - shown.at < 1500) {
       return;
     }
@@ -298,13 +305,10 @@ export function activate(context: vscode.ExtensionContext): Api {
     const message = session.stopped
       ? t("The kernel of this project stopped. Refresh to start it again.")
       : session.error
-        ? `kiai: ${session.error.message}`
+        ? `kiai: ${said(session.error)}`
         : undefined;
     for (const v of views) {
       v.message = message;
-    }
-    if (views[2]) {
-      views[2].description = state ? (session.issuesFrom === "github" ? "GitHub" : t("project memory")) : undefined;
     }
     const s = statusBar(state, counts(state), t);
     bar.text = s.text;
@@ -637,17 +641,6 @@ export function activate(context: vscode.ExtensionContext): Api {
       if (!ready() || !(await loaded())) {
         return;
       }
-      let github = false;
-      if (session.issuesFrom === "github") {
-        const onGithub = t("On GitHub (gh issue create)");
-        const where = await vscode.window.showQuickPick([onGithub, t("In the project memory")], {
-          placeHolder: t("Where to record the issue"),
-        });
-        if (!where) {
-          return;
-        }
-        github = where === onGithub;
-      }
       const title = await vscode.window.showInputBox({ prompt: t("The title of the issue"), ignoreFocusOut: true });
       if (!title?.trim()) {
         return;
@@ -656,18 +649,13 @@ export function activate(context: vscode.ExtensionContext): Api {
       if (body === undefined) {
         return;
       }
-      if (github) {
-        const r = await nodeExec("gh", ["issue", "create", "--title", title.trim(), "--body", body], folder);
-        if (r.code === 0) {
-          void vscode.window.showInformationMessage(t("kiAI: opened {0}.", r.stdout.trim()));
-        } else {
-          void vscode.window.showErrorMessage(t("kiAI: gh issue create failed."));
-        }
-      } else {
-        const r = await guard(() => kiai.call("memory.add", { kind: "issue", title: title.trim(), body }));
-        if (r) {
-          void vscode.window.showInformationMessage(t("kiAI: recorded the issue {0}.", str(obj(r).id)));
-        }
+      // kiAI files it where the autopilot reads: on GitHub, or in the project memory.
+      const r = await guard(() => kiai.call("issue.add", { title: title.trim(), body }));
+      if (r) {
+        const made = obj(r);
+        void vscode.window.showInformationMessage(
+          [t("kiAI: filed the issue {0}.", str(made.ref)), str(made.url)].filter((x) => x.length > 0).join(" "),
+        );
       }
       await session.refresh(true);
     },

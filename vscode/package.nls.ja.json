@@ -1,10 +1,6 @@
 {
   "config.path": "kiai プログラム。名前だけのときは PATH から、macOS では kiAI Emacs.app の中からも探します。",
   "config.pollInterval": "kiAI のビューが見えていて、kiai がイベントを送らないときに、状態を読み直す間隔（秒）。",
-  "config.issues.source": "Issues ビューが未解決の issue を読む場所。",
-  "config.issues.source.auto": "リポジトリの origin が github.com にあり gh が動くときは GitHub、そうでなければプロジェクトメモリ。",
-  "config.issues.source.memory": "プロジェクトメモリ（.kiai/memory）。",
-  "config.issues.source.github": "GitHub（gh issue list で読みます）。",
   "view.autopilot": "自動運転",
   "view.tasks": "タスク",
   "view.issues": "Issue",

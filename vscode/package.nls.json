@@ -1,10 +1,6 @@
 {
   "config.path": "The kiai program. A bare name is looked up on PATH, and on macOS in kiAI Emacs.app.",
   "config.pollInterval": "Seconds between two readings of the state, while a kiAI view is visible and kiai does not send its events.",
-  "config.issues.source": "Where the Issues view reads the open issues.",
-  "config.issues.source.auto": "GitHub when the origin of the repository is on github.com and gh runs; else the project memory.",
-  "config.issues.source.memory": "The project memory (.kiai/memory).",
-  "config.issues.source.github": "GitHub, read with gh issue list.",
   "view.autopilot": "Autopilot",
   "view.tasks": "Tasks",
   "view.issues": "Issues",

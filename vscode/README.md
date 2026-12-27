@@ -16,9 +16,9 @@ kiAI Emacs must be installed.
   - **Autopilot**: the runs, with their status, step, round and issue; under
     each run, the lines of its log with their times.
   - **Tasks**: every task with its status, agent and role.
-  - **Issues**: the open issues the autopilot would take on: those of GitHub
-    when the repository is on GitHub and `gh` runs, else those of the project
-    memory (`.kiai/memory`).
+  - **Issues**: the open issues as `kiai auto` sees them (`issue.list`): those
+    of GitHub when the project uses it, else those of the project memory. An
+    issue the autopilot leaves out is marked, and says why when pointed at.
   - **Agents**: each agent, and whether it is ready or what it still needs.
 - Commands to hand work over, follow it and end it (listed below).
 - A status bar item with the number of running tasks and runs, and the number
@@ -35,14 +35,14 @@ when you open the kiAI view or run a kiAI command, as `kiai` itself does.
 ## Requirements
 
 - Visual Studio Code 1.90 or later.
-- kiAI Emacs 0.6.0 or later, with its `kiai` command. On macOS the command in
+- kiAI Emacs with a `kiai` command that has `kiai issue` (0.7). With an older
+  one the views say that kiAI must be updated. On macOS the command in
   `/Applications/kiAI Emacs.app` is found when `kiai` is not on `PATH`.
 - A folder that is a git repository.
-- Optional: the GitHub CLI `gh`, for the issues of GitHub.
 
 ## Install
 
-Build the package and install it:
+The extension is not on the Marketplace. Build the package and install it:
 
 ```sh
 cd vscode
@@ -57,7 +57,6 @@ code --install-extension kiai-0.6.0.vsix
 | --- | --- | --- |
 | `kiai.path` | `kiai` | The `kiai` program. A bare name is looked up on `PATH`, and on macOS in kiAI Emacs.app. |
 | `kiai.pollInterval` | `3` | Seconds between two readings of the state, while a kiAI view is visible and `kiai watch --json` is not available. |
-| `kiai.issues.source` | `auto` | Where the Issues view reads the open issues: `auto`, `memory` or `github`. |
 
 ## Commands
 
@@ -74,7 +73,7 @@ code --install-extension kiai-0.6.0.vsix
 | kiAI: Show log | the transcript of a task, or the log of a run |
 | kiAI: Show diff | the diff of a task's work |
 | kiAI: Adopt task's work | `task.adopt` |
-| kiAI: New issue… | `memory.add` with kind `issue`; on a GitHub project you may choose `gh issue create` |
+| kiAI: New issue… | `issue.add`: kiAI files it where the autopilot reads, on GitHub or in the project memory |
 | kiAI: Teach a lesson… | `lesson.add` |
 | kiAI: Show lessons | `lesson.list` |
 | kiAI: Show stats | `kiai stats` |
@@ -96,6 +95,9 @@ the state again after an event. When that `kiai` prints its events as text, it
 reads the state every `kiai.pollInterval` seconds while a kiAI view is visible.
 When the watch ends, the kernel has stopped; the views say so and nothing is
 asked until you refresh.
+
+It has been tested with node against the `kiai` command, and not yet inside
+Visual Studio Code.
 
 With several workspace folders, the first one is used.
 

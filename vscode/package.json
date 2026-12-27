@@ -53,21 +53,6 @@
           "default": 3,
           "minimum": 1,
           "description": "%config.pollInterval%"
-        },
-        "kiai.issues.source": {
-          "type": "string",
-          "enum": [
-            "auto",
-            "memory",
-            "github"
-          ],
-          "enumDescriptions": [
-            "%config.issues.source.auto%",
-            "%config.issues.source.memory%",
-            "%config.issues.source.github%"
-          ],
-          "default": "auto",
-          "description": "%config.issues.source%"
         }
       }
     },

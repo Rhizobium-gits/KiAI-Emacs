@@ -13,8 +13,8 @@ issue を渡すと、それぞれを git の作業ツリーで実装し、テス
 - アクティビティバーの **kiAI** に 4 つのビュー：
   - **自動運転**：実行ごとの状態・段階・回数・issue。実行の下に、ログの行が時刻つきで並びます。
   - **タスク**：すべてのタスクと、その状態・エージェント・役割。
-  - **Issue**：自動運転が引き受ける未解決の issue。リポジトリが GitHub にあり `gh` が動くときは GitHub の issue、
-    そうでなければプロジェクトメモリ（`.kiai/memory`）の issue です。
+  - **Issue**：`kiai auto` が見るとおりの未解決の issue（`issue.list`）。プロジェクトが GitHub を使うときは GitHub の issue、
+    そうでなければプロジェクトメモリの issue です。自動運転が引き受けない issue には印が付き、カーソルを合わせると理由が出ます。
   - **エージェント**：エージェントごとに、使えるか、あと何が要るか。
 - 仕事を渡す・追う・止めるためのコマンド（下の一覧）。
 - ステータスバーに、実行中のタスクと実行の数、あなたを待っているものの数。
@@ -28,14 +28,13 @@ issue を渡すと、それぞれを git の作業ツリーで実装し、テス
 ## 必要なもの
 
 - Visual Studio Code 1.90 以降。
-- kiAI Emacs 0.6.0 以降と、その `kiai` コマンド。macOS では、`kiai` が `PATH` に無いとき
-  `/Applications/kiAI Emacs.app` の中のものを使います。
+- `kiai issue` のある `kiai` コマンドを持つ kiAI Emacs（0.7）。古いものでは、ビューに kiAI の更新が必要と表示します。
+  macOS では、`kiai` が `PATH` に無いとき `/Applications/kiAI Emacs.app` の中のものを使います。
 - git リポジトリであるフォルダー。
-- 任意：GitHub の issue を読むための GitHub CLI `gh`。
 
 ## 入れ方
 
-パッケージを作って入れます。
+Marketplace にはありません。パッケージを作って入れます。
 
 ```sh
 cd vscode
@@ -50,7 +49,6 @@ code --install-extension kiai-0.6.0.vsix
 | --- | --- | --- |
 | `kiai.path` | `kiai` | `kiai` プログラム。名前だけのときは `PATH` から、macOS では kiAI Emacs.app の中からも探します。 |
 | `kiai.pollInterval` | `3` | kiAI のビューが見えていて `kiai watch --json` が使えないときに、状態を読み直す間隔（秒）。 |
-| `kiai.issues.source` | `auto` | Issue ビューが未解決の issue を読む場所：`auto`・`memory`・`github`。 |
 
 ## コマンド
 
@@ -67,7 +65,7 @@ code --install-extension kiai-0.6.0.vsix
 | kiAI: ログを表示 | タスクの記録、または実行のログ |
 | kiAI: 差分を表示 | タスクの成果の差分 |
 | kiAI: タスクの成果を取り込む | `task.adopt` |
-| kiAI: 新しい issue… | 種類 `issue` の `memory.add`。GitHub のプロジェクトでは `gh issue create` も選べます |
+| kiAI: 新しい issue… | `issue.add`。自動運転が読む場所（GitHub またはプロジェクトメモリ）に kiAI が登録します |
 | kiAI: 教訓を教える… | `lesson.add` |
 | kiAI: 教訓を表示 | `lesson.list` |
 | kiAI: 統計を表示 | `kiai stats` |
@@ -87,6 +85,8 @@ code --install-extension kiai-0.6.0.vsix
 変化は `kiai watch --json` で受け取り、イベントのあとに状態を読み直します。その `kiai` がイベントを文章で出すときは、
 kiAI のビューが見えている間、`kiai.pollInterval` 秒ごとに状態を読みます。
 watch が終わったときはカーネルが止まっています。ビューにそう表示し、更新するまで何も尋ねません。
+
+node で `kiai` コマンドを相手に試験してあり、Visual Studio Code の中ではまだ試していません。
 
 ワークスペースのフォルダーが複数あるときは、最初のものを使います。
 

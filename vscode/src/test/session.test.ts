@@ -6,29 +6,21 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { Kiai, KiaiError } from "../kiai";
-import { Exec, Session } from "../session";
+import { Session } from "../session";
 import { Fake, makeFake, sampleState, until } from "./fake";
 
 let fake: Fake;
 let session: Session;
-const noGit: Exec = async () => ({ code: 1, stdout: "" });
-
-function make(exec: Exec = noGit, source: "auto" | "memory" | "github" = "auto"): Session {
-  return new Session({
-    kiai: new Kiai({ program: () => fake.program, cwd: fake.dir }),
-    exec,
-    pollMs: 60,
-    settleMs: 20,
-    issueSource: () => source,
-  });
+function make(): Session {
+  return new Session({ kiai: new Kiai({ program: () => fake.program, cwd: fake.dir }), pollMs: 60, settleMs: 20 });
 }
 
 const branch = (): string | undefined => session.state?.branch;
+const issueCalls = (): number => fake.calls().filter((a) => a[1] === "issue.list").length;
 const stateCalls = (): number => fake.calls().filter((a) => a[0] === "call" && a[1] === "state").length;
 
 beforeEach(() => {
   fake = makeFake();
-  fake.write("watch.txt", "subscribed to /repo\n");
 });
 afterEach(() => {
   session?.dispose();
@@ -44,21 +36,20 @@ test("nothing is asked of kiai before the session is engaged", async () => {
   assert.equal(session.mode, "idle");
 });
 
-test("engage reads the state and the open issues of the project memory", async () => {
+test("engage reads the state and the open issues, as kiAI lists them", async () => {
   session = make();
   let changes = 0;
   session.onChange(() => changes++);
   await session.engage();
   assert.equal(session.state?.tasks.length, 3);
   assert.equal(session.state?.runs[0]?.id, "a1");
-  assert.deepEqual(session.issues.map((i) => i.ref), ["I1", "I2"]);
-  assert.equal(session.issuesFrom, "memory");
+  assert.deepEqual(session.issues.map((i) => [i.ref, i.leftOut === ""]), [["I1", false], ["I2", true]]);
   assert.equal(session.error, undefined);
   assert.ok(changes >= 1);
   // The state has the runs: auto.list is not asked.
   assert.deepEqual(fake.calls().slice(0, 2), [
     ["call", "state"],
-    ["call", "memory.list", '{"kind":"issue"}'],
+    ["call", "issue.list"],
   ]);
 });
 
@@ -76,24 +67,38 @@ test("with events as JSON, the state is read again after an event, and not polle
   session = make();
   session.setVisible(true);
   await session.engage();
-  await until(() => fake.calls().some((a) => a[0] === "watch"), 5000, "the watch");
+  // The first line of the watch says it is JSON: no poll from then on.
+  await until(() => session.mode === "events", 5000, "the watch");
+  await new Promise((r) => setTimeout(r, 500));
   const entries: string[] = [];
   session.onEntry((t) => entries.push(t));
+  const before = stateCalls();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(stateCalls(), before);
   fake.append("watch.txt", '{"type":"entry","task":"t1","entry":{"kind":"agent","text":"Hi"}}\n');
   await until(() => entries.length === 1, 5000, "the entry");
-  assert.equal(session.mode, "events");
-  // A poll may have been on its way when the first event came.
-  await new Promise((r) => setTimeout(r, 500));
-  const before = stateCalls();
+  assert.equal(stateCalls(), before);
   fake.write("state.json", JSON.stringify({ ...sampleState, branch: "other" }));
   fake.append("watch.txt", '{"type":"task","task":{"id":"t1","status":"done"}}\n');
-  await until(() => session.state?.branch === "other", 5000, "the new state");
-  const after = stateCalls();
-  assert.equal(after, before + 1);
-  // No polling: nothing more is asked while nothing happens.
-  await new Promise((r) => setTimeout(r, 300));
-  assert.equal(stateCalls(), after);
+  await until(() => branch() === "other", 5000, "the new state");
+  assert.equal(stateCalls(), before + 1);
+  assert.equal(issueCalls(), 1);
   assert.deepEqual(entries, ["t1"]);
+});
+
+test("the issues are read again when a run begins or ends, not at each line of its log", async () => {
+  session = make();
+  await session.engage();
+  await until(() => session.mode === "events", 5000, "the watch");
+  // The run a1 is known as running: a line of its log.
+  fake.append("watch.txt", '{"type":"auto","run":{"id":"a1","status":"running"}}\n');
+  await until(() => stateCalls() === 2, 5000, "the state again");
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(issueCalls(), 1);
+  fake.append("watch.txt", '{"type":"auto","run":{"id":"a1","status":"done"}}\n');
+  await until(() => issueCalls() === 2, 5000, "the issues again");
+  fake.append("watch.txt", '{"type":"memory","record":{"id":"I3"}}\n');
+  await until(() => issueCalls() === 3, 5000, "the issues after a record");
 });
 
 test("with a watch that prints text, the state is polled while a view is visible", async () => {
@@ -113,6 +118,7 @@ test("with a watch that prints text, the state is polled while a view is visible
 });
 
 test("a watch that turns out to print text goes back to polling", async () => {
+  // A kiai without --json: words, and some events as JSON among them.
   fake.write("watch.txt", 'subscribed to /repo\n{"type":"claims","claims":[]}\n');
   session = make();
   session.setVisible(true);
@@ -178,38 +184,16 @@ test("disengage forgets the state and ends the watch", async () => {
   assert.equal(fake.calls().length, n);
 });
 
-test("the issues are GitHub's when the origin is there and gh answers", async () => {
-  const ran: string[] = [];
-  const exec: Exec = async (command, args) => {
-    ran.push([command, ...args].join(" "));
-    if (command === "git") {
-      return { code: 0, stdout: "https://github.com/example/repo.git\n" };
-    }
-    return { code: 0, stdout: JSON.stringify([{ number: 7, title: "From GitHub", labels: [{ name: "bug" }] }]) };
-  };
-  session = make(exec);
+test("a kiai without issue.list is one clear error: kiAI must be updated", async () => {
+  fake.write("old", "1");
+  session = make();
+  const errors: KiaiError[] = [];
+  session.onError((e) => errors.push(e));
   await session.engage();
-  assert.equal(session.issuesFrom, "github");
-  assert.deepEqual(session.issues.map((i) => [i.ref, i.title]), [["#7", "From GitHub"]]);
-  assert.equal(ran[0], "git remote get-url origin");
-  assert.match(ran[1] ?? "", /^gh issue list --state open/);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0]?.kind, "outdated");
+  assert.match(errors[0]?.message ?? "", /update kiAI Emacs/);
+  assert.deepEqual(session.issues, []);
+  // Nothing else is tried in its place.
   assert.ok(!fake.calls().some((a) => a[1] === "memory.list"));
-});
-
-test("without gh, or when the setting says memory, the issues are the project memory's", async () => {
-  const exec: Exec = async (command) =>
-    command === "git" ? { code: 0, stdout: "ssh://github.com/example/repo.git\n" } : { code: 127, stdout: "" };
-  session = make(exec);
-  await session.engage();
-  assert.equal(session.issuesFrom, "memory");
-  assert.deepEqual(session.issues.map((i) => i.ref), ["I1", "I2"]);
-  session.dispose();
-  let asked = 0;
-  session = make(async () => {
-    asked++;
-    return { code: 0, stdout: "[]" };
-  }, "memory");
-  await session.engage();
-  assert.equal(asked, 0);
-  assert.equal(session.issuesFrom, "memory");
 });

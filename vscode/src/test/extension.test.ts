@@ -166,7 +166,7 @@ const loader = Module as unknown as { _load: (request: string, ...rest: unknown[
 const realLoad = loader._load;
 
 function start(folder: string | undefined): void {
-  mock = makeVscode(folder, { path: fake.program, pollInterval: 1, "issues.source": "memory" });
+  mock = makeVscode(folder, { path: fake.program, pollInterval: 1 });
   loader._load = function (this: unknown, request: string, ...rest: unknown[]) {
     return request === "vscode" ? mock.api : realLoad.call(this, request, ...rest);
   };
@@ -183,7 +183,6 @@ const view = (id: string): View => mock.state.views.get(id) as View;
 
 beforeEach(() => {
   fake = makeFake();
-  fake.write("watch.txt", "subscribed to /repo\n");
   repo = fs.mkdtempSync(path.join(os.tmpdir(), "kiai-repo-"));
   fs.mkdirSync(path.join(repo, ".git"));
 });
@@ -232,7 +231,10 @@ test("opening a view reads the state: the items, the status bar, the request for
   assert.equal(view("kiai.autopilot").provider.getTreeItem(runs[0] as Node).collapsibleState, 1);
   assert.deepEqual(view("kiai.autopilot").provider.getChildren(runs[0]).map((n) => n.description), ["03:04:05", "03:14:05"]);
   assert.deepEqual(view("kiai.issues").provider.getChildren().map((n) => n.ref), ["I1", "I2"]);
-  assert.equal(view("kiai.issues").description, "project memory");
+  const left = view("kiai.issues").provider.getTreeItem(view("kiai.issues").provider.getChildren()[0] as Node);
+  assert.equal(left.description, "I1 · left out");
+  assert.equal(left.contextValue, "issue:left_out");
+  assert.equal((left.iconPath as { id: string }).id, "circle-slash");
   assert.deepEqual(view("kiai.agents").provider.getChildren().map((n) => n.description), ["ready", "Install the Codex CLI"]);
   assert.equal(mock.state.bar.text, "kiAI $(sync~spin) 2 $(bell) 1");
   assert.equal(mock.state.bar.command, "kiai.focus");
@@ -298,8 +300,8 @@ test("the commands ask kiai for what they say", async () => {
 
   mock.state.answers.push("A title", "A body");
   await run("kiai.newIssue");
-  assert.equal(called("memory.add")[0]?.[2], '{"kind":"issue","title":"A title","body":"A body"}');
-  assert.ok(mock.state.infos.includes("kiAI: recorded the issue I9."));
+  assert.equal(called("issue.add")[0]?.[2], '{"title":"A title","body":"A body"}');
+  assert.ok(mock.state.infos.includes("kiAI: filed the issue I9."));
 
   mock.state.answers.push("Run the tests", "All your projects");
   await run("kiai.teachLesson");
@@ -368,6 +370,15 @@ test("an error of kiai is shown, in a message and in the views", async () => {
   fake.write("down", "no task t1\n");
   await run("kiai.cancelTask", view("kiai.tasks").provider.getChildren()[0]);
   assert.equal(mock.state.errors.at(-1), "kiAI: no task t1");
+});
+
+test("an older kiai, without issue.list: one message that kiAI must be updated", async () => {
+  start(repo);
+  fake.write("old", "1");
+  await run("kiai.refresh");
+  const message = "this kiAI is too old for the extension. Update kiAI Emacs: its kiai command has no issue.list.";
+  assert.deepEqual(mock.state.errors, [`kiAI: ${message}`]);
+  assert.equal(view("kiai.issues").message, `kiai: ${message}`);
 });
 
 test("a document the editor opens again by itself does not start the kernel", async () => {
