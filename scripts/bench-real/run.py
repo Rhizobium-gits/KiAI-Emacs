@@ -28,9 +28,19 @@ is merged, the tokens each agent used and the memory of its processes.
 The hidden tests then say which issues are really done, with the
 project's own tests (as they were at the base) for what broke.
 
+  solo    Claude Code alone, asked once: one session gets all the
+          issues in one request and is told to fix each, run the tests
+          and commit it on main, in whatever order and with whatever
+          subagents it likes.  Nobody answers it and nobody steps in
+          afterwards: what is on main when it ends is what it delivered.
+          This is the like-for-like of `kiai auto': one action each.
+
   run.py setup OUT     OUT/base (one commit), OUT/venv (pytest)
   run.py vscode OUT    the VS Code side, in OUT/vscode
+  run.py solo OUT      Claude Code alone, asked once, in OUT/solo
   run.py kiai OUT      the kiAI side, in OUT/kiai
+  run.py kiai-start OUT    the same in two steps: start it and return
+  run.py kiai-collect OUT  gather its result (status 3 while it works)
   run.py score REPO    the hidden tests on the checkout REPO
   run.py report OUT    the results of both sides, as JSON
 
@@ -100,6 +110,95 @@ def vscode(out):
     bb.vscode(out)
 
 
+# Claude Code alone, asked once
+
+SOLO = ("This project has {n} open issues, one file each in {dir}/ (read them all first). Fix every one of "
+        "them. For each issue: make the change with tests, run the project's tests (`{test}`), and when "
+        "they pass commit that issue's change on main as one commit that names the issue. Take them in "
+        "whatever order you like, one after another or several at once with subagents and git worktrees. "
+        "Nobody is there to answer questions: decide for yourself and go on. You are done when every "
+        "issue is committed on main and the tests pass on main; then say which issues are done.\n\n{nolookup}")
+
+
+def solo(out):
+    use_venv(out)
+    repo = bb.clone(out, "solo")
+    log = bb.Log(os.path.join(out, "solo.json"))
+    log.data["claude"] = bb.sh([bb.claude_bin(), "--version"], "/").stdout.strip()
+    log.data["model"] = bb.MODEL
+    # The issues, outside the repository so that they are not committed.
+    given = os.path.join(out, "solo-issues")
+    shutil.rmtree(given, ignore_errors=True)
+    os.makedirs(given)
+    for path in ISSUES:
+        shutil.copy(path, given)
+    base = bb.git(repo, "rev-parse", "HEAD").stdout.strip()
+    sampler = bb.Sampler(log, lambda: {"agents": set(log.data.get("_procs", set()))})
+    sampler.start()
+    prompt = SOLO.format(n=len(ISSUES), dir=given, test=TEST, nolookup=NO_LOOKUP)
+    log.data["prompt"] = prompt.replace(out, "OUT")
+    log.action("all", "ask Claude Code once to fix every issue")
+    args = [bb.claude_bin(), "-p", prompt, "--model", bb.MODEL, "--permission-mode", "acceptEdits",
+            "--allowedTools", "Bash,Agent,Task", "--add-dir", given, "--output-format", "json"]
+    started = time.time()
+    proc = subprocess.Popen(args, cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    with log.lock:
+        log.data.setdefault("_procs", set()).add(proc.pid)
+    try:
+        o, e = proc.communicate(timeout=3 * 3600)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        o, e = proc.communicate()
+    try:
+        r = json.loads(o)
+    except ValueError:
+        r = {"is_error": True, "result": (o + e)[-2000:]}
+    u = r.get("usage") or {}
+    keys = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+    # modelUsage counts the subagents too; usage is the session's own.
+    every = sum(sum(m.get(k, 0) or 0 for k in ("inputTokens", "outputTokens", "cacheCreationInputTokens",
+                                                 "cacheReadInputTokens"))
+                for m in (r.get("modelUsage") or {}).values())
+    own = sum(u.get(k, 0) or 0 for k in keys)
+    log.data["agent_runs"].append(
+        {"issue": "all", "seconds": round(time.time() - started, 1), "cost": r.get("total_cost_usd", 0),
+         "tokens": max(own, every), "tokens_session": own, "tokens_with_subagents": every,
+         "turns": r.get("num_turns", 0), "error": bool(r.get("is_error")),
+         "models": sorted((r.get("modelUsage") or {}).keys())})
+    log.data["said"] = (r.get("result") or "")[-3000:].replace(out, "OUT")
+    sampler.stop.set()
+    sampler.join()
+    log.data.pop("_procs", None)
+    # What it delivered: the commits on main, at the time of each.
+    commits = []
+    for line in bb.git(repo, "log", "--reverse", "--format=%H %ct %s", f"{base}..HEAD").stdout.splitlines():
+        h, ct, subject = line.split(" ", 2)
+        t = round(int(ct) - log.t0, 1)
+        commits.append({"commit": h[:8], "t": t, "subject": subject})
+        log.data["events"].append({"t": t, "issue": subject[:60], "what": "merged"})
+    log.data["commits"] = commits
+    dirty = bb.git(repo, "status", "--porcelain").stdout.strip()
+    log.data["left_uncommitted"] = dirty.splitlines()
+    ok, _ = bb.tests_pass(head_tree(out, repo))
+    log.data["tests_pass_on_main"] = ok
+    log.data["seconds"] = log.now()
+    log.data["merged"] = {c["subject"][:60]: True for c in commits}
+    log.save()
+    print(json.dumps({"seconds": log.data["seconds"], "commits": len(commits), "tests_pass_on_main": ok,
+                      "left_uncommitted": len(log.data["left_uncommitted"])}))
+
+
+def head_tree(out, repo):
+    """The files of REPO's main as committed, in OUT/solo-head: what was
+    delivered, without what was left uncommitted."""
+    head = os.path.join(out, "solo-head")
+    shutil.rmtree(head, ignore_errors=True)
+    os.makedirs(head)
+    tar = subprocess.run(["git", "archive", "main"], cwd=repo, capture_output=True, check=True).stdout
+    subprocess.run(["tar", "-x", "-C", head], input=tar, check=True)
+    return head
+
+
 def effort():
     """The :effort of kiAI's config, from BENCH_KIAI_EFFORT (role=level,...)."""
     pairs = [p.split("=", 1) for p in os.environ.get("BENCH_KIAI_EFFORT", "").split(",") if "=" in p]
@@ -108,14 +207,24 @@ def effort():
     return "\n :effort (" + " ".join(f':{r.strip()} "{l.strip()}"' for r, l in pairs) + ")"
 
 
-def kiai(out):
+def _kiai_env(out):
+    """The repository, the kiAI home and the function that runs `kiai' there."""
+    use_venv(out)
+    repo = os.path.join(out, "kiai")
+    home = os.path.join(out, "kiai-home")
+    env = dict(os.environ, KIAI_HOME=home, CLAUDE_CODE_EXECUTABLE=bb.claude_bin(), ANTHROPIC_MODEL=bb.MODEL)
+    kiai_bin = os.environ.get("KIAI", os.path.join(HERE, "..", "..", "bin", "kiai"))
+
+    def k(*args, check=True):
+        return bb.sh([kiai_bin, *args], repo, check=check, env=env, timeout=600)
+    return repo, home, k
+
+
+def kiai_start(out):
+    """Set the kiAI side up, file the issues and run `kiai auto' once.
+    The kernel then works on its own: `kiai-collect' gathers the result."""
     use_venv(out)
     repo = bb.clone(out, "kiai")
-    log = bb.Log(os.path.join(out, "kiai.json"))
-    log.data["claude"] = bb.sh([bb.claude_bin(), "--version"], "/").stdout.strip()
-    log.data["model"] = bb.MODEL
-    log.data["agents"] = bb.KIAI_AGENTS
-    log.data["effort"] = os.environ.get("BENCH_KIAI_EFFORT", "")
     home = os.path.join(out, "kiai-home")
     os.makedirs(home, exist_ok=True)
     for d in ("adapters", "models"):
@@ -133,55 +242,58 @@ def kiai(out):
 """)
     with open(os.path.join(repo, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
         f.write(".kiai/\n")
-    env = dict(os.environ, KIAI_HOME=home, CLAUDE_CODE_EXECUTABLE=bb.claude_bin(), ANTHROPIC_MODEL=bb.MODEL)
-    kiai_bin = os.environ.get("KIAI", os.path.join(HERE, "..", "..", "bin", "kiai"))
-
-    def k(*args, check=True):
-        return bb.sh([kiai_bin, *args], repo, check=check, env=env, timeout=600)
-
-    def groups():
-        rows = bb.process_table()
-        kernel = {pid for pid, _, cmd in rows if "kiai-kernel-serve" in cmd and repo in cmd}
-        server = set()
-        pidf = os.path.join(home, "run", "llama-server.pid")
-        if os.path.exists(pidf):
-            try:
-                server = {int(open(pidf).read().strip())}
-            except ValueError:
-                pass
-        return {"kernel_and_agents": kernel, "local_model": server}
-
-    sampler = bb.Sampler(log, groups)
-    sampler.start()
+    _, _, k = _kiai_env(out)
+    k("up")
     # The issues, as a person files them: into the project memory (there
-    # is no GitHub here).  Filing them is not counted as an action: the
-    # other side gets them filed too.
-    names = {}
+    # is no GitHub here), in the order of ISSUES: I1 is the first.
     for path in ISSUES:
         text = bb.issue_text(path)
         title = text.splitlines()[0].lstrip("# ").strip()
         body = text.split("\n", 1)[1].strip() if "\n" in text else ""
-        rec = json.loads(k("call", "memory.add", json.dumps(
-            {"kind": "issue", "title": title, "body": f"{body}\n\n{NO_LOOKUP}"})).stdout)
-        names[rec["id"]] = bb.issue_name(path)
-    log.action("all", "kiai auto --agent claude")
+        k("call", "memory.add", json.dumps({"kind": "issue", "title": title, "body": f"{body}\n\n{NO_LOOKUP}"}))
     started = json.loads(k("call", "auto.issues", json.dumps({"agent": "claude"})).stdout)
-    runs = {r["id"]: names.get(r["issue"], r["issue"]) for r in started}
-    for r in started:
-        log.event(runs[r["id"]], "run started", run=r["id"], ref=r["issue"])
-    deadline = time.time() + 3 * 3600
-    seen = {}
+    with open(os.path.join(out, "kiai-start.json"), "w", encoding="utf-8") as f:
+        json.dump({"t0": time.time(), "runs": [r["id"] for r in started]}, f)
+    print(json.dumps({"started": [r["id"] for r in started]}))
+
+
+def _ts(text):
+    """Seconds since the epoch of a time of kiAI (2026-12-27T20:49:10+09:00)."""
+    import datetime
+    return datetime.datetime.fromisoformat(text).timestamp()
+
+
+def kiai_collect(out, wait=False):
+    """Gather what the kiAI side did, once its runs have ended, into
+    OUT/kiai.json; exit with status 3 while a run is still at work.
+
+    The times are the kernel's own: each run's log has the time of every
+    step, so nothing depends on this program having watched."""
+    repo, home, k = _kiai_env(out)
+    log = bb.Log(os.path.join(out, "kiai.json"))
+    log.data["claude"] = bb.sh([bb.claude_bin(), "--version"], "/").stdout.strip()
+    log.data["model"] = bb.MODEL
+    log.data["agents"] = bb.KIAI_AGENTS
+    log.data["effort"] = os.environ.get("BENCH_KIAI_EFFORT", "")
+    names = {f"I{i + 1}": bb.issue_name(p) for i, p in enumerate(ISSUES)}
     while True:
-        state = [r for r in json.loads(k("call", "auto.list").stdout) if r["id"] in runs]
-        for r in state:
-            key = (r["id"], r["status"], r.get("step"), r.get("round"))
-            if seen.get(r["id"]) != key:
-                seen[r["id"]] = key
-                log.event(runs[r["id"]], f"run {r['status']} at {r.get('step')}, round {r.get('round')}")
-        if all(r["status"] not in ("running", "queued") for r in state) or time.time() > deadline:
+        state = [r for r in json.loads(k("call", "auto.list").stdout) if r["issue"] in names]
+        t0 = min(_ts(r["log"][0]["ts"]) for r in state)
+        busy = [r["id"] for r in state if r["status"] in ("running", "queued")]
+        if not busy or time.time() - t0 > 3 * 3600:
             break
-        log.save()
+        if not wait:
+            print(json.dumps({"at_work": busy, "minutes": round((time.time() - t0) / 60, 1)}))
+            sys.exit(3)
         time.sleep(15)
+    log.t0 = t0
+    log.data["actions"].append({"t": 0.0, "issue": "all", "what": "kiai auto --agent claude"})
+    runs = {r["id"]: names[r["issue"]] for r in state}
+    for r in state:
+        for e in r.get("log", []):
+            if e["text"].startswith("Merged into"):
+                log.data["events"].append({"t": round(_ts(e["ts"]) - t0, 1), "issue": runs[r["id"]],
+                                           "what": "run done at done, round %s" % r.get("round")})
     log.data["runs"] = state
     merged = {}
     for r in state:
@@ -205,6 +317,7 @@ def kiai(out):
             continue
         merged[name] = bb.merge(log, repo, name, None, branch=task["branch"])
     # The journal of the batch, which the model on this computer writes.
+    js = []
     for _ in range(40):
         js = json.loads(k("call", "journal.list").stdout)
         if js and js[-1]["status"] != "writing":
@@ -217,13 +330,18 @@ def kiai(out):
     log.data["tasks"] = [{key: t.get(key) for key in ("id", "agent", "role", "status", "tokens", "usage",
                                                        "elapsed", "check", "title", "created", "finished", "group")}
                          for t in tasks]
-    sampler.stop.set()
-    sampler.join()
-    log.data["seconds"] = log.now()
+    # Until the last run ended, by the kernel's clock.
+    ends = [_ts(r["log"][-1]["ts"]) for r in state if r.get("log")]
+    log.data["seconds"] = round(max(ends) - t0, 1) if ends else 0
     log.data["merged"] = merged
     log.save()
     k("stop", check=False)
     print(json.dumps({"seconds": log.data["seconds"], "merged": merged}))
+
+
+def kiai(out):
+    kiai_start(out)
+    kiai_collect(out, wait=True)
 
 
 # The hidden tests
@@ -265,7 +383,7 @@ def score(repo, venv=None):
 def report(out):
     venv = os.path.join(out, "venv")
     res = {}
-    for side in ("vscode", "kiai"):
+    for side in ("vscode", "solo", "kiai"):
         p = os.path.join(out, f"{side}.json")
         if not os.path.exists(p):
             continue
@@ -311,16 +429,21 @@ def report(out):
             "follow_ups": [i for i in d.get("issues_after", []) if i["title"].startswith("Follow-ups from")],
             "memory_peak_mb": {k: max((m.get(k, 0) for m in mem), default=0) for k in (mem[0] if mem else {})
                                if k != "t"},
-            "score": score(os.path.join(out, side), venv),
+            # Claude Code alone is scored on what it committed on main.
+            "score": score(os.path.join(out, "solo-head" if side == "solo" else side), venv),
         }
+        if side == "solo":
+            res[side].update({k: d.get(k) for k in ("commits", "left_uncommitted", "tests_pass_on_main")})
+            res[side]["tokens_session"] = sum(r.get("tokens_session", 0) for r in runs)
+            res[side]["tokens_with_subagents"] = sum(r.get("tokens_with_subagents", 0) for r in runs)
     print(json.dumps(res, indent=1, ensure_ascii=False))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("setup", "vscode", "kiai", "score", "report"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("setup", "vscode", "solo", "kiai", "kiai-start", "kiai-collect", "score", "report"):
         sys.exit(__doc__)
     cmd, arg = sys.argv[1], os.path.abspath(sys.argv[2])
     if cmd == "score":
         print(json.dumps(score(arg, os.path.join(os.path.dirname(arg), "venv")), indent=1))
     else:
-        globals()[cmd](arg)
+        globals()[cmd.replace("-", "_")](arg)

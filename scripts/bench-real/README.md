@@ -180,16 +180,21 @@ declares Python >= 3.8.
 
 ## Running the comparison
 
-`run.py` has the developer fix all 7 issues twice, on two copies of the
-base: once with seven Claude Code sessions as in VS Code, once with
-`kiai auto`. Both sides run the same `claude` program with the same model,
-and both are told not to look the project up online. Neither sees the hidden
+`run.py` has the developer fix all 7 issues three times, on three copies
+of the base: once with seven Claude Code sessions as in VS Code, once
+with one Claude Code session asked once, and once with `kiai auto`. All sides run the same `claude` program with the same model,
+and all are told not to look the project up online. None sees the hidden
 tests.
 
 - **VS Code side.** Seven sessions at once, each in a git worktree of its
   own. When a session ends, the developer runs the tests, sends the failures
   back (three rounds at most) and merges; when a merge conflicts, Claude
   resolves it. The developer answers at once and does not read the code.
+- **Solo side.** One Claude Code session, asked once: it is given all 7
+  issues, told to fix, test and commit each on main, and told that nobody
+  will answer. It may start subagents of its own. This is Claude Code used
+  with as few actions as kiAI: one. It is scored on what it committed;
+  what it left uncommitted is reported and not counted.
 - **kiAI side.** The issues are filed in the project memory, and the
   developer runs `kiai auto --agent claude` once. kiAI takes on all 7
   issues at the same time, runs the tests, has each piece of work checked by
@@ -200,9 +205,16 @@ tests.
 ```sh
 python3 run.py setup OUT     # OUT/base (one commit) and OUT/venv (pytest)
 python3 run.py vscode OUT    # the VS Code side, in OUT/vscode
+python3 run.py solo OUT      # Claude Code alone, asked once, in OUT/solo
 python3 run.py kiai OUT      # the kiAI side, in OUT/kiai
 python3 run.py report OUT    # both sides as JSON, with the hidden tests
 ```
+
+`run.py kiai OUT` is `run.py kiai-start OUT` (set up, file the issues,
+start the runs) and then `run.py kiai-collect OUT`, which exits 3 while
+runs are at work and writes `OUT/kiai.json` when all have ended. The
+kernel does the work, so the two may be far apart; the times are read
+from the kernel's own log of each run.
 
 It needs the `claude` program of the Claude Code extension (`CLAUDE_BIN`),
 and for the kiAI side Codex and the model on the computer

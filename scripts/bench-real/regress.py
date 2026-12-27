@@ -209,8 +209,9 @@ def report(out):
     orc = evaluate(oracle(out, src), sqls, os.path.join(cache, "oracle.json"))
     res = {"references": {"inputs": len(sqls),
                           "base_vs_oracle_differ": sum(1 for b, o in zip(base, orc) if b != o)}}
-    for name in ("vscode", "kiai"):
-        tree = os.path.join(out, name)
+    for name in ("vscode", "solo", "kiai"):
+        # Claude Code alone: what it committed on main (run.py's solo-head).
+        tree = os.path.join(out, "solo-head" if name == "solo" else name)
         if os.path.isdir(os.path.join(tree, "sqlparse")):
             side = evaluate(tree, sqls, os.path.join(cache, f"{name}.json"))
             res[name] = compare(inputs, base, orc, side)
