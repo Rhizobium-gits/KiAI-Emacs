@@ -624,6 +624,31 @@ GitHub's, or without GitHub the project memory's.  Each is a plist:
                              (string-to-number (substring (plist-get b :id) 1)))
                         (string< ca cb))))))))
 
+(defun kiai-autopilot-file-issue (title body)
+  "File an issue with TITLE and BODY where `kiai-autopilot-open-issues' reads.
+On GitHub when the project uses it, else in the project memory.  Return
+a plist: :ref (#N or a memory id), :title, :where (\"github\" or
+\"memory\") and :url (empty in the memory)."
+  (if (kiai-autopilot--github-p)
+      (let ((out (kiai-autopilot--gh-out kiai-kernel-root "issue" "create" "--title" title
+                                         "--body-file" (kiai-autopilot--body-file body))))
+        (if (string-match "\\(https?://[^ \n]*/issues/\\([0-9]+\\)\\)" out)
+            (list :ref (concat "#" (match-string 2 out)) :title title :where "github" :url (match-string 1 out))
+          (error "The GitHub CLI said: %s" out)))
+    (list :ref (plist-get (kiai-kernel-memory-add (list :kind "issue" :title title :body body :author "human")) :id)
+          :title title :where "memory" :url "")))
+
+(defun kiai-autopilot-issue-list ()
+  "The open issues, each with why the autopilot leaves it out, if it does.
+A vector of plists: :ref, :title, :labels and :left_out (a phrase to
+put after \"it\", or empty for an issue `kiai auto' takes on)."
+  (vconcat
+   (mapcar (lambda (i)
+             (list :ref (plist-get i :ref) :title (plist-get i :title)
+                   :labels (vconcat (plist-get i :labels))
+                   :left_out (or (kiai-autopilot--left-out i) "")))
+           (kiai-autopilot-open-issues))))
+
 (defun kiai-autopilot--left-out (issue &optional named)
   "Why the autopilot leaves ISSUE out, or nil if it is one to take on.
 ISSUE is one of `kiai-autopilot-open-issues'.  The reason is a phrase

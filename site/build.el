@@ -85,6 +85,11 @@
     ("Watch it run (88 seconds)" . "動いているところを見る（88 秒）")
     ("A recording of a terminal. A small Python program has three tests and two open issues; one command, <code>kiai auto</code>, takes both issues on, and both come back merged. A script typed the commands; what the terminal shows is as it came, with nothing added and nothing cut."
      . "端末の録画です。試験が 3 つ、開いている issue が 2 つの小さな Python のプログラムに、<code>kiai auto</code> を 1 回打ちます。2 件ともマージされて返ってきます。コマンドは台本どおりにスクリプトが打ち、端末に出たものには何も足さず、何も削っていません。")
+    ("In a terminal, or as an editor" . "端末の中でも、エディタとしても")
+    ("kiAI Emacs runs in a terminal and in a window of its own, and both are the same Emacs with the same keys. <code>kiai board</code> opens the board in the terminal it is typed in (below), <code>kiai sh</code> the agent shell and <code>kiai edit -t</code> a file; the app, <code>kiai board -g</code> and <code>kiai edit</code> open a window."
+     . "kiAI Emacs は端末の中でも、専用の窓でも動きます。どちらも同じ Emacs で、キーも同じです。<code>kiai board</code> は打った端末の中にボードを開き（下の図）、<code>kiai sh</code> はエージェントシェルを、<code>kiai edit -t</code> はファイルを開きます。アプリ、<code>kiai board -g</code>、<code>kiai edit</code> は窓を開きます。")
+    ("kiai board in a terminal: the agents, the roles, the memory and two tasks, with the keys in the line above"
+     . "端末の中の kiai board：エージェント・役・記憶とタスク 2 件。上の行にキーが出ている")
     ("A recording of a terminal: kiai auto takes on two open issues, and both are merged"
      . "端末の録画：kiai auto が開いている issue 2 件を引き受け、2 件ともマージする")
     ("The waits are shortened: the clock at the lower right shows the real time. The recording is 20 min 55 s long, and the video 88 s."
@@ -237,7 +242,7 @@
     ("kiai version" "Print the version." "版を表示する")
     ("kiai serve" "Run the kernel in the foreground." "カーネルを前面で動かす")
     ("kiai up" "Start or stop the kernel in the background." "カーネルを裏で起こす・止める")
-    ("kiai status" "Tasks, agents and memory." "タスク・エージェント・記憶")
+    ("kiai status" "Tasks, agents and memory (also: kiai ls)." "タスク・エージェント・記憶（kiai ls でも）")
     ("kiai task" "Give a task to one agent." "1 つのエージェントにタスクを出す")
     ("kiai plan" "Turn a goal into tasks that run in order." "目標を、順に動くタスクにする")
     ("kiai compare" "Give the same request to several agents, and compare." "同じ依頼を複数のエージェントに出して比べる")
@@ -254,7 +259,18 @@
      "開いている issue を全部引き受ける：作業・kiAI の試験・別のエージェントの確認・判定・マージ")
     ("kiai auto '" "The same for the open issues you name, and no other, in that order."
      "名前を挙げた issue だけを、その順に引き受ける")
-    ("kiai auto list" "List, read or stop autopilot runs." "自動運転を一覧する・記録を見る・止める")
+    ("kiai auto list" "List the autopilot runs, read what one did (the latest, without ID), or stop one."
+     "自動運転を一覧する・記録を見る（ID なしなら最新）・止める")
+    ("kiai auto wait" "Follow the runs at work, or those named, until they end." "動いている実行（または名前を挙げた実行）を、終わるまで追う")
+    ("kiai issues" "The open issues, and which of them kiai auto leaves out." "開いている issue と、そのうち kiai auto が除くもの")
+    ("kiai issue" "File an issue where kiai auto reads them: on GitHub, or without GitHub in the project memory."
+     "kiai auto が読む場所に issue を立てる：GitHub、GitHub がなければプロジェクトの記憶")
+    ("kiai board" "The board of the project, in this terminal: the tasks, the agents, every command on a key (-g: in a window of its own)."
+     "プロジェクトのボードをこの端末で開く：タスク・エージェント・キー 1 つで全部のコマンド（-g: 専用の窓で）")
+    ("kiai init" "Find the project's test command, write it to .kiai/config.eld, and say which agents are ready."
+     "プロジェクトの試験のコマンドを見つけて .kiai/config.eld に書き、使えるエージェントを答える")
+    ("kiai completion" "Completion for your shell: eval \"$(kiai completion zsh)\"." "シェルの補完：eval \"$(kiai completion zsh)\"")
+    ("kiai help" "The commands of every day; all of them; those of one word." "毎日使うコマンド・全部のコマンド・1 語についてのコマンド")
     ("kiai stats" "What kiAI measured in this project, from its own record: each agent's time and tokens by role, the runs, plan B."
      "kiAI がこのプロジェクトで測ったこと（自分の記録から）：エージェントと役ごとの時間とトークン・実行・裏の案")
     ("kiai sh -c" "Run one line of the agent shell." "エージェントシェルの 1 行を走らせる")
@@ -271,7 +287,7 @@
     ("kiai ext" "The project's extensions (.kiai/ext/*.el, loaded by Emacs)." "プロジェクトの拡張（.kiai/ext/*.el、Emacs が読み込む）")
     ("kiai wait" "Wait until a task finishes, is done, or waits for an answer; for scripts."
      "タスクが終わる・済む・答えを待つまで待つ（スクリプト用）")
-    ("kiai watch" "Stream the kernel's events." "カーネルの出来事を流す")
+    ("kiai watch" "Stream the kernel's events (--json: one JSON object a line)." "カーネルの出来事を流す（--json: 1 行に JSON 1 つ）")
     ("kiai call" "Send a raw request to the kernel." "カーネルにそのまま要求を送る")
     ;; Last: every line begins with it.
     ("kiai" "Write the journal: what happened since last time, on the issue \"kiAI journal\" or in the project memory."
@@ -652,6 +668,10 @@ version, the links, a header, the body in bands, and a dark footer."
    (format "<p class=\"note\">%s</p>\n"
            (kiai-site--t "This run took 19 min for two small issues, with one round of fixes. A run of the same two issues just before the recording took 5 min, with none. The files that made the recording are in <a href=\"%s\">scripts/demo</a>."
                          "https://github.com/Rhizobium-gits/KiAI-Emacs/tree/main/scripts/demo"))
+   (format "<h3 id=\"terminal\">%s</h3>\n<p>%s</p>\n" (kiai-site--t "In a terminal, or as an editor")
+           (kiai-site--t "kiAI Emacs runs in a terminal and in a window of its own, and both are the same Emacs with the same keys. <code>kiai board</code> opens the board in the terminal it is typed in (below), <code>kiai sh</code> the agent shell and <code>kiai edit -t</code> a file; the app, <code>kiai board -g</code> and <code>kiai edit</code> open a window."))
+   (format "<img class=\"term\" src=\"%sboard-terminal.png\" width=\"1300\" height=\"764\" loading=\"lazy\" alt=\"%s\">\n" up
+           (kiai-site--esc (kiai-site--t "kiai board in a terminal: the agents, the roles, the memory and two tasks, with the keys in the line above")))
    "</div></div>\n"))
 
 (defun kiai-site--home ()

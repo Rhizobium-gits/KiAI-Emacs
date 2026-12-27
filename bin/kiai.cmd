@@ -31,6 +31,7 @@ if not defined emacs (
 )
 if /i "%~1"=="edit" if /i "%~2"=="-t" goto terminal
 if /i "%~1"=="edit" if /i "%~2"=="--terminal" goto terminal
+if /i "%~1"=="board" if /i not "%~2"=="-g" if /i not "%~2"=="--gui" if /i not "%~2"=="-h" if /i not "%~2"=="--help" goto board
 if /i "%~1"=="sh" if /i "%~2"=="-t" goto shell
 if /i "%~1"=="sh" if /i "%~2"=="--terminal" goto shell
 "%emacs%" -Q --batch -L "%lisp%" -l kiai-cli -f kiai-cli-main -- %*
@@ -60,4 +61,16 @@ shift
 goto shellargs
 :shellrun
 "%emacs%" -nw "--init-directory=%lisp%" -f kiai-shell-command-line -- %rest%
+exit /b %errorlevel%
+
+:board
+shift
+set "rest="
+:boardargs
+if "%~1"=="" goto boardrun
+set rest=%rest% %1
+shift
+goto boardargs
+:boardrun
+"%emacs%" -nw "--init-directory=%lisp%" -f kiai-board-command-line -- %rest%
 exit /b %errorlevel%

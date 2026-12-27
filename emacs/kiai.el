@@ -927,6 +927,32 @@ and report under its line, and \\[kiai-dispatch] lists every command with its ke
       (kiai--redraw #'kiai--render-board))
     (pop-to-buffer-same-window buf)))
 
+(defvar kiai-cli--pos)
+(defvar kiai-cli--flags)
+(declare-function kiai-cli--parse "kiai-cli")
+(declare-function kiai-cli--dir "kiai-cli")
+(declare-function kiai-cli--flag "kiai-cli")
+
+(defun kiai-board-command-line ()
+  "Open the board as `kiai board' does in a terminal: alone in its frame.
+For the command line of Emacs, as the launcher bin/kiai writes it:
+
+  emacs -nw --init-directory=DIR -f kiai-board-command-line -- ARGS
+
+ARGS are those of `kiai board': -w DIR for another folder than the
+current one, --init to make it a git repository."
+  (let ((args command-line-args-left)
+        kiai-cli--pos kiai-cli--flags)
+    (setq command-line-args-left nil)
+    (when (equal (car args) "--") (pop args))
+    (require 'kiai-cli)
+    (kiai-cli--parse args)
+    (let ((dir (kiai-cli--dir)))
+      (when (kiai-cli--flag "init")
+        (ignore-errors (kiai-project-root dir t)))
+      (kiai dir)
+      (delete-other-windows))))
+
 (defun kiai-refresh ()
   "Fetch the whole state from the kernel and redraw."
   (interactive)

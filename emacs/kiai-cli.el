@@ -57,7 +57,18 @@ USAGE
                                        the same, for one goal (kiAI opens its issue)
   kiai auto '#12,#15' [--wait]        the same, for those open issues and no other (I3: an issue
                                        of the project memory); the quotes keep # from your shell
-  kiai auto list | auto log ID | auto stop ID
+  kiai auto list | auto log [ID] | auto stop ID
+                                       how the runs go; what one did (the latest, without ID); stop one
+  kiai auto wait [ID...]              follow the runs at work, or those named, until they end
+  kiai issue \"TITLE\" [\"BODY\"]       file an issue where kiai auto reads them: on GitHub, or
+                                       without GitHub in the project memory
+  kiai issues                         the open issues, and which of them kiai auto leaves out
+  kiai board [-g]                     the board of the project, in this terminal: the tasks, the
+                                       agents, every command on a key (-g: in a window of its own)
+  kiai init                           find the project's test command, write it to .kiai/config.eld
+                                       and say which agents are ready
+  kiai completion zsh|bash            completion for your shell: eval \"$(kiai completion zsh)\"
+  kiai help [all|WORD]                the commands of every day; all of them; those of one WORD
   kiai stats [--json]                 what kiAI measured in this project: each agent's time and
                                        tokens by role, how the runs went, how often plan B was kept
   kiai sh [-t]                        the agent shell, in this terminal (MS-Windows needs -t): one
@@ -73,12 +84,14 @@ USAGE
   kiai version
   kiai serve [-w DIR] [--init]        run the kernel in the foreground
   kiai up [-w DIR] [--init] / kiai stop  start / stop the kernel in the background
-  kiai status                         tasks, agents, memory
+  kiai status                         tasks, agents, memory (also: kiai ls)
   kiai task \"PROMPT\" [--agent A] [--role R] [--title T] [--after ID,ID] [--draft]
   kiai plan \"GOAL\" [--template design-implement-review|research|lead]
   kiai compare \"PROMPT\" --agents claude,codex [--test \"CMD\"] [--title T]
   kiai send ID \"TEXT\" | start ID | cancel ID | rm ID
   kiai log ID | diff ID | adopt ID
+                                       an ID may be cut short where a task or a run is named
+                                       (tk for tkz3dm, when no other begins so); - is the latest
   kiai mem add KIND \"TITLE\" [\"BODY\"] | mem search \"Q\" | mem brief | mem list [KIND]
   kiai lesson \"TEXT\" [--all]          teach kiAI a lesson: the agents that work on this project are told it (--all: on all your projects)
   kiai lesson list | lesson drop ID
@@ -93,11 +106,115 @@ USAGE
                                        wait until task ID finishes (done, failed or
                                        stopped), is done, or waits for a human answer;
                                        exit 0 when reached, 1 if it ended otherwise, 2 on timeout
-  kiai watch                          stream kernel events
+  kiai watch [--json]                 stream kernel events (--json: one JSON object a line)
   kiai call METHOD [JSON]             raw kernel request
 
 The workspace is the git repository containing the current directory (or -w DIR).
 You need not use Emacs: this command runs kiAI, which is Emacs Lisp, in a batch Emacs.")
+
+;; The lines begin as those of `kiai-cli--help' do: `kiai help WORD' reads them.
+(defconst kiai-cli--help-short "kiai — hand your issues to AI agents; get back merged work that another AI checked
+
+EVERY DAY
+  kiai issue \"TITLE\" [\"BODY\"]      file an issue (kiai issues lists the open ones)
+  kiai auto                        take on every open issue: work, tests, a check by another AI, merge
+  kiai auto \"GOAL\"                 the same, for one goal; kiai auto '#12,#15' for those issues
+  kiai auto wait                   follow the runs until they end (also: auto list, auto log, auto stop ID)
+  kiai status                      the agents and the tasks (also: kiai ls)
+  kiai log ID | diff ID            what a task did; cut ID short (tk for tkz3dm), or - for the latest
+  kiai stats                       the time and the tokens of each agent, by role
+  kiai                             write the journal: what happened since last time
+
+WHERE
+  kiai board                       the board of the project, in this terminal (-g: in a window)
+  kiai sh                          the agent shell: one short line per action
+  kiai edit [PATH...]              open files in kiAI Emacs (-t: in this terminal)
+
+ONCE
+  kiai init                        find the project's tests and write .kiai/config.eld
+  kiai doctor                      check git, the agents and the editor
+  kiai completion zsh|bash         completion for your shell: eval \"$(kiai completion zsh)\"
+
+`kiai help all' lists every command, `kiai help WORD' those of one (kiai help auto).")
+
+(defconst kiai-cli-commands
+  '(("auto" "list" "log" "stop" "wait") ("issue") ("issues") ("status") ("ls") ("stats") ("board") ("sh")
+    ("init") ("journal" "list") ("task") ("plan") ("compare") ("send") ("start") ("cancel") ("rm")
+    ("log") ("diff") ("adopt") ("wait") ("watch") ("mem" "add" "search" "brief" "list")
+    ("lesson" "list" "drop") ("review" "list") ("brain") ("claims") ("claim") ("release")
+    ("ext" "list") ("edit") ("doctor") ("up") ("stop") ("serve") ("call")
+    ("completion" "zsh" "bash") ("help" "all") ("version"))
+  "The commands of `kiai', each with the second words it knows.")
+
+(defun kiai-cli--nearest (word)
+  "The commands of `kiai' that WORD was most likely meant to be, or nil.
+The one that begins with WORD when there is only one; else those a slip
+of the hand away, nearest first and two at most: up to two letters
+added, left out or changed, and fewer than half of the word."
+  (let* ((names (mapcar #'car kiai-cli-commands))
+         (begin (seq-filter (lambda (n) (string-prefix-p word n)) names)))
+    (if (and begin (null (cdr begin)) (> (length word) 0))
+        begin
+      (seq-take
+       (mapcar #'cdr
+               (sort (delq nil (mapcar (lambda (n)
+                                         (let ((d (string-distance word n)))
+                                           (and (<= d 2) (< (* 2 d) (max (length word) 2)) (cons d n))))
+                                       names))
+                     (lambda (a b) (< (car a) (car b)))))
+       2))))
+
+(defun kiai-cli--help-for (word)
+  "The lines of `kiai-cli--help' about the command WORD, or nil."
+  (let (out on)
+    (dolist (line (split-string kiai-cli--help "\n"))
+      (cond ((string-match-p (format "\\`  kiai %s\\(?: \\|\\'\\)" (regexp-quote word)) line)
+             (setq on t) (push line out))
+            ((and on (string-match-p "\\`      " line)) (push line out))
+            (t (setq on nil))))
+    (and out (string-join (nreverse out) "\n"))))
+
+(defun kiai-cli-completion (shell)
+  "The text that teaches SHELL, \"zsh\" or \"bash\", to complete `kiai'.
+It completes the commands, their second words, the agents after
+--agent and files after edit.  It asks kiAI nothing: pressing TAB
+starts no kernel."
+  (let ((names (mapconcat #'car kiai-cli-commands " "))
+        (subs (seq-filter #'cdr kiai-cli-commands))
+        (agents "claude codex gemini local"))
+    (pcase shell
+      ("zsh"
+       (concat "#compdef kiai\n# kiai completion zsh: eval \"$(kiai completion zsh)\" in ~/.zshrc, after compinit.\n"
+               "_kiai() {\n"
+               "  if [[ ${words[CURRENT-1]} == --agent ]]; then compadd -- " agents "; return; fi\n"
+               "  if (( CURRENT == 2 )); then compadd -- " names "; return; fi\n"
+               "  case ${words[2]} in\n"
+               (mapconcat (lambda (c)
+                            (format "    %s) (( CURRENT == 3 )) && compadd -- %s ;;\n" (car c)
+                                    (if (equal (car c) "help") (concat "all " names) (string-join (cdr c) " "))))
+                          subs "")
+               "    edit) _files ;;\n"
+               "  esac\n"
+               "}\n"
+               "compdef _kiai kiai\n"))
+      ("bash"
+       (concat "# kiai completion bash: eval \"$(kiai completion bash)\" in ~/.bashrc.\n"
+               "_kiai() {\n"
+               "  local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}\n"
+               "  COMPREPLY=()\n"
+               "  if [ \"$prev\" = --agent ]; then COMPREPLY=($(compgen -W \"" agents "\" -- \"$cur\")); return; fi\n"
+               "  if [ \"$COMP_CWORD\" -eq 1 ]; then COMPREPLY=($(compgen -W \"" names "\" -- \"$cur\")); return; fi\n"
+               "  case ${COMP_WORDS[1]} in\n"
+               (mapconcat (lambda (c)
+                            (format "    %s) [ \"$COMP_CWORD\" -eq 2 ] && COMPREPLY=($(compgen -W \"%s\" -- \"$cur\")) ;;\n"
+                                    (car c)
+                                    (if (equal (car c) "help") (concat "all " names) (string-join (cdr c) " "))))
+                          subs "")
+               "    edit) COMPREPLY=($(compgen -f -- \"$cur\")) ;;\n"
+               "  esac\n"
+               "}\n"
+               "complete -F _kiai kiai\n"))
+      (_ (kiai-cli--die "usage: kiai completion zsh|bash   (eval \"$(kiai completion zsh)\")")))))
 
 (defvar kiai-cli--pos nil "Positional arguments.")
 (defvar kiai-cli--flags nil "Alist of (NAME . VALUE).")
@@ -120,7 +237,7 @@ with: a text that begins with a hyphen is given that way."
                          ((and (string-prefix-p "-" a) (= (length a) 2)) (substring a 1)))))
         (cond ((null name) (push a kiai-cli--pos))
               ((string-empty-p name) (setq rest t))
-              ((or (member name '("init" "draft" "json" "h" "help" "t" "terminal" "version" "wait" "dry-run" "all"))
+              ((or (member name '("init" "draft" "json" "h" "help" "t" "terminal" "version" "wait" "dry-run" "all" "g" "gui"))
                    (null args))
                (push (cons name "1") kiai-cli--flags))
               (t (push (cons name (pop args)) kiai-cli--flags))))))
@@ -268,8 +385,14 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
   (let ((proc (kiai-cli--subscribe
                (cdr up)
                (lambda (m)
-                 (if (plist-get m :id)
-                     (kiai-cli--out "subscribed to %s" (car up))
+                 (cond
+                  ;; --json: each event as the kernel gave it, a line each.
+                  ((kiai-cli--flag "json")
+                   (kiai-cli--out "%s" (kiai-json-write
+                                        (if (plist-get m :id) (list :type "subscribed" :workspace (car up))
+                                          (plist-get m :params)))))
+                  ((plist-get m :id) (kiai-cli--out "subscribed to %s" (car up)))
+                  (t
                    (let ((ev (plist-get m :params)))
                      (pcase (plist-get ev :type)
                        ("entry"
@@ -279,7 +402,7 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
                                           (replace-regexp-in-string "\n" " " (kiai-cli--s e :text)) 140 nil nil "…"))))
                        ("task" (kiai-cli--out "[%s] status → %s" (plist-get (plist-get ev :task) :id)
                                               (plist-get (plist-get ev :task) :status)))
-                       (_ (kiai-cli--out "%s" (truncate-string-to-width (kiai-json-write ev) 200 nil nil "…"))))))))))
+                       (_ (kiai-cli--out "%s" (truncate-string-to-width (kiai-json-write ev) 200 nil nil "…")))))))))))
     ;; In the agent shell this ends with a quit, and Emacs goes on.
     (unwind-protect
         (while (process-live-p proc) (accept-process-output proc 1))
@@ -288,7 +411,10 @@ $KIAI_APP, the bundle this runs from, /Applications or ~/Applications."
 
 (defun kiai-cli--wait (up)
   "Like herdr's `agent wait': for scripts, and agents that need another's result."
-  (let* ((id (or (nth 1 kiai-cli--pos) (kiai-cli--die "usage: kiai wait ID [--until finished|done|blocked] [--timeout SECS]")))
+  (let* ((id (kiai-cli--task-id
+              (cdr up)
+              (or (nth 1 kiai-cli--pos)
+                  (kiai-cli--die "usage: kiai wait ID [--until finished|done|blocked] [--timeout SECS]"))))
          (until (or (kiai-cli--flag "until") "finished"))
          (timeout (and (kiai-cli--flag "timeout")
                        (let ((n (string-to-number (kiai-cli--flag "timeout"))))
@@ -436,10 +562,145 @@ memory (i3 is read as I3).  Anything else, a goal in words, is nil."
       (dolist (p parts) (cl-pushnew (upcase p) refs :test #'equal))
       (nreverse refs))))
 
+(defun kiai-cli-pick (given ids what)
+  "The one of IDS that GIVEN names; WHAT says what they are (\"task\").
+IDS are oldest first.  GIVEN is an id, the start of one when no other
+begins so, or - (or last) for the latest.  Anything else is an error
+that says what there is."
+  (cond ((string-empty-p given)
+         (kiai-cli--die "which %s?  Give its ID, the start of it, or - for the latest" what))
+        ((null ids) (kiai-cli--die "there is no %s yet" what))
+        ((member given '("-" "last")) (car (last ids)))
+        ((member given ids) given)
+        (t (let ((m (seq-filter (lambda (i) (string-prefix-p given i)) ids)))
+             (cond ((null m) (kiai-cli--die "no %s %s (there %s %s)" what given
+                                            (if (cdr ids) "are" "is") (string-join ids " ")))
+                   ((cdr m) (kiai-cli--die "%s begins %d %ss: %s" given (length m) what (string-join m " ")))
+                   (t (car m)))))))
+
+(defun kiai-cli--task-id (socket given)
+  "The id of the task GIVEN names, in the kernel at SOCKET."
+  (kiai-cli-pick given (mapcar (lambda (tk) (plist-get tk :id))
+                               (append (plist-get (kiai-rpc socket "state") :tasks) nil))
+                 "task"))
+
+(defun kiai-cli--run-id (socket given)
+  "The id of the autopilot run GIVEN names, in the kernel at SOCKET."
+  (kiai-cli-pick given (mapcar (lambda (r) (plist-get r :id)) (append (kiai-rpc socket "auto.list") nil))
+                 "run"))
+
+;;;; kiai init
+
+(defun kiai-cli-detect-test (root)
+  "The command that runs the tests of the project in ROOT, and why.
+A cons (COMMAND . REASON), from the files of ROOT, or nil when they do
+not say."
+  (let* ((file (lambda (name) (expand-file-name name root)))
+         (has (lambda (name) (file-exists-p (funcall file name))))
+         (text (lambda (name)
+                 (if (file-regular-p (funcall file name))
+                     (with-temp-buffer (insert-file-contents (funcall file name)) (buffer-string))
+                   "")))
+         (python (if (eq system-type 'windows-nt) "python" "python3"))
+         (make (seq-find has '("GNUmakefile" "makefile" "Makefile")))
+         (case-fold-search nil))
+    (cond
+     ((and make (string-match-p "^check:" (funcall text make)))
+      (cons "make check" (format "%s has a check target" make)))
+     ((and make (string-match-p "^test:" (funcall text make)))
+      (cons "make test" (format "%s has a test target" make)))
+     ((let ((pkg (funcall text "package.json")))
+        (and (string-match "\"test\"[ \t\n]*:[ \t\n]*\"\\(\\(?:[^\"\\\\]\\|\\\\.\\)*\\)\"" pkg)
+             (not (string-match-p "no test specified" (match-string 1 pkg)))))
+      (cons "npm test" "package.json has a test script"))
+     ((funcall has "Cargo.toml") (cons "cargo test" "Cargo.toml"))
+     ((funcall has "go.mod") (cons "go test ./..." "go.mod"))
+     ((or (funcall has "pytest.ini") (funcall has "conftest.py") (funcall has "tests/conftest.py")
+          (string-match-p "^\\[tool\\.pytest" (funcall text "pyproject.toml"))
+          (string-match-p "^\\[tool:pytest\\]" (funcall text "setup.cfg"))
+          (string-match-p "^\\[pytest\\]" (funcall text "tox.ini")))
+      (cons (concat python " -m pytest -q") "the project is set up for pytest"))
+     ((seq-some (lambda (dir)
+                  (and (file-directory-p (funcall file dir))
+                       (directory-files (funcall file dir) nil "\\`test.*\\.py\\'")))
+                '("tests" "test" "."))
+      (cons (concat python " -m unittest -q") "there are Python files named test*.py")))))
+
+(defun kiai-cli--set-test (file command)
+  "Write :test COMMAND into the settings FILE, which has no :test yet.
+The line of the template that shows :test, with ;; before it, becomes
+the setting; a file without that line gets it after its first (."
+  (with-temp-buffer
+    (insert-file-contents file)
+    (goto-char (point-min))
+    (cond ((re-search-forward "^ *;; *:test \"[^\"\n]*\".*$" nil t)
+           (replace-match (format " :test %S   ; the project's tests, found by `kiai init'" command) t t))
+          ((re-search-forward "^(" nil t)
+           (insert (format ":test %S   ; the project's tests, found by `kiai init'\n " command)))
+          (t (error "%s is not a plist: write (:test %S) in it" file command)))
+    (let ((coding-system-for-write 'utf-8-unix))
+      (write-region (point-min) (point-max) file nil 'silent))))
+
+(defun kiai-cli--init (up)
+  "Set the project UP up for `kiai auto': its tests, and who is ready."
+  (let* ((root (car up))
+         (file (expand-file-name ".kiai/config.eld" root))
+         (state (kiai-rpc (cdr up) "state"))
+         (have (and (file-exists-p file)
+                    (let ((v (condition-case nil
+                                 (with-temp-buffer (insert-file-contents file) (read (current-buffer)))
+                               (error nil))))
+                      (and (listp v) (plist-get v :test)))))
+         (found (and (not (and (stringp have) (not (string-empty-p have)))) (kiai-cli-detect-test root))))
+    (kiai-cli--out "%s" (abbreviate-file-name root))
+    (cond ((and (stringp have) (not (string-empty-p have)))
+           (kiai-cli--out "  tests    %s   (in .kiai/config.eld)" have))
+          (found
+           (unless (file-exists-p file)
+             (make-directory (file-name-directory file) t)
+             (let ((coding-system-for-write 'utf-8-unix)) (write-region "(\n )\n" nil file nil 'silent)))
+           (kiai-cli--set-test file (car found))
+           (kiai-rpc (cdr up) "config.reload")
+           (kiai-cli--out "  tests    %s   (%s; written to .kiai/config.eld)" (car found) (cdr found)))
+          (t (kiai-cli--out "  tests    not found: write :test \"COMMAND\" in .kiai/config.eld (kiAI runs it before a merge)")))
+    (kiai-cli--out "  agents   %s"
+                   (mapconcat (lambda (a)
+                                (format "%s %s" (plist-get a :name)
+                                        (if (eq (plist-get a :available) t) "ready" "unavailable")))
+                              (plist-get state :agents) ", "))
+    (kiai-cli--out "Next: kiai issue \"TITLE\", then kiai auto.  (`kiai doctor' says what an agent needs; `kiai help' lists the commands.)")))
+
+(defun kiai-cli--unknown (cmd)
+  "Say that `kiai' has no command CMD, with the one it was likely meant to be."
+  (let ((near (kiai-cli--nearest cmd)))
+    (kiai-cli--die "unknown command `%s'%s (`kiai help' lists the commands)" cmd
+                   (if near (format "; did you mean %s?" (mapconcat (lambda (n) (format "`%s'" n)) near " or ")) ""))))
+
 (defun kiai-cli--client (cmd)
   (let* ((up (kiai-cli--up))
-         (call (lambda (m &optional p) (kiai-rpc (cdr up) m p))))
+         (call (lambda (m &optional p) (kiai-rpc (cdr up) m p)))
+         (task (lambda (i) (kiai-cli--task-id (cdr up) (kiai-cli--arg i)))))
+    (when (equal cmd "ls") (setq cmd "status"))
     (pcase cmd
+      ("init" (kiai-cli--init up))
+      ("issue"
+       (when (string-empty-p (kiai-cli--arg 1))
+         (kiai-cli--die "usage: kiai issue \"TITLE\" [\"BODY\"]   (kiai issues lists the open ones)"))
+       (let ((r (funcall call "issue.add" (list :title (kiai-cli--arg 1) :body (kiai-cli--arg 2)))))
+         (kiai-cli--out "%s  %s%s" (plist-get r :ref) (plist-get r :title)
+                        (if (string-empty-p (kiai-cli--s r :url)) "" (concat "  " (plist-get r :url))))
+         ;; #12 needs quotes in a shell; I3 does not.
+         (kiai-cli--out "`kiai auto' takes on every open issue; `kiai auto %s' this one."
+                        (if (string-prefix-p "#" (plist-get r :ref)) (format "'%s'" (plist-get r :ref))
+                          (plist-get r :ref)))))
+      ("issues"
+       (let ((is (funcall call "issue.list")))
+         (if (= (length is) 0)
+             (kiai-cli--out "No open issue.  File one with: kiai issue \"TITLE\" [\"BODY\"]")
+           (seq-doseq (i is)
+             (kiai-cli--out "%-5s %s%s" (plist-get i :ref) (plist-get i :title)
+                            (if (string-empty-p (kiai-cli--s i :left_out)) ""
+                              (format "\n      left out by kiai auto: it %s" (plist-get i :left_out))))))))
       ("status" (kiai-cli--status (funcall call "state")))
       ("task"
        (let ((tk (funcall call "task.create"
@@ -458,17 +719,17 @@ memory (i3 is read as I3).  Anything else, a goal in words, is nil."
                                  (and (kiai-cli--flag "test") (list :test (kiai-cli--flag "test")))))))
          (kiai-cli--out "%s comparing %s → tasks %s" (plist-get c :id) (kiai-json-write (plist-get c :agents))
                         (kiai-json-write (plist-get c :tasks)))))
-      ("send" (funcall call "task.send" (list :id (kiai-cli--arg 1) :text (kiai-cli--arg 2))))
-      ("start" (funcall call "task.start" (list :id (kiai-cli--arg 1))))
-      ("cancel" (funcall call "task.cancel" (list :id (kiai-cli--arg 1))))
-      ("rm" (funcall call "task.delete" (list :id (kiai-cli--arg 1))))
-      ("adopt" (kiai-cli--out "%s" (kiai-cli--pretty (funcall call "task.adopt" (list :id (kiai-cli--arg 1))))))
+      ("send" (funcall call "task.send" (list :id (funcall task 1) :text (kiai-cli--arg 2))))
+      ("start" (funcall call "task.start" (list :id (funcall task 1))))
+      ("cancel" (funcall call "task.cancel" (list :id (funcall task 1))))
+      ("rm" (funcall call "task.delete" (list :id (funcall task 1))))
+      ("adopt" (kiai-cli--out "%s" (kiai-cli--pretty (funcall call "task.adopt" (list :id (funcall task 1))))))
       ("log"
-       (seq-doseq (e (funcall call "task.transcript" (list :id (kiai-cli--arg 1))))
+       (seq-doseq (e (funcall call "task.transcript" (list :id (funcall task 1))))
          (let ((status (kiai-cli--s e :status)))
            (kiai-cli--out "── %s%s\n%s\n" (kiai-cli--s e :kind) (if (string-empty-p status) "" (format " [%s]" status))
                           (kiai-cli--s e :text)))))
-      ("diff" (kiai-cli--out "%s" (kiai-cli--s (funcall call "task.diff" (list :id (kiai-cli--arg 1))) :diff)))
+      ("diff" (kiai-cli--out "%s" (kiai-cli--s (funcall call "task.diff" (list :id (funcall task 1))) :diff)))
       ("mem"
        (let ((line (lambda (r) (kiai-cli--out "[%s] (%s, %s) %s" (plist-get r :id) (plist-get r :kind)
                                               (plist-get r :status) (plist-get r :title)))))
@@ -491,11 +752,23 @@ memory (i3 is read as I3).  Anything else, a goal in words, is nil."
                                (plist-get r :step) (plist-get r :round) (plist-get r :issue) (plist-get r :title)
                                (if (string-empty-p (plist-get r :pr)) "" (concat "  " (plist-get r :pr))))))))
          ("log"
-          (let ((r (seq-find (lambda (r) (equal (plist-get r :id) (kiai-cli--arg 2))) (funcall call "auto.list"))))
-            (unless r (kiai-cli--die "no run %s" (kiai-cli--arg 2)))
+          ;; Without an id, the latest run.
+          (let* ((id (kiai-cli--run-id (cdr up) (if (string-empty-p (kiai-cli--arg 2)) "-" (kiai-cli--arg 2))))
+                 (r (seq-find (lambda (r) (equal (plist-get r :id) id)) (funcall call "auto.list"))))
+            (kiai-cli--out "%s  %s  %s  %s" id (plist-get r :status) (plist-get r :issue) (plist-get r :title))
             (seq-doseq (e (plist-get r :log))
               (kiai-cli--out "%s  %s" (substring (plist-get e :ts) 11 19) (plist-get e :text)))))
-         ("stop" (funcall call "auto.stop" (list :id (kiai-cli--arg 2))))
+         ("stop" (funcall call "auto.stop" (list :id (kiai-cli--run-id (cdr up) (kiai-cli--arg 2)))))
+         ("wait"
+          ;; The runs named, or those at work now.
+          (let ((ids (if (cddr kiai-cli--pos)
+                         (mapcar (lambda (g) (kiai-cli--run-id (cdr up) g)) (cddr kiai-cli--pos))
+                       (mapcar (lambda (r) (plist-get r :id))
+                               (seq-filter (lambda (r) (member (plist-get r :status) '("running" "queued")))
+                                           (append (funcall call "auto.list") nil))))))
+            (if ids
+                (kiai-cli--wait-runs up ids)
+              (kiai-cli--out "No run is at work.  (`kiai auto list' shows them all.)"))))
          (goal
           (let* ((opts (list :agent (or (kiai-cli--flag "agent") "") :merge (or (kiai-cli--flag "merge") "")
                              :rounds (and (kiai-cli--flag "rounds") (string-to-number (kiai-cli--flag "rounds")))))
@@ -515,7 +788,7 @@ memory (i3 is read as I3).  Anything else, a goal in words, is nil."
                                (plist-get r :title)))
               (if (kiai-cli--flag "wait")
                   (kiai-cli--wait-runs up (mapcar (lambda (r) (plist-get r :id)) runs))
-                (kiai-cli--out "`kiai auto list' shows how they go, `kiai auto log ID' what one did.")))))))
+                (kiai-cli--out "`kiai auto wait' follows them until they end; `kiai auto list' shows how they go, `kiai auto log' what the latest did.")))))))
       ("stats"
        (let ((s (funcall call "stats")))
          (if (kiai-cli--flag "json")
@@ -564,7 +837,7 @@ memory (i3 is read as I3).  Anything else, a goal in words, is nil."
       ("call" (kiai-cli--out "%s" (kiai-cli--call (cdr up) (kiai-cli--arg 1) (kiai-cli--arg 2))))
       ("watch" (kiai-cli--watch up))
       ("wait" (kiai-cli--wait up))
-      (_ (kiai-cli--die "unknown command `%s' (see `kiai help')" cmd)))))
+      (_ (kiai-cli--unknown cmd)))))
 
 (defun kiai-cli--sh ()
   "Run lines of the agent shell: the one after -c, or the standard input's.
@@ -602,13 +875,42 @@ input is a terminal."
                            (funcall run line))))))
     (kiai-cli--exit (if failed 1 0))))
 
+(defun kiai-cli--board ()
+  "Open the board of the project in a window of its own: `kiai board -g'.
+In a terminal the launcher (bin/kiai) opens it there instead, with
+`kiai-board-command-line': a batch Emacs cannot tell whether its
+output is a terminal."
+  (unless (or (kiai-cli--flag "g") (kiai-cli--flag "gui"))
+    (kiai-cli--die "`kiai board' opens the board in a terminal, and this is not one (kiai board -g: in a window)"))
+  (let* ((root (condition-case nil
+                   (kiai-project-root (kiai-cli--dir) (kiai-cli--flag "init"))
+                 (kiai-not-a-repository
+                  (kiai-cli--die "%s is not a git repository (pass --init to create one)" (kiai-cli--dir)))))
+         (app (and (eq system-type 'darwin) (kiai-cli--app)))
+         (emacs (if app (expand-file-name "Contents/MacOS/Emacs" app) (kiai-emacs-program)))
+         (init (if app (expand-file-name "Contents/Resources/kiai" app) (directory-file-name kiai-lisp-directory))))
+    ;; With 0 for its output, call-process leaves it running on its own.
+    (call-process emacs nil 0 nil (concat "--init-directory=" init)
+                  "--eval" (format "(kiai %S)" root))
+    (kiai-cli--out "The board of %s opens in a window." (abbreviate-file-name root))))
+
 (defun kiai-cli--run (cmd)
   "Run the command CMD, with the arguments `kiai-cli--parse' has set."
   (cond
    ((or (kiai-cli--flag "version") (equal cmd "version")) (kiai-cli--out "kiai %s" kiai-version))
-   ((or (equal cmd "help") (kiai-cli--flag "h") (kiai-cli--flag "help")
-        (and (equal cmd "") (not (kiai-git-toplevel (kiai-cli--dir)))))
-    (kiai-cli--out "%s" kiai-cli--help))
+   ((equal cmd "help")
+    (pcase (kiai-cli--arg 1)
+      ("" (kiai-cli--out "%s" kiai-cli--help-short))
+      ("all" (kiai-cli--out "%s" kiai-cli--help))
+      (word (kiai-cli--out "%s" (or (kiai-cli--help-for word) (kiai-cli--unknown word))))))
+   ((or (kiai-cli--flag "h") (kiai-cli--flag "help"))
+    (kiai-cli--out "%s" (or (and (not (string-empty-p cmd)) (kiai-cli--help-for cmd)) kiai-cli--help-short)))
+   ((and (equal cmd "") (not (kiai-git-toplevel (kiai-cli--dir))))
+    (kiai-cli--out "%s" kiai-cli--help-short))
+   ((equal cmd "completion") (kiai-cli--print (kiai-cli-completion (kiai-cli--arg 1))))
+   ((equal cmd "board") (kiai-cli--board))
+   ;; Before a kernel is started for it.
+   ((not (assoc cmd kiai-cli-commands)) (kiai-cli--unknown cmd))
    ((equal cmd "")
     (kiai-cli--out "kiai: writing the journal of %s (`kiai help' lists the commands)"
                    (abbreviate-file-name (kiai-git-toplevel (kiai-cli--dir))))

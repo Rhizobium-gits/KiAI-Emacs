@@ -31,6 +31,9 @@
 <h3>何が映っているか</h3>
 <ol><li><strong>プロジェクト。</strong> 試験 3 つが通り、issue が 2 件開いています。</li><li><strong><code>kiai auto --wait</code>。</strong> Codex が 2 件を同時に作業します。kiAI が試験を走らせ、このコンピュータのモデルが確かめて判定します。2 件目の issue は、コマンドから 6 分 19 秒でマージされます。</li><li><strong>人が見なくてよかった失敗。</strong> 先にマージされた分と合わせると、1 件目の試験が落ちます。kiAI が直させ、1 回の直しで試験が通り、確認にもう一度通って、コマンドから 19 分 5 秒でマージされます。同時に、このコンピュータのモデルが写しを直しました（プラン B）が、こちらは採られませんでした。</li><li><strong><code>kiai auto log a1</code>。</strong> その実行の全部の段を、時刻つきで。</li><li><strong>結果。</strong> main に新しいコミットが 2 つ、試験は 11 個が通ります。</li><li><strong><code>kiai stats</code>。</strong> エージェントと役割ごとの時間とトークン。確認と判定は、このコンピュータの中で動きました。</li><li><strong><code>kiai sh</code>。</strong> エージェント用のシェル。<code>+文</code> で教訓を教え、<code>@claude 文</code> でタスクを始め、<code>ls</code> でタスクを一覧します。</li></ol>
 <p class="note">この実行は、小さな issue 2 件に 19 分かかり、直しが 1 回ありました。録画の直前に同じ 2 件を通したときは 5 分で、直しはありませんでした。録画に使ったファイルは <a href="https://github.com/Rhizobium-gits/KiAI-Emacs/tree/main/scripts/demo">scripts/demo</a> にあります。</p>
+<h3 id="terminal">端末の中でも、エディタとしても</h3>
+<p>kiAI Emacs は端末の中でも、専用の窓でも動きます。どちらも同じ Emacs で、キーも同じです。<code>kiai board</code> は打った端末の中にボードを開き（下の図）、<code>kiai sh</code> はエージェントシェルを、<code>kiai edit -t</code> はファイルを開きます。アプリ、<code>kiai board -g</code>、<code>kiai edit</code> は窓を開きます。</p>
+<img class="term" src="../board-terminal.png" width="1300" height="764" loading="lazy" alt="端末の中の kiai board：エージェント・役・記憶とタスク 2 件。上の行にキーが出ている">
 </div></div>
 <div class="features" id="what-is-new"><div class="container">
 <h2>kiAI の強み</h2>
@@ -48,15 +51,20 @@
 <section id="kiai-コマンド">
 <h2>kiai コマンド</h2>
 <p>kiAI を使うのに Emacs を開く必要はありません。<code>kiai</code> コマンドが、どの端末でも、どの git リポジトリでも kiAI を動かします。そのあいだ kiAI Emacs が、窓なしで裏で動きます。PATH の通った場所に置き（<a href="https://github.com/Rhizobium-gits/KiAI-Emacs#入れ方macos">入れ方</a>）、リポジトリの中で：</p>
-<pre><code>kiai auto            # 開いている issue を全部、:parallel（4）件ずつ片づける
+<pre><code>kiai init            # 最初に 1 回：試験のコマンドを見つけ、使えるエージェントを答える
+kiai issue &quot;題&quot;      # issue を立てる（kiai issues で開いているものを一覧）
+kiai auto            # 開いている issue を全部、:parallel（4）件ずつ片づける
 kiai auto &quot;目標&quot;     # 目標 1 つで同じことをする（issue は kiAI が開く）
 kiai auto '#12,#15'  # 名前を挙げた issue だけで同じことをする
+kiai auto wait       # 実行が終わるまで追う
 kiai                 # 記録を書く：前回から何が起きたか
-kiai auto list       # 進み具合。kiai auto log ID で 1 件の経過
+kiai auto list       # 進み具合。kiai auto log で最新の 1 件の経過
+kiai board           # ボードをこの端末で開く（-g: 窓で開く）
 kiai sh              # エージェントシェル：1 行に 1 つの操作</code></pre>
+<p>kiAI Emacs は端末の中でも、エディタとしても動きます。どちらも同じ Emacs です。端末の中では <code>kiai board</code>（ボード：タスク・エージェント・キー 1 つで全部のコマンド）、<code>kiai sh</code>（エージェントシェル）、<code>kiai edit -t</code>（ファイル）。エディタとして専用の窓で使うなら、アプリ、<code>kiai board -g</code>、<code>kiai edit</code>。<code>kiai help</code> は毎日使うコマンド、<code>kiai help all</code> は全部、<code>kiai help auto</code> はその 1 語のコマンドを表示します。打ち間違えたコマンドには、いちばん近いものを答えます。タスクや実行の ID は途中まででよく（ほかに同じ始まりがなければ <code>tkz3dm</code> を <code>tk</code>）、<code>-</code> は最新です。<code>eval &quot;$(kiai completion zsh)&quot;</code>（<code>bash</code> も）でコマンドを補完できます。</p>
 <p>issue 1 件ごとに、人が見ていなくても次のように進みます。</p>
 <table><thead><tr><th>段</th><th>担当</th><th>すること</th></tr></thead><tbody><tr><td>作業</td><td>エージェント（<code>--agent</code> か <code>:roles</code>）</td><td>自分専用の git worktree でコードを直す</td></tr><tr><td>試験</td><td>kiAI</td><td>プロジェクトの試験（<code>:test</code>）を走らせ、落ちた作業はすぐ返す</td></tr><tr><td>確認</td><td>既定はこのコンピュータのモデル（作業したエージェント自身にはさせない）</td><td>変更を読み、必要なものを走らせる。マージを止めるべき問題だけで差し戻し、小さな点は「あとで」の issue にする</td></tr><tr><td>判定</td><td>既定はこのコンピュータのモデル</td><td>issue と変更を読み、マージしてよいかを答える</td></tr><tr><td>マージ</td><td>kiAI</td><td>Conventional Commit 1 つと、確認と判定を載せたプルリクエストを作り、squash でマージする</td></tr><tr><td>記録</td><td>このコンピュータのモデル</td><td>ひとまとまりが終わったら、マージしたもの・人待ちのもの・エージェントごとのトークンを、issue「kiAI journal」に書く</td></tr></tbody></table>
-<p><code>question</code>・<code>wontfix</code>・<code>blocked</code> などのラベル（<code>:skip-labels</code>）が付いた issue と、すでに実行が取りかかった issue は除きます。GitHub がなければ、issue はプロジェクトの記憶のもの（<code>kiai mem add issue &quot;題&quot; &quot;本文&quot;</code>）で、マージは手元の squash、記録は記憶のノートです。<code>kiai auto --wait</code> は全部の実行が終わるまで待ちます（スクリプト向け）。</p>
+<p><code>question</code>・<code>wontfix</code>・<code>blocked</code> などのラベル（<code>:skip-labels</code>）が付いた issue と、すでに実行が取りかかった issue は除きます。GitHub がなければ、issue はプロジェクトの記憶のもの（<code>kiai issue &quot;題&quot; &quot;本文&quot;</code>）で、マージは手元の squash、記録は記憶のノートです。<code>kiai auto --wait</code> は全部の実行が終わるまで待ちます（スクリプト向け）。</p>
 </section>
 <p class="more"><a href="../ja/works.html">それを支えるものを、ひとつずつ</a> · <a href="../ja/measured.html">すべての数字と、測り方</a></p>
 </div></div>

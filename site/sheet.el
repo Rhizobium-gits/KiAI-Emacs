@@ -525,8 +525,9 @@ Read from the template that `kiai up' writes, so the two cannot differ."
                (:cli "kiai"
                      :doc ("Write the journal: what was merged, what waits for you, the tokens each agent used. The model on this computer writes it, on the issue \"kiAI journal\", or in the memory."
                            . "記録を書きます：マージしたもの・あなた待ちのもの・エージェントごとのトークン。このコンピュータのモデルが書き、issue「kiAI journal」か記憶に残します。"))
-               (:cli "kiai auto list | auto log ID | auto stop ID"
-                     :doc ("List the runs, read one, or stop it." . "自動運転を一覧する・記録を読む・止める。"))))
+               (:cli "kiai auto list | log [ID] | wait | stop ID"
+                     :doc ("List the runs, read one, follow them, or stop one."
+                           . "自動運転を一覧する・記録を読む・終わるまで追う・止める。"))))
       (:title ("Choose the agents" . "エージェントを選ぶ")
        :items ((:pic roles :set "(:roles (:implementer \"codex\" :reviewer \"claude\"))"
                      :doc ("Who takes each role in plans; the autopilot prefers the implementer. Who checks is :verify. Claude, Codex, Gemini, the local model, or any agent that speaks ACP."

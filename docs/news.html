@@ -208,6 +208,52 @@ sends the old address on.  [#69]
 ** Command line
 
 +++
+*** kiAI Emacs runs in a terminal as well as in a window: 'kiai board'.
+'kiai board' opens the board of the project in the terminal it is
+typed in: the tasks, the agents, and every command on a key, as in
+the app.  'kiai board -g' opens it in a window of its own.  With 'kiai
+sh' (the agent shell) and 'kiai edit -t' (a file), everything kiAI
+Emacs shows in a window it also shows in a terminal.
+
++++
+*** 'kiai issue &quot;TITLE&quot; [&quot;BODY&quot;]' files an issue; 'kiai issues' lists them.
+The issue goes where 'kiai auto' reads them: on GitHub when the
+project uses it, and in the project memory when not.  'kiai issues'
+lists the open ones and says which of them 'kiai auto' leaves out.
+
++++
+*** 'kiai auto wait [ID...]' follows the runs until they end.
+'kiai auto log' without an ID shows the latest run.
+
++++
+*** An ID may be cut short where a task or a run is named.
+'tk' stands for 'tkz3dm' when no other ID begins so, and '-' (or
+'last') is the latest.  An ID that fits several, or none, is an error
+that lists what there is.
+
++++
+*** 'kiai help' shows the commands of every day.
+'kiai help all' shows all of them and 'kiai help WORD' those of one
+word.  A command kiAI does not know is refused before a kernel starts,
+with the nearest commands named.  'kiai ls' is 'kiai status'.
+
++++
+*** 'kiai init' finds the test command of the project.
+It reads the Makefile, package.json, Cargo.toml, go.mod and the Python
+set-up, writes ':test' to '.kiai/config.eld' when none is set, and
+says which agents are ready.
+
++++
+*** 'kiai completion zsh|bash' writes completion for your shell.
+Use it as 'eval &quot;$(kiai completion zsh)&quot;'.
+
++++
+*** 'kiai watch --json' writes one JSON object a line.
+The first line names the workspace; each one after it is an event of
+the kernel.  Other programs, such as the extension for VS Code, read
+it.
+
++++
 *** 'kiai', with nothing after it, writes the journal of the project.
 kiAI gathers what happened since the last entry: the autopilot runs and
 how they ended, the rounds of fixes they took, their pull requests, the
