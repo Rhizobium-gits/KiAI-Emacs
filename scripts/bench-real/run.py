@@ -39,6 +39,8 @@ project's own tests (as they were at the base) for what broke.
   run.py vscode OUT    the VS Code side, in OUT/vscode
   run.py solo OUT      Claude Code alone, asked once, in OUT/solo
   run.py kiai OUT      the kiAI side, in OUT/kiai
+  run.py kiai-start OUT    the same in two steps: start it and return
+  run.py kiai-collect OUT  gather its result (status 3 while it works)
   run.py score REPO    the hidden tests on the checkout REPO
   run.py report OUT    the results of both sides, as JSON
 
@@ -205,14 +207,24 @@ def effort():
     return "\n :effort (" + " ".join(f':{r.strip()} "{l.strip()}"' for r, l in pairs) + ")"
 
 
-def kiai(out):
+def _kiai_env(out):
+    """The repository, the kiAI home and the function that runs `kiai' there."""
+    use_venv(out)
+    repo = os.path.join(out, "kiai")
+    home = os.path.join(out, "kiai-home")
+    env = dict(os.environ, KIAI_HOME=home, CLAUDE_CODE_EXECUTABLE=bb.claude_bin(), ANTHROPIC_MODEL=bb.MODEL)
+    kiai_bin = os.environ.get("KIAI", os.path.join(HERE, "..", "..", "bin", "kiai"))
+
+    def k(*args, check=True):
+        return bb.sh([kiai_bin, *args], repo, check=check, env=env, timeout=600)
+    return repo, home, k
+
+
+def kiai_start(out):
+    """Set the kiAI side up, file the issues and run `kiai auto' once.
+    The kernel then works on its own: `kiai-collect' gathers the result."""
     use_venv(out)
     repo = bb.clone(out, "kiai")
-    log = bb.Log(os.path.join(out, "kiai.json"))
-    log.data["claude"] = bb.sh([bb.claude_bin(), "--version"], "/").stdout.strip()
-    log.data["model"] = bb.MODEL
-    log.data["agents"] = bb.KIAI_AGENTS
-    log.data["effort"] = os.environ.get("BENCH_KIAI_EFFORT", "")
     home = os.path.join(out, "kiai-home")
     os.makedirs(home, exist_ok=True)
     for d in ("adapters", "models"):
@@ -230,55 +242,58 @@ def kiai(out):
 """)
     with open(os.path.join(repo, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
         f.write(".kiai/\n")
-    env = dict(os.environ, KIAI_HOME=home, CLAUDE_CODE_EXECUTABLE=bb.claude_bin(), ANTHROPIC_MODEL=bb.MODEL)
-    kiai_bin = os.environ.get("KIAI", os.path.join(HERE, "..", "..", "bin", "kiai"))
-
-    def k(*args, check=True):
-        return bb.sh([kiai_bin, *args], repo, check=check, env=env, timeout=600)
-
-    def groups():
-        rows = bb.process_table()
-        kernel = {pid for pid, _, cmd in rows if "kiai-kernel-serve" in cmd and repo in cmd}
-        server = set()
-        pidf = os.path.join(home, "run", "llama-server.pid")
-        if os.path.exists(pidf):
-            try:
-                server = {int(open(pidf).read().strip())}
-            except ValueError:
-                pass
-        return {"kernel_and_agents": kernel, "local_model": server}
-
-    sampler = bb.Sampler(log, groups)
-    sampler.start()
+    _, _, k = _kiai_env(out)
+    k("up")
     # The issues, as a person files them: into the project memory (there
-    # is no GitHub here).  Filing them is not counted as an action: the
-    # other side gets them filed too.
-    names = {}
+    # is no GitHub here), in the order of ISSUES: I1 is the first.
     for path in ISSUES:
         text = bb.issue_text(path)
         title = text.splitlines()[0].lstrip("# ").strip()
         body = text.split("\n", 1)[1].strip() if "\n" in text else ""
-        rec = json.loads(k("call", "memory.add", json.dumps(
-            {"kind": "issue", "title": title, "body": f"{body}\n\n{NO_LOOKUP}"})).stdout)
-        names[rec["id"]] = bb.issue_name(path)
-    log.action("all", "kiai auto --agent claude")
+        k("call", "memory.add", json.dumps({"kind": "issue", "title": title, "body": f"{body}\n\n{NO_LOOKUP}"}))
     started = json.loads(k("call", "auto.issues", json.dumps({"agent": "claude"})).stdout)
-    runs = {r["id"]: names.get(r["issue"], r["issue"]) for r in started}
-    for r in started:
-        log.event(runs[r["id"]], "run started", run=r["id"], ref=r["issue"])
-    deadline = time.time() + 3 * 3600
-    seen = {}
+    with open(os.path.join(out, "kiai-start.json"), "w", encoding="utf-8") as f:
+        json.dump({"t0": time.time(), "runs": [r["id"] for r in started]}, f)
+    print(json.dumps({"started": [r["id"] for r in started]}))
+
+
+def _ts(text):
+    """Seconds since the epoch of a time of kiAI (2026-12-27T20:49:10+09:00)."""
+    import datetime
+    return datetime.datetime.fromisoformat(text).timestamp()
+
+
+def kiai_collect(out, wait=False):
+    """Gather what the kiAI side did, once its runs have ended, into
+    OUT/kiai.json; exit with status 3 while a run is still at work.
+
+    The times are the kernel's own: each run's log has the time of every
+    step, so nothing depends on this program having watched."""
+    repo, home, k = _kiai_env(out)
+    log = bb.Log(os.path.join(out, "kiai.json"))
+    log.data["claude"] = bb.sh([bb.claude_bin(), "--version"], "/").stdout.strip()
+    log.data["model"] = bb.MODEL
+    log.data["agents"] = bb.KIAI_AGENTS
+    log.data["effort"] = os.environ.get("BENCH_KIAI_EFFORT", "")
+    names = {f"I{i + 1}": bb.issue_name(p) for i, p in enumerate(ISSUES)}
     while True:
-        state = [r for r in json.loads(k("call", "auto.list").stdout) if r["id"] in runs]
-        for r in state:
-            key = (r["id"], r["status"], r.get("step"), r.get("round"))
-            if seen.get(r["id"]) != key:
-                seen[r["id"]] = key
-                log.event(runs[r["id"]], f"run {r['status']} at {r.get('step')}, round {r.get('round')}")
-        if all(r["status"] not in ("running", "queued") for r in state) or time.time() > deadline:
+        state = [r for r in json.loads(k("call", "auto.list").stdout) if r["issue"] in names]
+        t0 = min(_ts(r["log"][0]["ts"]) for r in state)
+        busy = [r["id"] for r in state if r["status"] in ("running", "queued")]
+        if not busy or time.time() - t0 > 3 * 3600:
             break
-        log.save()
+        if not wait:
+            print(json.dumps({"at_work": busy, "minutes": round((time.time() - t0) / 60, 1)}))
+            sys.exit(3)
         time.sleep(15)
+    log.t0 = t0
+    log.data["actions"].append({"t": 0.0, "issue": "all", "what": "kiai auto --agent claude"})
+    runs = {r["id"]: names[r["issue"]] for r in state}
+    for r in state:
+        for e in r.get("log", []):
+            if e["text"].startswith("Merged into"):
+                log.data["events"].append({"t": round(_ts(e["ts"]) - t0, 1), "issue": runs[r["id"]],
+                                           "what": "run done at done, round %s" % r.get("round")})
     log.data["runs"] = state
     merged = {}
     for r in state:
@@ -302,6 +317,7 @@ def kiai(out):
             continue
         merged[name] = bb.merge(log, repo, name, None, branch=task["branch"])
     # The journal of the batch, which the model on this computer writes.
+    js = []
     for _ in range(40):
         js = json.loads(k("call", "journal.list").stdout)
         if js and js[-1]["status"] != "writing":
@@ -314,13 +330,18 @@ def kiai(out):
     log.data["tasks"] = [{key: t.get(key) for key in ("id", "agent", "role", "status", "tokens", "usage",
                                                        "elapsed", "check", "title", "created", "finished", "group")}
                          for t in tasks]
-    sampler.stop.set()
-    sampler.join()
-    log.data["seconds"] = log.now()
+    # Until the last run ended, by the kernel's clock.
+    ends = [_ts(r["log"][-1]["ts"]) for r in state if r.get("log")]
+    log.data["seconds"] = round(max(ends) - t0, 1) if ends else 0
     log.data["merged"] = merged
     log.save()
     k("stop", check=False)
     print(json.dumps({"seconds": log.data["seconds"], "merged": merged}))
+
+
+def kiai(out):
+    kiai_start(out)
+    kiai_collect(out, wait=True)
 
 
 # The hidden tests
@@ -419,10 +440,10 @@ def report(out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("setup", "vscode", "solo", "kiai", "score", "report"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("setup", "vscode", "solo", "kiai", "kiai-start", "kiai-collect", "score", "report"):
         sys.exit(__doc__)
     cmd, arg = sys.argv[1], os.path.abspath(sys.argv[2])
     if cmd == "score":
         print(json.dumps(score(arg, os.path.join(os.path.dirname(arg), "venv")), indent=1))
     else:
-        globals()[cmd](arg)
+        globals()[cmd.replace("-", "_")](arg)
