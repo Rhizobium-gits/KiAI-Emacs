@@ -71,3 +71,22 @@ jobs:
           for d in "$RUNNER_TEMP" "${TMPDIR:-/tmp}" "${TEMP:-/tmp}" /tmp; do
             [ -d "$d" ] && find "$d" -maxdepth 4 -path '*kiai-*home*/logs/*' -type f 2>/dev/null
           done | sort -u | while read -r f; do echo "== $f"; tail -n 60 "$f"; done
+
+  # The Visual Studio Code extension: compiled, and its tests with node.
+  vscode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Dependencies
+        run: npm ci
+      - name: Compile
+        run: npm run compile
+      - name: Tests
+        run: npm test

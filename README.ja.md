@@ -46,6 +46,16 @@ issue 1 件ごとに、人が見ていなくても次のように進みます。
 
 `question`・`wontfix`・`blocked` などのラベル（`:skip-labels`）が付いた issue と、すでに実行が取りかかった issue は除きます。GitHub がなければ、issue はプロジェクトの記憶のもの（`kiai issue "題" "本文"`）で、マージは手元の squash、記録は記憶のノートです。`kiai auto --wait` は全部の実行が終わるまで待ちます（スクリプト向け）。
 
+### Visual Studio Code から
+
+`vscode/` に、プロジェクトの実行・タスク・未解決の issue・エージェントを Visual Studio Code に表示し、上のコマンドをそこから実行する拡張機能があります。`kiai` コマンドの画面なので、`kiai` が `PATH` にある必要があります（macOS では kiAI Emacs.app の中のものも探します）。Marketplace にはありません。パッケージを作って入れます。
+
+```sh
+cd vscode && npm ci && npx @vscode/vsce package && code --install-extension kiai-*.vsix
+```
+
+node で `kiai` コマンドを相手に試験してあり、Visual Studio Code の中ではまだ試していません。詳しくは [vscode/README.ja.md](vscode/README.ja.md)。
+
 ### エージェントシェル
 
 `kiai sh` は、1 行に 1 つの操作を書いてエージェントを動かすシェルです。書く行は、端末でも Emacs（`M-x kiai-shell`、`C-c k S`）でも同じです。

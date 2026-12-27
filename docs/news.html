@@ -388,6 +388,20 @@ It used to print both as {}, and sent a false in its own parameters as
 :false and :null.  [#70]
 
 
+** Other editors
+
++++
+*** An extension for Visual Studio Code is in 'vscode/'.
+It shows the runs of the autopilot, the tasks, the open issues and the
+agents of a project in four views, and has commands for 'kiai auto',
+tasks, issues, lessons, the stats, the journal, the agent shell and
+the board; a request for a permission is a notification with the
+agent's answers.  It is a front end to the 'kiai' command ('kiai call'
+and 'kiai watch --json'), and starts no kernel until its view is
+opened.  It is not on the Marketplace: 'npx @vscode/vsce package' in
+'vscode/' builds it.  It has been tested with node against the 'kiai'
+command, and not yet inside Visual Studio Code.
+
 ** Kernel
 
 ---
