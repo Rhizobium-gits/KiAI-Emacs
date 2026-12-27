@@ -19,6 +19,8 @@
 # Emacs in this terminal.  `kiai sh', typed in a terminal, opens the
 # agent shell in kiAI Emacs there.
 #
+# `kiai board', typed in a terminal, opens the board there.
+#
 #   KIAI_EMACS=/path/to/emacs     the Emacs to use (default: the one in
 #                                 kiAI Emacs.app, or /Applications/Emacs.app)
 self=$0
@@ -78,6 +80,20 @@ if [ "$1" = sh ]; then
   if [ -n "$tui" ]; then
     shift
     exec "$emacs" -nw --init-directory="$lisp" -f kiai-shell-command-line -- "$@"
+  fi
+fi
+# `kiai board' in a terminal is the board of the project in kiAI Emacs,
+# in that terminal: M-x kiai.  With -g it is a window of its own, which
+# the batch Emacs below opens.
+if [ "$1" = board ]; then
+  tui=
+  if [ -t 0 ] && [ -t 1 ]; then tui=1; fi
+  case " $* " in
+    *" -g "*|*" --gui "*|*" -h "*|*" --help "*) tui= ;;
+  esac
+  if [ -n "$tui" ]; then
+    shift
+    exec "$emacs" -nw --init-directory="$lisp" -f kiai-board-command-line -- "$@"
   fi
 fi
 # The kernel must survive clients that hang up while it writes to them.

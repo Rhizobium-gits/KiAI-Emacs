@@ -83,8 +83,8 @@ They come back with \\<comint-mode-map>\\[comint-previous-input] in the next she
 
 (defconst kiai-shell-commands
   '("status" "task" "plan" "compare" "send" "start" "cancel" "rm" "adopt" "log" "diff"
-    "mem" "lesson" "auto" "stats" "journal" "review" "brain" "claims" "claim" "release" "ext" "call"
-    "watch" "wait" "up" "stop" "edit" "doctor" "version")
+    "mem" "lesson" "auto" "issue" "issues" "init" "stats" "journal" "review" "brain" "claims" "claim"
+    "release" "ext" "call" "watch" "wait" "up" "stop" "edit" "doctor" "version")
   "The `kiai' commands a line of the agent shell may begin with.
 All of them but `serve', which runs the kernel in the foreground, and
 `sh' itself.  The shell has words of its own besides: help, ls, exit
@@ -204,11 +204,11 @@ ARGS are positional arguments, the command first.  Nil for a command
 that takes no text."
   (pcase args
     (`(,(or "task" "plan" "compare" "claim" "brain") . ,_) 1)
-    (`("send" . ,_) 2)
+    (`(,(or "send" "issue") . ,_) 2)
     (`("mem" "search" . ,_) 2)
     (`("mem" "add" . ,_) 4)
     (`("lesson" . ,_) 2)
-    (`("auto" ,(or "list" "log" "stop") . ,_) nil)
+    (`("auto" ,(or "list" "log" "stop" "wait") . ,_) nil)
     (`("auto" . ,goal) (if (kiai-cli--issue-refs (string-join goal ",")) nil 1))))
 
 (defun kiai-shell--checked (argv)

@@ -2266,6 +2266,9 @@ stands.  Codex takes it as `model_reasoning_effort'."
             :rounds (plist-get p :rounds)
             (and (plist-get p :only) (list :only (kiai-kernel--strings (plist-get p :only))))))
     ("auto.list" (kiai-autopilot-runs))
+    ;; The issues `kiai auto' reads: GitHub's, or the project memory's.
+    ("issue.add" (kiai-autopilot-file-issue (kiai-kernel--need p :title) (kiai-kernel--str p :body)))
+    ("issue.list" (kiai-autopilot-issue-list))
     ("stats" (kiai-stats-all))
     ("journal.write" (kiai-journal-write (eq (plist-get p :dry) t)))
     ("journal.list" (kiai-journal-list))

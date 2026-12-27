@@ -54,13 +54,30 @@ background, without a window ([Prerequisites](#prerequisites)). Put it on your P
 ([Install](#install)), and in your repository:
 
 ```sh
+kiai init            # once: find the test command, say which agents are ready
+kiai issue "TITLE"   # file an issue (kiai issues lists the open ones)
 kiai auto            # take on every open issue, :parallel (4) at a time
 kiai auto "GOAL"     # the same, for one goal (kiAI opens its issue)
 kiai auto '#12,#15'  # the same, for those open issues and no other
+kiai auto wait       # follow the runs until they end
 kiai                 # write the journal: what happened since last time
-kiai auto list       # how the runs go; kiai auto log ID: what one did
+kiai auto list       # how the runs go; kiai auto log: what the latest did
+kiai board           # the board, in this terminal (-g: in a window)
 kiai sh              # the agent shell: one short line per action
 ```
+
+kiAI Emacs works in a terminal and as an editor, and both are the same
+Emacs. In a terminal: `kiai board` (the board: the tasks, the agents,
+every command on a key), `kiai sh` (the agent shell) and `kiai edit -t`
+(a file). As an editor, in a window of its own: the app, `kiai board -g`
+and `kiai edit`. `kiai help` lists the commands of every day, `kiai help
+all` all of them, and `kiai help auto` those of one word; a mistyped
+command is answered with the nearest one. Where a task or a run is
+named, its ID may be cut short (`tk` for `tkz3dm`, when no other begins
+so), and `-` is the latest. `eval "$(kiai completion zsh)"` (or `bash`)
+completes the commands.
+
+![kiai board in a terminal: the agents, the roles, the memory and two tasks](docs/board-terminal.png)
 
 What happens to each issue, with no one watching:
 
@@ -76,7 +93,7 @@ What happens to each issue, with no one watching:
 Issues with a label such as `question`, `wontfix` or `blocked`
 (`:skip-labels`), and those a run has already taken on, are left out.
 Without GitHub, the issues are those of the project memory
-(`kiai mem add issue "TITLE" "BODY"`), the merge is a squash in your
+(`kiai issue "TITLE" "BODY"`), the merge is a squash in your
 checkout, and the journal is a note in the memory. `kiai auto --wait`
 waits until every run has ended, for scripts.
 
@@ -1745,13 +1762,15 @@ Gemini has not been measured: its CLI was not logged in on this Mac.
 # Command line
 ```
 kiai edit [PATH...] [-t]            open in kiAI Emacs, the app on macOS (-t: in this terminal)
+kiai board [-g]                     the board, in this terminal (-g: in a window of its own)
+kiai init                           find the test command, write it to .kiai/config.eld
 kiai doctor [--json]                check git, the editor and each agent
-kiai up / stop / status             the kernel of the current repository
+kiai up / stop / status             the kernel of the current repository (status is also: kiai ls)
 kiai task "PROMPT" [--agent A] [--role R]
 kiai plan "GOAL" [--template design-implement-review|research|lead]
 kiai compare "PROMPT" --agents claude,codex [--test "CMD"]
 kiai send ID "TEXT" | start ID | cancel ID | rm ID
-kiai log ID | diff ID | adopt ID
+kiai log ID | diff ID | adopt ID    an ID may be cut short; - is the latest
 kiai wait ID [--until finished|done|blocked] [--timeout SECS]
 kiai mem add KIND "TITLE" ["BODY"] | mem search "Q" | mem brief | mem list [KIND]
 kiai lesson "TEXT" [--all]          teach the agents of this project a lesson (--all: of all your projects)
@@ -1759,20 +1778,25 @@ kiai lesson list | lesson drop ID
 kiai claims | claim "WHAT" [--who NAME] | release ID
 kiai                                write the journal of what happened, and record it
 kiai journal [--dry-run] | journal list
+kiai issue "TITLE" ["BODY"]         file an issue where kiai auto reads them
+kiai issues                         the open issues, and which of them kiai auto leaves out
 kiai auto [--wait]                  take on every open issue
 kiai auto "GOAL" [--agent A] [--merge ai|human] [--rounds N] [--wait]
 kiai auto '#12,#15' [--wait]        the same, for those open issues and no other
-kiai auto list | auto log ID | auto stop ID
+kiai auto list | auto log [ID] | auto stop ID
+kiai auto wait [ID...]              follow the runs at work, or those named, until they end
 kiai stats [--json]                 what kiAI measured in this project, from its own record
 kiai sh [-t]                        the agent shell: one short line per action
 kiai sh -c "LINE" | sh < FILE       run one such line, or each line of a file
 kiai review N [--agent A] | review list
 kiai brain "QUERY" [--limit N]      search your own notes, read only
-kiai watch                          stream the kernel's events
+kiai watch [--json]                 stream the kernel's events (--json: one JSON object a line)
+kiai completion zsh|bash            completion for your shell
+kiai help [all|WORD]                the commands of every day; all of them; those of one WORD
 ```
 
-`kiai help` lists everything (`kiai` with nothing after it, outside a git
-repository, too). `kiai wait` exits 0 when the state is reached, 1 if the
+`kiai help all` lists everything; `kiai help` (and `kiai` with nothing
+after it, outside a git repository) the commands of every day. `kiai wait` exits 0 when the state is reached, 1 if the
 task ended some other way, and 2 on timeout; `kiai auto --wait` exits 0 when
 every run was merged, and 1 if not. In `kiai auto '#12,#15'` the quotes
 keep `#` from your shell, which reads it as the start of a comment; an

@@ -31,6 +31,9 @@
 <h3>What you see</h3>
 <ol><li><strong>The project.</strong> Three tests pass, and two issues are open.</li><li><strong><code>kiai auto --wait</code>.</strong> Codex works on the two issues at the same time. kiAI runs the tests, and the model on this computer checks the work and judges it. The second issue is merged 6 min 19 s after the command.</li><li><strong>A failure nobody had to see.</strong> Joined with what was just merged, the tests of the first issue fail. kiAI has it fixed: the tests pass after one round of fixes, the check passes again, and the issue is merged 19 min 5 s after the command. The model on this computer fixed a copy at the same time (plan B); it was not kept.</li><li><strong><code>kiai auto log a1</code>.</strong> Every step of that run, with its time.</li><li><strong>The result.</strong> Two new commits on main, and 11 tests pass.</li><li><strong><code>kiai stats</code>.</strong> The time and the tokens of each agent, by role. The checks and the judging ran on this computer.</li><li><strong><code>kiai sh</code>.</strong> The agent shell: <code>+TEXT</code> teaches a lesson, <code>@claude TEXT</code> starts a task, <code>ls</code> lists the tasks.</li></ol>
 <p class="note">This run took 19 min for two small issues, with one round of fixes. A run of the same two issues just before the recording took 5 min, with none. The files that made the recording are in <a href="https://github.com/Rhizobium-gits/KiAI-Emacs/tree/main/scripts/demo">scripts/demo</a>.</p>
+<h3 id="terminal">In a terminal, or as an editor</h3>
+<p>kiAI Emacs runs in a terminal and in a window of its own, and both are the same Emacs with the same keys. <code>kiai board</code> opens the board in the terminal it is typed in (below), <code>kiai sh</code> the agent shell and <code>kiai edit -t</code> a file; the app, <code>kiai board -g</code> and <code>kiai edit</code> open a window.</p>
+<img class="term" src="board-terminal.png" width="1300" height="764" loading="lazy" alt="kiai board in a terminal: the agents, the roles, the memory and two tasks, with the keys in the line above">
 </div></div>
 <div class="features" id="what-is-new"><div class="container">
 <h2>Why kiAI</h2>
@@ -48,15 +51,20 @@
 <section id="the-kiai-command">
 <h2>The kiai command</h2>
 <p>You need not open an editor to use kiAI: the <code>kiai</code> command runs it in any terminal, in any git repository. kiAI Emacs then runs in the background, without a window (<a href="https://github.com/Rhizobium-gits/KiAI-Emacs#prerequisites">Prerequisites</a>). Put it on your PATH (<a href="https://github.com/Rhizobium-gits/KiAI-Emacs#install">Install</a>), and in your repository:</p>
-<pre><code>kiai auto            # take on every open issue, :parallel (4) at a time
+<pre><code>kiai init            # once: find the test command, say which agents are ready
+kiai issue &quot;TITLE&quot;   # file an issue (kiai issues lists the open ones)
+kiai auto            # take on every open issue, :parallel (4) at a time
 kiai auto &quot;GOAL&quot;     # the same, for one goal (kiAI opens its issue)
 kiai auto '#12,#15'  # the same, for those open issues and no other
+kiai auto wait       # follow the runs until they end
 kiai                 # write the journal: what happened since last time
-kiai auto list       # how the runs go; kiai auto log ID: what one did
+kiai auto list       # how the runs go; kiai auto log: what the latest did
+kiai board           # the board, in this terminal (-g: in a window)
 kiai sh              # the agent shell: one short line per action</code></pre>
+<p>kiAI Emacs works in a terminal and as an editor, and both are the same Emacs. In a terminal: <code>kiai board</code> (the board: the tasks, the agents, every command on a key), <code>kiai sh</code> (the agent shell) and <code>kiai edit -t</code> (a file). As an editor, in a window of its own: the app, <code>kiai board -g</code> and <code>kiai edit</code>. <code>kiai help</code> lists the commands of every day, <code>kiai help all</code> all of them, and <code>kiai help auto</code> those of one word; a mistyped command is answered with the nearest one. Where a task or a run is named, its ID may be cut short (<code>tk</code> for <code>tkz3dm</code>, when no other begins so), and <code>-</code> is the latest. <code>eval &quot;$(kiai completion zsh)&quot;</code> (or <code>bash</code>) completes the commands.</p>
 <p>What happens to each issue, with no one watching:</p>
 <table><thead><tr><th>Step</th><th>Who</th><th>What</th></tr></thead><tbody><tr><td>Work</td><td>an agent (<code>--agent</code>, or <code>:roles</code>)</td><td>changes the code in a git worktree of its own</td></tr><tr><td>Tests</td><td>kiAI</td><td>runs your tests (<code>:test</code>); work that fails them goes straight back</td></tr><tr><td>Check</td><td>the model on your computer, by default; never the agent that did the work</td><td>reads the changes and runs things; only what should stop the merge sends the work back, and smaller points become an issue for later</td></tr><tr><td>Judge</td><td>the model on your computer, by default</td><td>reads the issue and the changes, and says merge or not</td></tr><tr><td>Merge</td><td>kiAI</td><td>one Conventional Commit, a pull request with the check and the judgment on it, a squash merge</td></tr><tr><td>Journal</td><td>the model on your computer</td><td>when the batch has ended: what was merged, what waits for you, the tokens each agent used, on the issue &quot;kiAI journal&quot;</td></tr></tbody></table>
-<p>Issues with a label such as <code>question</code>, <code>wontfix</code> or <code>blocked</code> (<code>:skip-labels</code>), and those a run has already taken on, are left out. Without GitHub, the issues are those of the project memory (<code>kiai mem add issue &quot;TITLE&quot; &quot;BODY&quot;</code>), the merge is a squash in your checkout, and the journal is a note in the memory. <code>kiai auto --wait</code> waits until every run has ended, for scripts.</p>
+<p>Issues with a label such as <code>question</code>, <code>wontfix</code> or <code>blocked</code> (<code>:skip-labels</code>), and those a run has already taken on, are left out. Without GitHub, the issues are those of the project memory (<code>kiai issue &quot;TITLE&quot; &quot;BODY&quot;</code>), the merge is a squash in your checkout, and the journal is a note in the memory. <code>kiai auto --wait</code> waits until every run has ended, for scripts.</p>
 </section>
 <p class="more"><a href="works.html">How it does it, part by part</a> · <a href="measured.html">Every number, and how it was measured</a></p>
 </div></div>

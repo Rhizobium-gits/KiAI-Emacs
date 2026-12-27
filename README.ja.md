@@ -17,13 +17,21 @@
 kiAI を使うのに Emacs を開く必要はありません。`kiai` コマンドが、どの端末でも、どの git リポジトリでも kiAI を動かします。そのあいだ kiAI Emacs が、窓なしで裏で動きます。PATH の通った場所に置き（[入れ方](#入れ方macos)）、リポジトリの中で：
 
 ```sh
+kiai init            # 最初に 1 回：試験のコマンドを見つけ、使えるエージェントを答える
+kiai issue "題"      # issue を立てる（kiai issues で開いているものを一覧）
 kiai auto            # 開いている issue を全部、:parallel（4）件ずつ片づける
 kiai auto "目標"     # 目標 1 つで同じことをする（issue は kiAI が開く）
 kiai auto '#12,#15'  # 名前を挙げた issue だけで同じことをする
+kiai auto wait       # 実行が終わるまで追う
 kiai                 # 記録を書く：前回から何が起きたか
-kiai auto list       # 進み具合。kiai auto log ID で 1 件の経過
+kiai auto list       # 進み具合。kiai auto log で最新の 1 件の経過
+kiai board           # ボードをこの端末で開く（-g: 窓で開く）
 kiai sh              # エージェントシェル：1 行に 1 つの操作
 ```
+
+kiAI Emacs は端末の中でも、エディタとしても動きます。どちらも同じ Emacs です。端末の中では `kiai board`（ボード：タスク・エージェント・キー 1 つで全部のコマンド）、`kiai sh`（エージェントシェル）、`kiai edit -t`（ファイル）。エディタとして専用の窓で使うなら、アプリ、`kiai board -g`、`kiai edit`。`kiai help` は毎日使うコマンド、`kiai help all` は全部、`kiai help auto` はその 1 語のコマンドを表示します。打ち間違えたコマンドには、いちばん近いものを答えます。タスクや実行の ID は途中まででよく（ほかに同じ始まりがなければ `tkz3dm` を `tk`）、`-` は最新です。`eval "$(kiai completion zsh)"`（`bash` も）でコマンドを補完できます。
+
+![端末の中の kiai board：エージェント・役・記憶とタスク 2 件](docs/board-terminal.png)
 
 issue 1 件ごとに、人が見ていなくても次のように進みます。
 
@@ -36,7 +44,7 @@ issue 1 件ごとに、人が見ていなくても次のように進みます。
 | マージ | kiAI | Conventional Commit 1 つと、確認と判定を載せたプルリクエストを作り、squash でマージする |
 | 記録 | このコンピュータのモデル | ひとまとまりが終わったら、マージしたもの・人待ちのもの・エージェントごとのトークンを、issue「kiAI journal」に書く |
 
-`question`・`wontfix`・`blocked` などのラベル（`:skip-labels`）が付いた issue と、すでに実行が取りかかった issue は除きます。GitHub がなければ、issue はプロジェクトの記憶のもの（`kiai mem add issue "題" "本文"`）で、マージは手元の squash、記録は記憶のノートです。`kiai auto --wait` は全部の実行が終わるまで待ちます（スクリプト向け）。
+`question`・`wontfix`・`blocked` などのラベル（`:skip-labels`）が付いた issue と、すでに実行が取りかかった issue は除きます。GitHub がなければ、issue はプロジェクトの記憶のもの（`kiai issue "題" "本文"`）で、マージは手元の squash、記録は記憶のノートです。`kiai auto --wait` は全部の実行が終わるまで待ちます（スクリプト向け）。
 
 ### エージェントシェル
 
@@ -891,12 +899,14 @@ Gemini はまだ測っていません。この Mac で CLI にログインして
 
 ```
 kiai edit FILE / edit -t FILE
+kiai board [-g]                   ボードをこの端末で開く（-g: 専用の窓で）
+kiai init                         試験のコマンドを見つけて .kiai/config.eld に書く
 kiai doctor                       git・エディタ・各エージェントの準備ができているか
-kiai up / stop / status
+kiai up / stop / status           status は kiai ls でも
 kiai plan "ストップワードの除外を CLI に足す"
 kiai task "README を英訳" --agent gemini --role researcher
 kiai compare "wordfreq を 2 倍速く" --agents claude,codex --test "python3 -m unittest"
-kiai log ID / diff ID / send ID "続き" / adopt ID
+kiai log ID / diff ID / send ID "続き" / adopt ID   ID は途中まででよい。- は最新
 kiai wait ID --until done         成功するまで待つ（0: 成功 1: 失敗か中止 2: 時間切れ）
 kiai mem search "タイブレーク" / mem brief
 kiai lesson "文" [--all]          このプロジェクトのエージェントに教訓を教える（--all: 自分の全プロジェクトに）
@@ -904,19 +914,24 @@ kiai lesson list / lesson drop ID
 kiai claims / claim "内容" --who 名前 / release ID
 kiai                              何が起きたかの記録を書いて残す
 kiai journal [--dry-run] / journal list
+kiai issue "題" ["本文"]          kiai auto が読む場所に issue を立てる
+kiai issues                       開いている issue と、kiai auto が除くもの
 kiai auto [--wait]                開いている issue を全部片づける
 kiai auto "目標" [--agent A] [--merge ai|human] [--rounds N] [--wait]
 kiai auto '#12,#15' [--wait]      名前を挙げた issue だけを片づける
-kiai auto list / auto log ID / auto stop ID
+kiai auto list / auto log [ID] / auto stop ID
+kiai auto wait [ID...]            動いている実行（または挙げた実行）を終わるまで追う
 kiai stats [--json]               kiAI がこのプロジェクトで測ったこと（自分の記録から）
 kiai sh [-t]                      エージェントシェル（1 行に 1 つの操作）
 kiai sh -c "行" / sh < ファイル   1 行だけ、またはファイルの各行を走らせる
 kiai review 番号 [--agent A] / review list
 kiai brain "言葉" [--limit N]     自分のノートを探す（読むだけ）
-kiai watch
+kiai watch [--json]               カーネルの出来事を流す（--json: 1 行に JSON 1 つ）
+kiai completion zsh|bash          シェルの補完
+kiai help [all|語]                毎日使うコマンド・全部・その 1 語のコマンド
 ```
 
-`kiai help` で全部の一覧が出ます（git のリポジトリの外で `kiai` だけを打っても出ます）。`kiai auto --wait` は全部がマージされれば 0、そうでなければ 1 で終わります。`kiai auto '#12,#15'` の引用符は、`#` をシェルに渡さないためのものです（シェルは `#` からあとをコメントとして読みます）。名前を挙げた issue が、開いていない・すでに実行が取りかかっている・`:skip-labels` のラベルが付いている・kiAI 自身の記録（ジャーナル）である、のどれかなら、その issue を示すエラーになり、実行は 1 つも始まりません。 ただし、実行が止められた（stopped）issue は別で、名前を挙げればもう一度、新しい実行で取りかかります（何も挙げない `kiai auto` は引き続き除きます）。前の実行がコミットまで進んでいた場合、そのブランチは残り、新しい実行は末尾に自分の ID が付いたブランチで出します。実行があなたを待っている issue は、その実行を止める（`kiai auto stop ID`）まで断ります。
+`kiai help all` で全部の一覧が出ます。`kiai help`（と、git のリポジトリの外で打った `kiai` だけ）は毎日使うコマンドを出します。`kiai auto --wait` は全部がマージされれば 0、そうでなければ 1 で終わります。`kiai auto '#12,#15'` の引用符は、`#` をシェルに渡さないためのものです（シェルは `#` からあとをコメントとして読みます）。名前を挙げた issue が、開いていない・すでに実行が取りかかっている・`:skip-labels` のラベルが付いている・kiAI 自身の記録（ジャーナル）である、のどれかなら、その issue を示すエラーになり、実行は 1 つも始まりません。 ただし、実行が止められた（stopped）issue は別で、名前を挙げればもう一度、新しい実行で取りかかります（何も挙げない `kiai auto` は引き続き除きます）。前の実行がコミットまで進んでいた場合、そのブランチは残り、新しい実行は末尾に自分の ID が付いたブランチで出します。実行があなたを待っている issue は、その実行を止める（`kiai auto stop ID`）まで断ります。
 
 キーとコマンドは、印刷できる 2 ページの一覧にもまとめてあります（[docs/kiai-emacs-commands-ja.pdf](docs/kiai-emacs-commands-ja.pdf)、英語版は [docs/kiai-emacs-commands.pdf](docs/kiai-emacs-commands.pdf)）。この一覧と `docs/` のウェブページは、`site/build.el` が Emacs Lisp・README・`etc/NEWS` から書きます。コマンドを変えたら `site/build.sh` を走らせてください。
 
