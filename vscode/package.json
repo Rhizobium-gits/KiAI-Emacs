@@ -1,0 +1,491 @@
+{
+  "name": "kiai",
+  "displayName": "kiAI",
+  "description": "Use kiAI from Visual Studio Code: hand a repository's issues to AI agents, follow their tasks, answer their questions.",
+  "version": "0.6.0",
+  "publisher": "auralune",
+  "license": "GPL-3.0-or-later",
+  "icon": "kiai-icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rhizobium-gits/KiAI-Emacs.git",
+    "directory": "vscode"
+  },
+  "homepage": "https://rhizobium-gits.github.io/KiAI-Emacs/",
+  "bugs": {
+    "url": "https://github.com/Rhizobium-gits/KiAI-Emacs/issues"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "kiai",
+    "agents",
+    "emacs"
+  ],
+  "main": "./out/extension.js",
+  "l10n": "./l10n",
+  "activationEvents": [
+    "workspaceContains:.kiai"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%capabilities.untrusted%"
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "configuration": {
+      "title": "kiAI",
+      "properties": {
+        "kiai.path": {
+          "type": "string",
+          "default": "kiai",
+          "scope": "machine-overridable",
+          "description": "%config.path%"
+        },
+        "kiai.pollInterval": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "description": "%config.pollInterval%"
+        },
+        "kiai.issues.source": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "memory",
+            "github"
+          ],
+          "enumDescriptions": [
+            "%config.issues.source.auto%",
+            "%config.issues.source.memory%",
+            "%config.issues.source.github%"
+          ],
+          "default": "auto",
+          "description": "%config.issues.source%"
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "kiai",
+          "title": "kiAI",
+          "icon": "resources/kiai.svg"
+        }
+      ]
+    },
+    "views": {
+      "kiai": [
+        {
+          "id": "kiai.autopilot",
+          "name": "%view.autopilot%"
+        },
+        {
+          "id": "kiai.tasks",
+          "name": "%view.tasks%"
+        },
+        {
+          "id": "kiai.issues",
+          "name": "%view.issues%"
+        },
+        {
+          "id": "kiai.agents",
+          "name": "%view.agents%",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "kiai.autopilot",
+        "contents": "%welcome.noFolder%",
+        "when": "!kiai.hasFolder"
+      },
+      {
+        "view": "kiai.tasks",
+        "contents": "%welcome.noFolder%",
+        "when": "!kiai.hasFolder"
+      },
+      {
+        "view": "kiai.issues",
+        "contents": "%welcome.noFolder%",
+        "when": "!kiai.hasFolder"
+      },
+      {
+        "view": "kiai.agents",
+        "contents": "%welcome.noFolder%",
+        "when": "!kiai.hasFolder"
+      },
+      {
+        "view": "kiai.autopilot",
+        "contents": "%welcome.notRepository%",
+        "when": "kiai.hasFolder && !kiai.isRepository"
+      },
+      {
+        "view": "kiai.tasks",
+        "contents": "%welcome.notRepository%",
+        "when": "kiai.hasFolder && !kiai.isRepository"
+      },
+      {
+        "view": "kiai.issues",
+        "contents": "%welcome.notRepository%",
+        "when": "kiai.hasFolder && !kiai.isRepository"
+      },
+      {
+        "view": "kiai.agents",
+        "contents": "%welcome.notRepository%",
+        "when": "kiai.hasFolder && !kiai.isRepository"
+      },
+      {
+        "view": "kiai.autopilot",
+        "contents": "%welcome.notStarted%",
+        "when": "kiai.isRepository && !kiai.loaded"
+      },
+      {
+        "view": "kiai.tasks",
+        "contents": "%welcome.notStarted%",
+        "when": "kiai.isRepository && !kiai.loaded"
+      },
+      {
+        "view": "kiai.issues",
+        "contents": "%welcome.notStarted%",
+        "when": "kiai.isRepository && !kiai.loaded"
+      },
+      {
+        "view": "kiai.agents",
+        "contents": "%welcome.notStarted%",
+        "when": "kiai.isRepository && !kiai.loaded"
+      },
+      {
+        "view": "kiai.autopilot",
+        "contents": "%welcome.noRuns%",
+        "when": "kiai.isRepository && kiai.loaded"
+      },
+      {
+        "view": "kiai.tasks",
+        "contents": "%welcome.noTasks%",
+        "when": "kiai.isRepository && kiai.loaded"
+      },
+      {
+        "view": "kiai.issues",
+        "contents": "%welcome.noIssues%",
+        "when": "kiai.isRepository && kiai.loaded"
+      },
+      {
+        "view": "kiai.agents",
+        "contents": "%welcome.noAgents%",
+        "when": "kiai.isRepository && kiai.loaded"
+      }
+    ],
+    "commands": [
+      {
+        "command": "kiai.takeAll",
+        "title": "%command.takeAll%",
+        "category": "kiAI",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "kiai.takeGoal",
+        "title": "%command.takeGoal%",
+        "category": "kiAI",
+        "icon": "$(target)"
+      },
+      {
+        "command": "kiai.takeIssue",
+        "title": "%command.takeIssue%",
+        "category": "kiAI",
+        "icon": "$(play)"
+      },
+      {
+        "command": "kiai.stopRun",
+        "title": "%command.stopRun%",
+        "category": "kiAI",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "kiai.newTask",
+        "title": "%command.newTask%",
+        "category": "kiAI",
+        "icon": "$(add)"
+      },
+      {
+        "command": "kiai.sendTask",
+        "title": "%command.sendTask%",
+        "category": "kiAI",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "kiai.cancelTask",
+        "title": "%command.cancelTask%",
+        "category": "kiAI",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "kiai.deleteTask",
+        "title": "%command.deleteTask%",
+        "category": "kiAI",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "kiai.showLog",
+        "title": "%command.showLog%",
+        "category": "kiAI",
+        "icon": "$(output)"
+      },
+      {
+        "command": "kiai.showDiff",
+        "title": "%command.showDiff%",
+        "category": "kiAI",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "kiai.adoptTask",
+        "title": "%command.adoptTask%",
+        "category": "kiAI",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "kiai.newIssue",
+        "title": "%command.newIssue%",
+        "category": "kiAI",
+        "icon": "$(add)"
+      },
+      {
+        "command": "kiai.teachLesson",
+        "title": "%command.teachLesson%",
+        "category": "kiAI"
+      },
+      {
+        "command": "kiai.showLessons",
+        "title": "%command.showLessons%",
+        "category": "kiAI"
+      },
+      {
+        "command": "kiai.showStats",
+        "title": "%command.showStats%",
+        "category": "kiAI"
+      },
+      {
+        "command": "kiai.writeJournal",
+        "title": "%command.writeJournal%",
+        "category": "kiAI"
+      },
+      {
+        "command": "kiai.openShell",
+        "title": "%command.openShell%",
+        "category": "kiAI",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "kiai.openBoard",
+        "title": "%command.openBoard%",
+        "category": "kiAI"
+      },
+      {
+        "command": "kiai.doctor",
+        "title": "%command.doctor%",
+        "category": "kiAI",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "kiai.answerPermission",
+        "title": "%command.answerPermission%",
+        "category": "kiAI"
+      },
+      {
+        "command": "kiai.refresh",
+        "title": "%command.refresh%",
+        "category": "kiAI",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "kiai.stopKernel",
+        "title": "%command.stopKernel%",
+        "category": "kiAI"
+      },
+      {
+        "command": "kiai.focus",
+        "title": "%command.focus%",
+        "category": "kiAI"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "kiai.takeAll",
+          "when": "view == kiai.autopilot && kiai.isRepository",
+          "group": "navigation@1"
+        },
+        {
+          "command": "kiai.takeGoal",
+          "when": "view == kiai.autopilot && kiai.isRepository",
+          "group": "navigation@2"
+        },
+        {
+          "command": "kiai.refresh",
+          "when": "view == kiai.autopilot && kiai.isRepository",
+          "group": "navigation@9"
+        },
+        {
+          "command": "kiai.openShell",
+          "when": "view == kiai.autopilot && kiai.isRepository",
+          "group": "1_open@1"
+        },
+        {
+          "command": "kiai.openBoard",
+          "when": "view == kiai.autopilot && kiai.isRepository",
+          "group": "1_open@2"
+        },
+        {
+          "command": "kiai.showStats",
+          "when": "view == kiai.autopilot && kiai.isRepository",
+          "group": "2_show@1"
+        },
+        {
+          "command": "kiai.writeJournal",
+          "when": "view == kiai.autopilot && kiai.isRepository",
+          "group": "2_show@2"
+        },
+        {
+          "command": "kiai.stopKernel",
+          "when": "view == kiai.autopilot && kiai.isRepository",
+          "group": "9_kernel@1"
+        },
+        {
+          "command": "kiai.newTask",
+          "when": "view == kiai.tasks && kiai.isRepository",
+          "group": "navigation@1"
+        },
+        {
+          "command": "kiai.refresh",
+          "when": "view == kiai.tasks && kiai.isRepository",
+          "group": "navigation@9"
+        },
+        {
+          "command": "kiai.newIssue",
+          "when": "view == kiai.issues && kiai.isRepository",
+          "group": "navigation@1"
+        },
+        {
+          "command": "kiai.takeAll",
+          "when": "view == kiai.issues && kiai.isRepository",
+          "group": "navigation@2"
+        },
+        {
+          "command": "kiai.refresh",
+          "when": "view == kiai.issues && kiai.isRepository",
+          "group": "navigation@9"
+        },
+        {
+          "command": "kiai.teachLesson",
+          "when": "view == kiai.issues && kiai.isRepository",
+          "group": "1_lesson@1"
+        },
+        {
+          "command": "kiai.showLessons",
+          "when": "view == kiai.issues && kiai.isRepository",
+          "group": "1_lesson@2"
+        },
+        {
+          "command": "kiai.doctor",
+          "when": "view == kiai.agents && kiai.isRepository",
+          "group": "navigation@1"
+        },
+        {
+          "command": "kiai.refresh",
+          "when": "view == kiai.agents && kiai.isRepository",
+          "group": "navigation@9"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "kiai.stopRun",
+          "when": "view == kiai.autopilot && viewItem == run:live",
+          "group": "inline"
+        },
+        {
+          "command": "kiai.showLog",
+          "when": "view == kiai.autopilot && viewItem =~ /^run:/",
+          "group": "1_show@1"
+        },
+        {
+          "command": "kiai.stopRun",
+          "when": "view == kiai.autopilot && viewItem == run:live",
+          "group": "2_act@1"
+        },
+        {
+          "command": "kiai.showDiff",
+          "when": "view == kiai.tasks && viewItem =~ /^task:/",
+          "group": "inline"
+        },
+        {
+          "command": "kiai.showLog",
+          "when": "view == kiai.tasks && viewItem =~ /^task:/",
+          "group": "1_show@1"
+        },
+        {
+          "command": "kiai.showDiff",
+          "when": "view == kiai.tasks && viewItem =~ /^task:/",
+          "group": "1_show@2"
+        },
+        {
+          "command": "kiai.sendTask",
+          "when": "view == kiai.tasks && viewItem =~ /^task:/",
+          "group": "2_act@1"
+        },
+        {
+          "command": "kiai.adoptTask",
+          "when": "view == kiai.tasks && viewItem =~ /^task:(done|failed|stopped)$/",
+          "group": "2_act@2"
+        },
+        {
+          "command": "kiai.cancelTask",
+          "when": "view == kiai.tasks && viewItem =~ /^task:(queued|running|needs_you|draft)$/",
+          "group": "3_end@1"
+        },
+        {
+          "command": "kiai.deleteTask",
+          "when": "view == kiai.tasks && viewItem =~ /^task:/",
+          "group": "3_end@2"
+        },
+        {
+          "command": "kiai.takeIssue",
+          "when": "view == kiai.issues && viewItem == issue:open",
+          "group": "inline"
+        },
+        {
+          "command": "kiai.takeIssue",
+          "when": "view == kiai.issues && viewItem =~ /^issue:/",
+          "group": "1_act@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "kiai.focus",
+          "when": "false"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test out/test/*.test.js",
+    "test:vscode": "npm run compile && node out/test-vscode/runTest.js",
+    "license": "node -e \"require('fs').copyFileSync('../COPYING','LICENSE')\"",
+    "vscode:prepublish": "npm run license && npm run compile",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/test-electron": "^2.4.1",
+    "typescript": "^5.6.0"
+  }
+}
